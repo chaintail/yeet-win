@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_home",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"REAUTH_REQUIRED\",\"message\":\"ChatGPT needs your permission again, so reconnect YEET when it asks.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

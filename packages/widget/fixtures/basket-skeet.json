@@ -1,0 +1,36 @@
+{
+  "tool": "skeet_propose",
+  "result": {
+    "structuredContent": {
+      "proposal_id": "p_s7d2f9g4h1j6k3l8m5n0",
+      "revision": 1,
+      "direction": "skeet",
+      "amount_usdc": "7.62",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "parts": null,
+          "amount_in": "4.398412",
+          "est_out": "7.62",
+          "est_out_usd": "7.62",
+          "min_out": "7.54"
+        }
+      ],
+      "totals": {
+        "in_usd": "7.81",
+        "out_usd": "7.62",
+        "cost_pct": 2.4,
+        "time_estimate_s": 40
+      },
+      "quoted_at": "2026-11-12T15:02:00Z",
+      "warnings": [],
+      "next": "Tap SKEET in the card"
+    },
+    "_meta": {
+      "yeet/confirm": {
+        "code": "igZdC8OQ-Y-AAyQ0wnl_hcpTJD3MXq9l0PWyQ-FuTgA",
+        "expires_at": "2026-11-12T15:04:00Z"
+      }
+    }
+  }
+}

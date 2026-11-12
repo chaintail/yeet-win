@@ -1,0 +1,41 @@
+{
+  "tool": "trade_status",
+  "result": {
+    "structuredContent": {
+      "trade_id": "t_p4a5r6t7i8a9l0x1y2z3",
+      "direction": "yeet",
+      "status": "partial",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "status": "SUCCESS",
+          "amount_in": "8",
+          "amount_out": "4.401187",
+          "origin_tx": "0xa3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1",
+          "destination_tx": "3vR5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBkTy4Hw6Ep3vR5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBk",
+          "refund_reason": null
+        },
+        {
+          "symbol": "LOUD",
+          "status": "REFUNDED",
+          "amount_in": "6",
+          "amount_out": null,
+          "origin_tx": "0xd1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5",
+          "destination_tx": null,
+          "refund_reason": "Swap could not fill at your minimum; USDC was returned to your Base wallet"
+        }
+      ],
+      "received": [
+        {
+          "symbol": "WIF",
+          "amount": "4.401187"
+        }
+      ],
+      "updated_at": "2026-11-12T13:40:00Z",
+      "xp_award": {
+        "points": 20,
+        "total": 1260
+      }
+    }
+  }
+}

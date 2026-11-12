@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_home",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"TEMPORARILY_UNAVAILABLE\",\"message\":\"YEET couldn’t reach a service it needs and nothing was traded.\",\"retryable\":true}"
+      }
+    ]
+  }
+}

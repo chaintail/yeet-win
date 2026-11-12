@@ -1,0 +1,34 @@
+{
+  "tool": "execute_trade",
+  "result": {
+    "structuredContent": {
+      "trade_id": "t_q8w2e6r4t1y9u3i7o5p0",
+      "proposal_id": "p_k3m9x2q7v4b8n1c5z6wa",
+      "direction": "yeet",
+      "status": "submitted",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "deposit_address": "0x4c1e8a92d6b3f5071e2c9d8a7b6f5e4d3c2b1a09",
+          "tx_hash": "0xa3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1",
+          "explorer_url": "https://basescan.org/tx/0xa3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1",
+          "status": "sent"
+        },
+        {
+          "symbol": "BOME",
+          "deposit_address": "0x9d2f7b4e1a6c3085f4e3d2c1b0a9f8e7d6c5b4a3",
+          "tx_hash": "0xb7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2",
+          "explorer_url": "https://basescan.org/tx/0xb7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2",
+          "status": "sent"
+        },
+        {
+          "symbol": "PENGU",
+          "deposit_address": "0x1b8e5c3f9a2d7046e5f4a3b2c1d0e9f8a7b6c5d4",
+          "tx_hash": "0xc9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4",
+          "explorer_url": "https://basescan.org/tx/0xc9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4",
+          "status": "sent"
+        }
+      ]
+    }
+  }
+}

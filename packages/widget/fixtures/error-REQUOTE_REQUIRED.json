@@ -1,0 +1,12 @@
+{
+  "tool": "execute_trade",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"REQUOTE_REQUIRED\",\"message\":\"The price moved past your minimum, so refresh the quote to see the new numbers.\",\"retryable\":true}"
+      }
+    ]
+  }
+}

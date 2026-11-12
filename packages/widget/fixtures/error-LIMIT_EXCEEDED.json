@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"LIMIT_EXCEEDED\",\"message\":\"This trade would go over the per-trade or daily USDC limit.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

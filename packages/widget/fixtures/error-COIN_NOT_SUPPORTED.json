@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"COIN_NOT_SUPPORTED\",\"message\":\"One of these coins can’t be traded on YEET right now, so pick another from the coin list.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

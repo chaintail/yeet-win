@@ -1,0 +1,58 @@
+{
+  "tool": "trade_status",
+  "result": {
+    "structuredContent": {
+      "trade_id": "t_q8w2e6r4t1y9u3i7o5p0",
+      "direction": "yeet",
+      "status": "success",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "status": "SUCCESS",
+          "amount_in": "8",
+          "amount_out": "4.401187",
+          "origin_tx": "0xa3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1",
+          "destination_tx": "3vR5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBkTy4Hw6Ep3vR5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBk",
+          "refund_reason": null
+        },
+        {
+          "symbol": "BOME",
+          "status": "SUCCESS",
+          "amount_in": "6",
+          "amount_out": "2679.904417",
+          "origin_tx": "0xb7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2",
+          "destination_tx": "4mT5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBkTy4Hw6Ep4mT5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBk",
+          "refund_reason": null
+        },
+        {
+          "symbol": "PENGU",
+          "status": "SUCCESS",
+          "amount_in": "6",
+          "amount_out": "187.551902",
+          "origin_tx": "0xc9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4",
+          "destination_tx": "2pQ5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBkTy4Hw6Ep2pQ5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBk",
+          "refund_reason": null
+        }
+      ],
+      "received": [
+        {
+          "symbol": "WIF",
+          "amount": "4.401187"
+        },
+        {
+          "symbol": "BOME",
+          "amount": "2679.904417"
+        },
+        {
+          "symbol": "PENGU",
+          "amount": "187.551902"
+        }
+      ],
+      "updated_at": "2026-11-12T13:32:05Z",
+      "xp_award": {
+        "points": 50,
+        "total": 1290
+      }
+    }
+  }
+}

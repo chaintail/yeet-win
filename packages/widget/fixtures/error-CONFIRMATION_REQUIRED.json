@@ -1,0 +1,12 @@
+{
+  "tool": "execute_trade",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"CONFIRMATION_REQUIRED\",\"message\":\"Trades only run from your tap in the card, so refresh the quote and tap again.\",\"retryable\":true}"
+      }
+    ]
+  }
+}
