@@ -53,8 +53,10 @@ body {
   will-change: transform;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.seg-label { transform: rotate(var(--d, 0deg)); animation: unspin 38s linear infinite; will-change: transform; }
+@keyframes unspin { from { transform: rotate(var(--d, 0deg)); } to { transform: rotate(calc(var(--d, 0deg) - 360deg)); } }
 @media (prefers-reduced-motion: reduce) {
-  .wheel { animation: none; }
+  .wheel, .seg-label { animation: none; }
   .copy-url, .win, .agent { transition: none !important; }
 }
 
@@ -319,9 +321,14 @@ footer a { color: var(--cyan); font-weight: 700; }
   .steps { grid-column: 1; }
   .peek { grid-column: 2; }
   .near { grid-column: 1 / -1; }
-  .step { padding: 20px 22px; }
-  main { padding-top: 40px; row-gap: 40px; }
-  h1 { font-size: 5rem; }
+  .step { padding: 12px 20px; }
+  .win { padding: 12px 22px; }
+  main { padding-top: 20px; row-gap: 28px; }
+  .brand { margin-bottom: 8px; }
+  h1 { font-size: 4rem; }
+  .lede { margin-top: 10px; font-size: 1.2rem; max-width: 60ch; }
+  h2 { margin-bottom: 10px; }
+  .steps ol { gap: 10px; }
   .win { width: auto; min-width: 280px; }
   .wheel-wrap { width: 1000px; transform: translate(66%, -50%); opacity: .16; }
 }

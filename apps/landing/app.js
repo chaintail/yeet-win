@@ -20,10 +20,13 @@
       segs.appendChild(p);
 
       var mid = (a0 + a1) / 2, deg = mid * 180 / Math.PI;
+      var g = document.createElementNS(NS, "g");
+      g.setAttribute("transform", "rotate(" + deg.toFixed(2) + ") translate(62 0)");
       var t = document.createElementNS(NS, "text");
-      t.setAttribute("x", "62");
+      t.setAttribute("class", "seg-label");
+      t.setAttribute("x", "0");
       t.setAttribute("y", "0");
-      t.setAttribute("transform", "rotate(" + deg.toFixed(2) + ")");
+      t.style.setProperty("--d", (-deg).toFixed(2) + "deg");
       t.setAttribute("text-anchor", "middle");
       t.setAttribute("dominant-baseline", "central");
       t.setAttribute("font-size", labels[i].length > 3 ? "10" : "13");
@@ -31,15 +34,17 @@
       t.setAttribute("font-family", "system-ui, sans-serif");
       t.setAttribute("fill", "#0b0814");
       t.textContent = labels[i];
-      segs.appendChild(t);
+      g.appendChild(t);
+      segs.appendChild(g);
     }
   }
 
   // ----- clipboard -----
+  var CONNECTOR_URL = "https://chatgpt.yeet.win";
   var AGENT_PROMPT =
     "Please add a custom connector to my ChatGPT. " +
     "Open ChatGPT Settings, go to Connectors, and choose to add a custom connector. " +
-    "Name it YEET and paste this address as the URL: chatgpt.yeet.win . " +
+    "Name it YEET and paste this address as the URL: " + CONNECTOR_URL + " . " +
     "Save it, accept the prompts to connect, and tell me when YEET shows up in my connectors. " +
     "Do not change any other settings.";
 
@@ -90,6 +95,6 @@
     });
   }
 
-  wire(document.getElementById("copy-url"), "chatgpt.yeet.win", "Copied chatgpt.yeet.win");
+  wire(document.getElementById("copy-url"), CONNECTOR_URL, "Copied chatgpt.yeet.win");
   wire(document.getElementById("copy-agent"), AGENT_PROMPT, "Setup prompt copied");
 })();
