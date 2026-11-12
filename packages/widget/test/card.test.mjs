@@ -1,0 +1,292 @@
+// Card behaviour against a fake host on both bridges (plan acceptance C-1).
+// Run: npm test -w @yeet/widget   (builds dist/ first)
+import assert from 'node:assert/strict';
+import {readdirSync} from 'node:fs';
+import {test} from 'node:test';
+import {fixture, fixtureDir, mount, withExpiry} from './fake-host.mjs';
+import {contract} from '../../../contracts/validate.mjs';
+
+const BRIDGES = ['apps', 'openai'];
+const VALID_MS = 110_000;
+const parts = (card) => card.$$('.row output.parts').map((o) => Number(o.textContent));
+const primary = (card) => card.$('button[data-role=trade]');
+const toolCalls = (card) => card.calls.map((c) => c.name);
+
+/** A host that re-quotes whatever parts the card asks for, at the next revision, with a fresh code. */
+function quoteHost(base) {
+  let revision = base.structuredContent.revision;
+  return (args) => {
+    const p = structuredClone(base);
+    revision += 1;
+    p.structuredContent.revision = revision;
+    if (args.legs) p.structuredContent.legs = p.structuredContent.legs.map((l, i) => ({...l, parts: args.legs[i].parts}));
+    p._meta['yeet/confirm'] = {code: `Q${String(revision).padStart(42, 'x')}`, expires_at: new Date(Date.now() + VALID_MS).toISOString().replace(/\.\d+Z$/, 'Z')};
+    return p;
+  };
+}
+
+/** Everything that left the card, minus the single execute_trade call. */
+function outboundExceptExecute(card) {
+  return card.outbound.filter(({via, msg}) => !(via === 'postMessage' && msg.method === 'tools/call' && msg.params?.name === 'execute_trade')
+    && !(via === 'callTool' && msg.name === 'execute_trade'));
+}
+
+for (const bridge of BRIDGES) {
+  test(`${bridge}: steppers keep the sum at 10, each part at least 1, and re-quote through yeet_quote`, async () => {
+    const start = withExpiry(fixture('basket').result, VALID_MS);
+    const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
+    try {
+      assert.deepEqual(parts(card), [4, 3, 3]);
+      // "+" on BOME takes one part from the largest other row (WIF).
+      await card.click(card.$$('.row')[1].querySelector('button[aria-label^=More]'));
+      assert.deepEqual(parts(card), [3, 4, 3]);
+      assert.deepEqual(card.calls.at(-1), {name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', legs: [{symbol: 'WIF', parts: 3}, {symbol: 'BOME', parts: 4}, {symbol: 'PENGU', parts: 3}]}});
+      // "−" on PENGU gives its part to the largest other row (BOME).
+      await card.click(card.$$('.row')[2].querySelector('button[aria-label^=Less]'));
+      assert.deepEqual(parts(card), [3, 5, 2]);
+      // Many taps in a row: always 10, never below 1, and every quote request sums to 10 as well.
+      let seed = 7;
+      for (let i = 0; i < 120; i++) {
+        seed = (seed * 1103515245 + 12345) % 2 ** 31;
+        const row = card.$$('.row')[seed % 3];
+        const b = row.querySelectorAll('button')[(seed >> 8) % 2];
+        if (!b.disabled) await card.click(b);
+        const p = parts(card);
+        assert.equal(p.reduce((a, b) => a + b, 0), 10, `tap ${i}: ${p}`);
+        assert.ok(p.every((v) => v >= 1), `tap ${i}: ${p}`);
+      }
+      for (const c of card.calls.filter((c) => c.name === 'yeet_quote')) assert.equal(c.args.legs.reduce((a, l) => a + l.parts, 0), 10);
+      assert.ok(!toolCalls(card).includes('execute_trade'), 'stepping never trades');
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: "+" stops when every other row is at 1, "−" stops at 1`, async () => {
+    const start = withExpiry(fixture('basket-five').result, VALID_MS);
+    const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
+    try {
+      assert.deepEqual(parts(card), [3, 2, 2, 2, 1]);
+      assert.equal(card.$$('.row')[4].querySelector('button[aria-label^=Less]').disabled, true, 'at 1');
+      const plus = () => card.$$('.row')[4].querySelector('button[aria-label^=More]');
+      while (!plus().disabled) await card.click(plus());
+      assert.deepEqual(parts(card), [1, 1, 1, 1, 6]);
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: the trade button is disabled with no code and with an expired code`, async () => {
+    const noCode = structuredClone(fixture('basket').result); delete noCode._meta;
+    let card = await mount('basket', {bridge, initial: noCode});
+    try {
+      assert.equal(primary(card).textContent, '⚡ YEET');
+      assert.equal(primary(card).disabled, true);
+      await card.click(primary(card));
+      assert.ok(!toolCalls(card).includes('execute_trade'));
+    } finally { await card.close(); }
+
+    const expired = withExpiry(fixture('basket').result, -1000);
+    card = await mount('basket', {bridge, initial: expired, tools: {yeet_quote: quoteHost(expired)}});
+    try {
+      assert.equal(primary(card).disabled, true);
+      const refresh = card.$('button[data-role=refresh]');
+      assert.equal(refresh.textContent, 'Refresh quote');
+      await card.click(refresh);
+      assert.deepEqual(card.calls.at(-1), {name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa'}});
+      assert.equal(primary(card).disabled, false, 'a fresh code re-arms the button');
+    } finally { await card.close(); }
+
+    // A live code that runs out while the card is open: the expiry timer disables the button.
+    const live = withExpiry(fixture('basket').result, VALID_MS);
+    card = await mount('basket', {bridge, initial: live});
+    try {
+      assert.equal(primary(card).disabled, false);
+      const realNow = Date.now; Date.now = () => realNow() + VALID_MS + 1000;
+      try {
+        const delay = card.pendingDelays().find((ms) => ms > 100_000);
+        assert.ok(delay, 'an expiry timer is scheduled');
+        await card.fire(delay);
+        assert.equal(primary(card).disabled, true);
+        assert.ok(card.$('button[data-role=refresh]'));
+      } finally { Date.now = realNow; }
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: tapping sends exactly execute_trade {proposal_id, revision, confirm}; the code never leaks`, async () => {
+    const start = withExpiry(fixture('basket').result, VALID_MS);
+    const code = start._meta['yeet/confirm'].code;
+    const logs = [];
+    const saved = {log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug};
+    for (const k of Object.keys(saved)) console[k] = (...a) => logs.push(a.map(String).join(' '));
+    const card = await mount('basket', {bridge, initial: start, tools: {
+      execute_trade: () => fixture('receipt-submitted').result,
+      trade_status: (() => { const seq = ['receipt-settling', 'receipt-success']; return () => fixture(seq.shift() ?? 'receipt-success').result; })(),
+    }});
+    try {
+      assert.ok(!card.html().includes(code), 'not in the page');
+      assert.equal(primary(card).disabled, false);
+      await card.click(primary(card));
+
+      const exec = card.outbound.filter(({via, msg}) => (via === 'postMessage' && msg.method === 'tools/call') || via === 'callTool');
+      assert.equal(exec.length, 1);
+      if (bridge === 'apps') assert.deepEqual(exec[0].msg.params, {name: 'execute_trade', arguments: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', revision: 1, confirm: code}});
+      else assert.deepEqual(exec[0].msg, {name: 'execute_trade', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', revision: 1, confirm: code}});
+
+      // The receipt replaces the basket and polls trade_status every 5 s until final.
+      assert.ok(card.$('.receipt'));
+      assert.match(card.text(), /Sent/);
+      assert.ok(card.pendingDelays().includes(5000));
+      await card.fire(5000);
+      assert.deepEqual(card.calls.at(-1), {name: 'trade_status', args: {trade_id: 't_q8w2e6r4t1y9u3i7o5p0'}});
+      assert.match(card.text(), /Swapping/);
+      await card.fire(5000);
+      assert.match(card.text(), /Done/);
+      assert.match(card.text(), /You got/);
+      assert.ok(!card.pendingDelays().includes(5000), 'polling stops once final');
+
+      // A second tap, or the host replaying the original result, never sends the code again.
+      await card.deliver(start);
+      assert.equal(card.calls.filter((c) => c.name === 'execute_trade').length, 1);
+      assert.ok(!card.$('button[data-role=trade]') || primary(card).disabled);
+
+      assert.ok(!card.html().includes(code), 'not in the page after the trade');
+      for (const o of outboundExceptExecute(card)) assert.ok(!JSON.stringify(o).includes(code), `leaked via ${o.via}`);
+      for (const s of card.states) assert.ok(!JSON.stringify(s).includes(code), 'not in widget state');
+      assert.ok(card.states.length === 0 || card.states.at(-1).trade_id === 't_q8w2e6r4t1y9u3i7o5p0');
+      assert.ok(!logs.some((l) => l.includes(code)), 'not logged');
+      assert.ok(!card.outbound.some(({via, msg}) => via === 'sendFollowUpMessage' || msg?.method === 'ui/message'), 'no chat messages');
+    } finally {
+      Object.assign(console, saved);
+      await card.close();
+    }
+  });
+
+  test(`${bridge}: a requote from execute_trade shows the new basket with its own code`, async () => {
+    const start = withExpiry(fixture('basket').result, VALID_MS);
+    const requote = withExpiry(fixture('receipt-requote').result, VALID_MS);
+    const card = await mount('basket', {bridge, initial: start, tools: {execute_trade: () => requote}});
+    try {
+      await card.click(primary(card));
+      assert.ok(card.$('.basket'));
+      assert.match(card.text(), /price moved/i);
+      assert.equal(primary(card).disabled, false);
+      await card.click(primary(card));
+      assert.deepEqual(card.calls.at(-1).args, {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', revision: 2, confirm: requote._meta['yeet/confirm'].code});
+    } finally { await card.close(); }
+  });
+}
+
+test('apps: an explorer link opens through ui/open-link', async () => {
+  const card = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-success').result});
+  try {
+    const a = card.$('a.tx');
+    assert.match(a.getAttribute('href'), /^https:\/\/basescan\.org\/tx\/0x/);
+    await card.click(a);
+    const open = card.outbound.find(({msg}) => msg.method === 'ui/open-link');
+    assert.equal(open.msg.params.url, a.getAttribute('href'));
+  } finally { await card.close(); }
+});
+
+test('openai: an explorer link opens through openExternal', async () => {
+  const card = await mount('receipt', {bridge: 'openai', initial: fixture('receipt-success').result});
+  try {
+    const a = card.$$('a.tx').find((x) => x.textContent === 'Swap');
+    assert.match(a.getAttribute('href'), /^https:\/\/solscan\.io\/tx\//);
+    await card.click(a);
+    assert.deepEqual(card.outbound.at(-1), {via: 'openExternal', msg: {href: a.getAttribute('href')}});
+  } finally { await card.close(); }
+});
+
+test('an error card renders for every catalogue code', async () => {
+  const codes = Object.keys(contract['x-yeet-errors']);
+  const files = readdirSync(fixtureDir).filter((f) => f.startsWith('error-')).map((f) => f.slice(6, -5));
+  assert.deepEqual(files.sort(), [...codes].sort(), 'one fixture per code');
+  for (const bridge of BRIDGES) for (const code of codes) {
+    const result = fixture(`error-${code}`).result;
+    // The openai globals carry no isError flag, so that bridge sees errors as results of a card-initiated call.
+    const card = bridge === 'apps'
+      ? await mount('basket', {bridge, initial: result})
+      : await mount('portfolio', {bridge, initial: fixture('portfolio').result, tools: {skeet_propose: () => result}});
+    try {
+      if (bridge === 'openai') await card.click(card.$('button[aria-label="SKEET WIF"]'));
+      const box = card.$('.problem');
+      assert.ok(box, `${bridge} ${code}`);
+      assert.equal(box.dataset.code, code);
+      const {title, message} = contract['x-yeet-errors'][code];
+      assert.equal(box.querySelector('h1').textContent, title);
+      assert.equal(box.querySelector('p').textContent, message);
+    } finally { await card.close(); }
+  }
+});
+
+test('execute_trade refused: CONFIRMATION_REQUIRED shows its card with Refresh quote', async () => {
+  const start = withExpiry(fixture('basket').result, VALID_MS);
+  const card = await mount('basket', {bridge: 'apps', initial: start, tools: {execute_trade: () => fixture('error-CONFIRMATION_REQUIRED').result, yeet_quote: quoteHost(start)}});
+  try {
+    await card.click(primary(card));
+    assert.equal(card.$('.problem').dataset.code, 'CONFIRMATION_REQUIRED');
+    const refresh = card.$$('button').find((b) => b.textContent === 'Refresh quote');
+    await card.click(refresh);
+    assert.deepEqual(card.calls.at(-1), {name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa'}});
+    assert.ok(card.$('.basket'));
+  } finally { await card.close(); }
+});
+
+test('portfolio: each holding has SKEET, which quotes skeet_propose at 100% and shows a SKEET basket', async () => {
+  const card = await mount('portfolio', {bridge: 'apps', initial: fixture('portfolio').result, tools: {skeet_propose: () => withExpiry(fixture('basket-skeet').result, VALID_MS)}});
+  try {
+    const rows = card.$$('.row');
+    assert.equal(rows.length, 5, 'USDC plus four coins');
+    assert.equal(card.$$('button[aria-label^="SKEET "]').length, 4);
+    await card.click(card.$('button[aria-label="SKEET WIF"]'));
+    const call = card.calls.at(-1);
+    assert.equal(call.name, 'skeet_propose');
+    assert.deepEqual(call.args.legs, [{symbol: 'WIF', percent: 100}]);
+    assert.ok(call.args.request_id.length >= 1 && call.args.request_id.length <= 64);
+    assert.equal(primary(card).textContent, 'SKEET');
+    assert.equal(primary(card).disabled, false);
+    assert.equal(card.$$('.stepper').length, 0, 'a SKEET has no parts');
+  } finally { await card.close(); }
+});
+
+test('home: readiness, XP, streak and the daily spin', async () => {
+  const card = await mount('home', {bridge: 'openai', initial: fixture('home').result, tools: {daily_spin: () => fixture('spin').result}});
+  try {
+    assert.match(card.text(), /Ready to YEET/);
+    assert.match(card.text(), /\$42\.50/);
+    assert.match(card.text(), /1,240 XP/);
+    assert.match(card.text(), /4-day streak/);
+    await card.click(card.$$('button').find((b) => b.textContent === 'Spin for XP'));
+    assert.deepEqual(card.calls.at(-1), {name: 'daily_spin', args: {}});
+    assert.match(card.text(), /1,255 XP/);
+    assert.match(card.text(), /\+15 XP/);
+    assert.ok(!card.$$('button').some((b) => b.textContent === 'Spin for XP'));
+  } finally { await card.close(); }
+  const fresh = await mount('home', {bridge: 'apps', initial: fixture('home-new').result});
+  try { assert.match(fresh.text(), /Add USDC on Base/); assert.ok(!fresh.$('.xpbox')); } finally { await fresh.close(); }
+});
+
+test('leaderboard: ranks, shared ranks and my place', async () => {
+  const card = await mount('leaderboard', {bridge: 'apps', initial: fixture('leaderboard').result});
+  try {
+    assert.deepEqual(card.$$('.rank').map((r) => r.textContent), ['#1', '#2', '#2', '#4', '#5', '#6']);
+    assert.match(card.$('.me').textContent, /You: #6 · 1,290 XP/);
+  } finally { await card.close(); }
+});
+
+test('a reloaded card with a saved trade goes back to the receipt instead of the basket', async () => {
+  const card = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket').result, VALID_MS),
+    widgetState: {version: 1, view: 'basket', trade_id: 't_q8w2e6r4t1y9u3i7o5p0', proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa'},
+    tools: {trade_status: () => fixture('receipt-success').result}});
+  try {
+    assert.ok(card.$('.receipt'));
+    await card.fire(0);
+    assert.deepEqual(card.calls, [{name: 'trade_status', args: {trade_id: 't_q8w2e6r4t1y9u3i7o5p0'}}]);
+    assert.match(card.text(), /Done/);
+  } finally { await card.close(); }
+});
+
+test('without a tool bridge the card says so and never enables the button', async () => {
+  const card = await mount('basket', {bridge: 'apps', serverTools: false, initial: withExpiry(fixture('basket').result, VALID_MS)});
+  try {
+    assert.equal(primary(card).disabled, true);
+    assert.match(card.text(), /Open this card in the chat to trade/);
+  } finally { await card.close(); }
+});

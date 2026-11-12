@@ -1,0 +1,61 @@
+{
+  "tool": "execute_trade",
+  "result": {
+    "structuredContent": {
+      "trade_id": "t_r1e2q3u4o5t6e7a8b9c0",
+      "proposal_id": "p_k3m9x2q7v4b8n1c5z6wa",
+      "direction": "yeet",
+      "status": "requote_required",
+      "legs": [],
+      "requote": {
+        "proposal_id": "p_k3m9x2q7v4b8n1c5z6wa",
+        "revision": 2,
+        "direction": "yeet",
+        "amount_usdc": "20",
+        "legs": [
+          {
+            "symbol": "WIF",
+            "parts": 4,
+            "amount_in": "8",
+            "est_out": "4.398412",
+            "est_out_usd": "7.79",
+            "min_out": "4.354428"
+          },
+          {
+            "symbol": "BOME",
+            "parts": 3,
+            "amount_in": "6",
+            "est_out": "2681.338205",
+            "est_out_usd": "5.83",
+            "min_out": "2654.524823"
+          },
+          {
+            "symbol": "PENGU",
+            "parts": 3,
+            "amount_in": "6",
+            "est_out": "187.204411",
+            "est_out_usd": "5.84",
+            "min_out": "185.332366"
+          }
+        ],
+        "totals": {
+          "in_usd": "20",
+          "out_usd": "19.31",
+          "cost_pct": 3.5,
+          "time_estimate_s": 45
+        },
+        "quoted_at": "2026-11-12T13:31:10Z",
+        "warnings": [
+          "COST_HIGH"
+        ],
+        "next": "Tap ⚡ YEET in the card"
+      }
+    },
+    "_meta": {
+      "yeet/confirm": {
+        "code": "aNySu8LVbI_JGA569z0eY8yGNVvUIem7j07Q9lWmqKQ",
+        "expires_at": "2026-11-12T13:33:10Z"
+      }
+    }
+  }
+}

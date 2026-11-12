@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"WALLET_NOT_READY\",\"message\":\"Your YEET wallet isn’t set up for trading yet, so finish sign-in and try again.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

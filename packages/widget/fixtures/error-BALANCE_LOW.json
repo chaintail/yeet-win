@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"BALANCE_LOW\",\"message\":\"Your YEET wallet doesn’t hold enough for this trade, so add funds or lower the amount.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

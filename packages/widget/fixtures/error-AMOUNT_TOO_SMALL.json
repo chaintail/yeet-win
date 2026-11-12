@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"AMOUNT_TOO_SMALL\",\"message\":\"Each coin needs at least the minimum per coin, so raise the amount or use fewer coins.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"TRADING_PAUSED\",\"message\":\"YEET has paused trading for now and your funds stay in your wallet.\",\"retryable\":true}"
+      }
+    ]
+  }
+}

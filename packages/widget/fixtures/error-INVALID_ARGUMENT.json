@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_home",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"INVALID_ARGUMENT\",\"message\":\"A value in the request is not valid, so check the coins, parts and amount.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

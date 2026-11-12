@@ -1,0 +1,70 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "structuredContent": {
+      "proposal_id": "p_a1b2c3d4e5f6g7h8j9k0",
+      "revision": 1,
+      "direction": "yeet",
+      "amount_usdc": "50",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "parts": 3,
+          "amount_in": "15",
+          "est_out": "8.246535",
+          "est_out_usd": "14.61",
+          "min_out": "8.164069"
+        },
+        {
+          "symbol": "MELANIA",
+          "parts": 2,
+          "amount_in": "10",
+          "est_out": "41.912305",
+          "est_out_usd": "9.73",
+          "min_out": "41.493182"
+        },
+        {
+          "symbol": "TRUMP",
+          "parts": 2,
+          "amount_in": "10",
+          "est_out": "1.162804",
+          "est_out_usd": "9.74",
+          "min_out": "1.151176"
+        },
+        {
+          "symbol": "SPX",
+          "parts": 2,
+          "amount_in": "10",
+          "est_out": "11.230114",
+          "est_out_usd": "9.72",
+          "min_out": "11.117812"
+        },
+        {
+          "symbol": "NEARKAT",
+          "parts": 1,
+          "amount_in": "5",
+          "est_out": "16245.18",
+          "est_out_usd": "4.83",
+          "min_out": "16082.72"
+        }
+      ],
+      "totals": {
+        "in_usd": "50",
+        "out_usd": "48.63",
+        "cost_pct": 2.7,
+        "time_estimate_s": 60
+      },
+      "quoted_at": "2026-11-12T13:30:00Z",
+      "warnings": [
+        "LEG_SMALL"
+      ],
+      "next": "Tap ⚡ YEET in the card"
+    },
+    "_meta": {
+      "yeet/confirm": {
+        "code": "BSmFMAs33mf1uJFyzd0AKY-PUVrBbKZZAV3qFOqES2o",
+        "expires_at": "2026-11-12T13:32:00Z"
+      }
+    }
+  }
+}

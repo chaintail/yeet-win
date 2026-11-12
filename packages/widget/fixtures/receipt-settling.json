@@ -1,0 +1,47 @@
+{
+  "tool": "trade_status",
+  "result": {
+    "structuredContent": {
+      "trade_id": "t_q8w2e6r4t1y9u3i7o5p0",
+      "direction": "yeet",
+      "status": "settling",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "status": "SUCCESS",
+          "amount_in": "8",
+          "amount_out": "4.401187",
+          "origin_tx": "0xa3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1",
+          "destination_tx": "3vR5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBkTy4Hw6Ep3vR5KtPn1LAfGhW9aMqZ3ebRvYc7XdJ2sNoU8iBk",
+          "refund_reason": null
+        },
+        {
+          "symbol": "BOME",
+          "status": "PROCESSING",
+          "amount_in": "6",
+          "amount_out": null,
+          "origin_tx": "0xb7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2",
+          "destination_tx": null,
+          "refund_reason": null
+        },
+        {
+          "symbol": "PENGU",
+          "status": "KNOWN_DEPOSIT_TX",
+          "amount_in": "6",
+          "amount_out": null,
+          "origin_tx": "0xc9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4c9d4",
+          "destination_tx": null,
+          "refund_reason": null
+        }
+      ],
+      "received": [
+        {
+          "symbol": "WIF",
+          "amount": "4.401187"
+        }
+      ],
+      "updated_at": "2026-11-12T13:31:40Z",
+      "xp_award": null
+    }
+  }
+}

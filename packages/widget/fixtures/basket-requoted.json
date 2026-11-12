@@ -1,0 +1,52 @@
+{
+  "tool": "yeet_quote",
+  "result": {
+    "structuredContent": {
+      "proposal_id": "p_k3m9x2q7v4b8n1c5z6wa",
+      "revision": 2,
+      "direction": "yeet",
+      "amount_usdc": "20",
+      "legs": [
+        {
+          "symbol": "WIF",
+          "parts": 5,
+          "amount_in": "10",
+          "est_out": "5.498015",
+          "est_out_usd": "9.74",
+          "min_out": "5.443034"
+        },
+        {
+          "symbol": "BOME",
+          "parts": 2,
+          "amount_in": "4",
+          "est_out": "1787.558803",
+          "est_out_usd": "3.88",
+          "min_out": "1769.683214"
+        },
+        {
+          "symbol": "PENGU",
+          "parts": 3,
+          "amount_in": "6",
+          "est_out": "187.204411",
+          "est_out_usd": "5.84",
+          "min_out": "185.332366"
+        }
+      ],
+      "totals": {
+        "in_usd": "20",
+        "out_usd": "19.46",
+        "cost_pct": 2.7,
+        "time_estimate_s": 45
+      },
+      "quoted_at": "2026-11-12T13:30:20Z",
+      "warnings": [],
+      "next": "Tap ⚡ YEET in the card"
+    },
+    "_meta": {
+      "yeet/confirm": {
+        "code": "tOdb9gWHkmOvB4Ivu8UB_PP2pxDwRbcuQqtXLBrkcVc",
+        "expires_at": "2026-11-12T13:32:20Z"
+      }
+    }
+  }
+}

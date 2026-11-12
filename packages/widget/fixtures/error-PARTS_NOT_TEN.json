@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"PARTS_NOT_TEN\",\"message\":\"Give each coin whole parts so the basket adds up to exactly 10.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

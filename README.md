@@ -87,3 +87,18 @@ npm run typecheck
 npm test                  # unit tests on recorded 1Click payloads in test/fixtures
 npm run test:live         # dry quotes against the real API (RUN_LIVE=1), no funds move
 ```
+
+## Card and tool contract
+
+YEET lives inside the chat. The assistant proposes a basket; the card shows it; only your tap trades.
+
+- **`contracts/yeet-tools.json`** describes every tool the assistant can use: its inputs and outputs, the permission it needs (`yeet:read`, `yeet:write`, `yeet:trade`), the card it shows, and a catalogue of errors with a plain title and message for each. `execute_trade` is hidden from the assistant: the card calls it, and only with a one-time code that the assistant never sees.
+- **`packages/widget`** is the card: home (wallet readiness, XP, streak, daily spin), basket (coins with − / + steppers whose parts always add up to 10, cost, and the ⚡ YEET or SKEET button), receipt (live status per coin with explorer links, refreshed every 5 seconds until it lands), portfolio (every coin with a SKEET button) and leaderboard. Each card is one self-contained HTML file with no fonts, images or network requests.
+
+```
+npm test -w @yeet/widget                 # build the cards and run their tests
+node --test contracts/*.test.mjs         # check the contract
+node packages/widget/scripts/render-fixtures.mjs /tmp/yeet-cards   # preview pages for every card state
+```
+
+The quote is good for two minutes. After that the button turns off and the card offers **Refresh quote**, so what you tap is always what you get.

@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"COST_TOO_HIGH\",\"message\":\"Swap costs for this basket are above the YEET limit, so try a larger amount or fewer coins.\",\"retryable\":true}"
+      }
+    ]
+  }
+}

@@ -11,6 +11,7 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test --workspaces"
+    "test": "node --test contracts/*.test.mjs && npm test --workspaces",
+    "test:contract": "node --test contracts/*.test.mjs"
   }
 }
