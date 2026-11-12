@@ -1,0 +1,33 @@
+{
+  "name": "@yeet/router",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "YEET trade router: weighted meme-coin baskets over NEAR Intents 1Click",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "yeet-router": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:live": "RUN_LIVE=1 vitest run test/live.test.ts",
+    "cli": "tsx src/cli.ts",
+    "refresh-catalog": "tsx scripts/refresh-catalog.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}
