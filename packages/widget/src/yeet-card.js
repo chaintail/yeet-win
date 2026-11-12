@@ -204,7 +204,7 @@ const WARN={COST_HIGH:'Cost is above 3%',LEG_SMALL:'One coin is near the minimum
 function renderBasket(p){
  const skeet=p.direction==='skeet';const parts=draft||p.legs.map(l=>l.parts);const legs=p.legs.slice(0,5);
  const card=el('section','card basket');card.dataset.direction=skeet?'skeet':'yeet';
- card.append(head(skeet?'SKEET to USDC':'⚡ YEET basket',skeet?`${legs.length} coin${legs.length>1?'s':''} → USDC`:`${money(p.amount_usdc)??'—'} USDC · ${legs.length} coin${legs.length>1?'s':''}`));
+ card.append(head(skeet?'SKEET to USDC':'⚡ YEET basket',skeet?`${legs.length} coin${legs.length>1?'s':''} → USDC`:`${amount(p.amount_usdc)??"—"} USDC · ${legs.length} coin${legs.length>1?'s':''}`));
  const list=el('ul','rows');
  legs.forEach((l,i)=>{
   const sym=safeSymbol(l.symbol);const li=el('li','row');li.append(avatar(sym));
@@ -273,7 +273,7 @@ function renderReceipt(t){
  if(legs.length)card.append(list);
  const got=(Array.isArray(t.received)?t.received:[]).filter(r=>safeSymbol(r?.symbol)&&amount(r?.amount));
  if(got.length){const p=el('p','got');p.append(el('span','label','You got'));for(const r of got)p.append(el('strong',null,`${amount(r.amount)} ${r.symbol}`));card.append(p)}
- if(t.xp_award&&Number.isInteger(t.xp_award.points))card.append(el('p','xp',`+${t.xp_award.points} XP · ${t.xp_award.total} total`));
+ if(t.xp_award&&Number.isInteger(t.xp_award.points))card.append(el('p','xp',`+${t.xp_award.points} XP · ${Number(t.xp_award.total).toLocaleString('en-US')} total`));
  if(note)card.append(noteLine(note));
  else if(!final)card.append(noteLine(canCall()?'Updating every 5 s…':'Ask in the chat for your trade status.'));
  const when=clock(t.updated_at);if(when)card.append(el('p','fine',`Updated ${when}`));
@@ -290,9 +290,10 @@ function renderHome(h){
  sol.append(el('div','est muted','Coins land here'));list.append(sol);
  card.append(list);
  if(h.xp&&Number.isInteger(h.xp.total)){
-  const xp=el('div','xpbox');xp.append(el('span','xpnum',`${h.xp.total.toLocaleString('en-US')} XP`));
-  if(h.xp.streak_days>0)xp.append(el('span','streak',`🔥 ${h.xp.streak_days}-day streak`));
-  const wheel=el('span','wheel');wheel.setAttribute('aria-hidden','true');xp.prepend(wheel);
+  const xp=el('div','xpbox');const wheel=el('span','wheel');wheel.setAttribute('aria-hidden','true');
+  const words=el('div','who');words.append(el('span','xpnum',`${h.xp.total.toLocaleString('en-US')} XP`));
+  if(h.xp.streak_days>0)words.append(el('span','streak',`🔥 ${h.xp.streak_days}-day streak`));
+  xp.append(wheel,words);
   if(h.xp.spin_available&&canCall()){const b=button('quiet','Spin for XP',null);b.onclick=()=>spin(b);xp.append(b)}
   card.append(xp);
  }
