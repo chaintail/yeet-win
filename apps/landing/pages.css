@@ -32,6 +32,9 @@ footer.doc-foot p { margin: 0; }
 .foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 8px !important; }
 .foot-links a { color: var(--muted); font-weight: 650; text-decoration: none; }
 .foot-links a:hover, .foot-links a[aria-current] { color: var(--yellow); }
+footer.doc-foot .credit { margin-top: 4px; font-size: .8rem; }
+footer.doc-foot .credit a { color: var(--muted); font-weight: 650; text-underline-offset: 3px; }
+footer.doc-foot .credit a:hover { color: var(--yellow); }
 
 /* ---------- docs ---------- */
 .toc { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; margin: 0 -20px 6px; padding: 4px 20px 10px; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }

@@ -199,6 +199,8 @@ main { position: relative; z-index: 1; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .foot a { color: rgba(255, 255, 255, .82); font-weight: 650; text-decoration: none; padding: 6px 0; transition: color .2s; }
 .foot a:hover { color: var(--yellow); }
+.foot .credit { margin: 6px 0 0; color: rgba(255, 255, 255, .62); font-size: .78rem; }
+.foot .credit a { padding: 0; color: rgba(255, 255, 255, .82); text-decoration: underline; text-underline-offset: 3px; }
 .go :focus-visible { outline-color: var(--yellow); }
 
 /* ---------- the sticky call to action: follows the reader past the fold ---------- */
