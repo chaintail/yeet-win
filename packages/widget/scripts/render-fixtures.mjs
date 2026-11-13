@@ -14,7 +14,7 @@ mkdirSync(out, {recursive: true});
 // Pages from an earlier run go first, so a fixture that no longer exists leaves no page behind. Only .html files.
 for (const f of readdirSync(out)) if (f.endsWith('.html')) unlinkSync(new URL(f, out));
 
-const VIEW_OF = {fund: 'fund', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const VIEW_OF = {fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 const json = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
 const pages = [];
 for (const file of readdirSync(new URL('fixtures/', root)).filter((f) => f.endsWith('.json')).sort()) {
@@ -92,6 +92,37 @@ for (const [page, usdc] of [['basket-low', '10'], ['basket-high', '25']]) {
   preview({page: 'overview-signin', view: 'overview', output: o, meta, extra: signedOut});
   preview({page: 'overview-code', view: 'overview', output: o, meta, click: 'button[data-role=signin-send]',
     extra: `${signedOut}addEventListener('load',()=>setTimeout(()=>{const f=document.querySelector('input[data-role=signin-email]');if(f){f.value='you@example.com';f.dispatchEvent(new Event('input'))}},400));`});
+}
+// The hand-off to the YEET page for an account with no emailed code (it connected with Google or Apple): the first
+// trade on a device (one press), the page open, back in the chat with the trade still open, and stopped.
+{
+  const b = fx('basket');
+  const signer = {privy_app_id: 'previewappid0001', script_url: 'https://chatgpt.yeet.win/cards/yeet-signer-000000000000.js', sign_page_url: 'https://chatgpt.yeet.win/sign'};
+  const account = (over = {}) => ({user: 'did:privy:preview', email: null, masked: null, google: true, apple: false, wallets: [], ...over});
+  const symbols = b.structuredContent.legs.map((l) => l.symbol);
+  const trade = 't_q8w2e6r4t1y9u3i7o5p0', wallet = '7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe';
+  const legs = symbols.map((_, i) => i);
+  const request = {trade_id: trade, leg: 0, attempt_id: 'a'.repeat(64), kind: 'solana_tx', chain: 'sol', wallet, payload: {transaction_base64: 'AQID', last_valid_block_height: '312000000'}, payload_sha256: 'b'.repeat(64),
+    summary: {side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: 'Dep01ClickAddr111111111111111111111111111111'}, legs,
+    leg_summaries: legs.map((leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: `Dep${leg}1ClickAddr111111111111111111111111111111`}))};
+  const execute = {trade_id: trade, proposal_id: b.structuredContent.proposal_id, direction: 'yeet', status: 'awaiting_signature',
+    legs: symbols.map((symbol) => ({symbol, deposit_address: 'Dep01ClickAddr111111111111111111111111111111', tx_hash: null, explorer_url: null, status: 'awaiting_signature'})), sign_requests: [request]};
+  const status = {trade_id: trade, direction: 'yeet', status: 'signing', updated_at: '2026-11-13T12:03:00Z', xp_award: null, received: [],
+    legs: b.structuredContent.legs.map((l) => ({symbol: l.symbol, status: 'PENDING_DEPOSIT', amount_in: l.amount_in, amount_out: null, origin_tx: null, destination_tx: null, refund_reason: null}))};
+  const tools = `(name)=>Promise.resolve(name==='execute_trade'?{structuredContent:Object.assign(${json(execute)},{sign_requests:[Object.assign(${json(request)},{expires_at:new Date(Date.now()+600e3).toISOString()})]})}:name==='trade_status'?{structuredContent:${json(status)}}:null)`;
+  const locked = 'window.YeetSigner={version:1,create:()=>({session:async()=>null,sendCode:async()=>{},login:async()=>({}),wallets:async()=>[],logout:async()=>{}})};';
+  // A press and hold of the YEET button, then one step per entry: [ms after load, what to do].
+  const steps = (...list) => `${locked}addEventListener('load',()=>{setTimeout(()=>document.querySelector('button[data-role=trade]')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})),200);`
+    + list.map(([ms, js]) => `setTimeout(()=>{${js}},${ms});`).join('') + '});';
+  const press = (role) => `document.querySelector('[data-role=${role}]')?.click()`;
+  const backInChat = "document.dispatchEvent(new Event('visibilitychange'))";
+  const meta = (acct) => ({...b._meta, 'yeet/signer': signer, ...(acct ? {'yeet/account': acct} : {})});
+  preview({page: 'handoff-first-google', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps()});
+  preview({page: 'handoff-first-apple', view: 'basket', output: b.structuredContent, meta: meta(account({google: false, apple: true})), tools, extra: steps()});
+  preview({page: 'handoff-first-unknown', view: 'basket', output: b.structuredContent, meta: meta(null), tools, extra: steps()});
+  preview({page: 'handoff-page-open', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('signin-page')])});
+  preview({page: 'handoff-not-finished', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('signin-page')], [1500, backInChat])});
+  preview({page: 'handoff-stopped', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('signin-page')], [1500, backInChat], [1800, press('page-cancel')])});
 }
 // The six-slot win-code box on the brand's ground.
 writeFileSync(new URL('win-code.html', out), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Win code</title>

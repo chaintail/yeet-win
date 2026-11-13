@@ -4,10 +4,16 @@
 // src/vendor/wallet-request.mjs). wr = {privyRpcBody, signedFromWallet}. No DOM here: the card passes in
 //   call(name,args,ms)  -> {data,meta}; data.error on a refusal; throws when the host never answers
 //   signer()            -> the Privy signer (src/../signer/yeet-signer.js) or null when none is set up; throws if it can't load
-//   signIn(signer)      -> resolves once the person is signed in inside the card (email code), rejects on cancel
+//   signIn(signer)      -> resolves once the person is signed in inside the card (email code), rejects on cancel.
+//                          Resolving 'page' (or rejecting with code 'no_email') means: this account has no emailed code
+//                          (Google or Apple), the person finishes the trade on the YEET page (the hand-off).
 //   openPage(url)       -> opens the first-party signing page in the browser (window.openai.openExternal)
 //   pageUrl(trade_id)   -> that page for one trade, or null
 //   now(), sleep(ms), update(state)
+// The hand-off (step 'page'): `via` says why ('account': no emailed code for this account; 'inline': the wallet could
+// not answer in the card). The card follows trade_status until the trade leaves `signing`. poke() looks at once (the
+// person came back to the chat); when the trade is still open after a look, `back` counts it, so the card can offer
+// to open the page again or to stop. cancelPage() stops following: nothing was approved, nothing moved.
 // Phases: preparing -> signing -> sending -> done | failed. `step` says where inside a phase the trade is.
 // The person's wallet signs only; YEET sends. Each request is signed once, and once more when it expired. On Solana one
 // request may pay several legs (`legs`, one transaction): one signature and one submit move all its legs together.
@@ -39,7 +45,10 @@ function requestsOf(list,trade_id){
 }
 const tagged=(code,e)=>Object.assign(e instanceof Error?e:Error(String(e?.message??e??code)),{code:e?.code??code});
 function createTradeRun(d){
- const st={phase:'preparing',step:'session',part:null,trade_id:null,first:null,leg:null,legs:null,symbol:null,done_legs:0,total_legs:0,send:{},t0:d.now(),settle_t0:null,status:null,answer:null,page:null,reason:null,error:null,ended:null};
+ const st={phase:'preparing',step:'session',part:null,trade_id:null,first:null,leg:null,legs:null,symbol:null,done_legs:0,total_legs:0,send:{},t0:d.now(),settle_t0:null,status:null,answer:null,page:null,via:null,back:0,reason:null,error:null,ended:null};
+ // The hand-off's wait: a poll interval that poke() and cancelPage() end early.
+ let wake=null,poked=false,cancelled=false;
+ const nap=ms=>new Promise(r=>{let over=false;const go=()=>{if(over)return;over=true;if(wake===go)wake=null;r()};wake=go;Promise.resolve(d.sleep(ms)).then(go,go)});
  const up=p=>{Object.assign(st,p);try{d.update({...st,send:{...st.send}})}catch{/* the card repaints on the next update */}};
  const stop=(phase,reason,extra={})=>{up({phase,reason,ended:d.now(),...extra});return {kind:phase,reason,data:st.answer}};
  async function status(id){
@@ -59,15 +68,23 @@ function createTradeRun(d){
  }
  // Inline signing failed: the same request on YEET's own page, in the browser (SIGNING-SPIKE tab C). The card follows
  // the trade until it leaves `signing`.
- async function viaPage(id,why){
+ async function viaPage(id,why,via='inline'){
   const url=d.pageUrl(id);
   if(!url)return stop('failed','inline',{error:why?.message??null});
-  up({phase:'signing',step:'page',page:url,error:why?.message??null});
-  try{await d.openPage(url)}catch{/* the card shows the link as well */}
+  up({phase:'signing',step:'page',page:url,via,back:0,error:why?.message??null});
+  try{await d.openPage(url)}catch{/* the card shows the button as well */}
   const t0=d.now();
   while(d.now()-t0<PAGE_FOR_MS){
-   await d.sleep(PAGE_POLL_MS);const t=await status(id);
+   await nap(PAGE_POLL_MS);
+   const looked=poked;poked=false;
+   // One look before a cancel is believed: a trade the person already approved on the page is followed, never
+   // reported as stopped.
+   const t=await status(id);
    if(t&&t.status!=='signing')return settle(id,t);
+   // Stopped by the person: nothing was approved, so every coin of this trade reads not sent.
+   if(cancelled)return stop('failed','page_cancelled',{send:Object.fromEntries(Object.entries(st.send).map(([l,v])=>[l,SENT.has(v)?v:'not_sent']))});
+   // The person came back and the trade is still open: the page was closed, or is still waiting for them.
+   if(looked&&t)up({back:st.back+1});
   }
   return stop('failed','page_timeout');
  }
@@ -93,12 +110,18 @@ function createTradeRun(d){
   try{return wr.signedFromWallets(req,answers)}catch(e){throw tagged('ANSWER_REFUSED',e)}
  }
  async function run(args){
-  let s=null,inline=null;
+  let s=null,inline=null,via='inline';
   up({phase:'preparing',step:'session'});
   try{s=await d.signer()}catch(e){inline=tagged('SIGNER_LOAD',e)}
   if(s){
    let who=null;try{who=await s.session()}catch(e){inline=tagged('SIGNER_LOAD',e);s=null}
-   if(s&&!who){up({step:'signin'});try{await d.signIn(s)}catch(e){if(e?.code!=='no_email')return stop('idle','cancelled')}}
+   if(s&&!who){
+    up({step:'signin'});
+    let how=null;
+    try{how=await d.signIn(s)}catch(e){if(e?.code!=='no_email')return stop('idle','cancelled');how='page'}
+    // No emailed code for this account: the wallet in the card stays locked, the trade finishes on the YEET page.
+    if(how==='page'){s=null;inline=null;via='account'}
+   }
   }
   up({phase:'preparing',step:'execute'});
   const first=await d.call('execute_trade',args,30000);
@@ -109,7 +132,7 @@ function createTradeRun(d){
   const symbols=Array.isArray(a.legs)?a.legs.map(l=>l?.symbol??null):[];
   const legs=[...new Set(reqs.flatMap(legsOf))];
   up({trade_id:id,first:a,total_legs:legs.length,send:Object.fromEntries(legs.map(l=>[l,'awaiting_signature']))});
-  if(!s)return viaPage(id,inline);
+  if(!s)return viaPage(id,inline,via);
   // One request = one signature = one submit, however many legs it pays. `again` (keyed by the request's leg, its
   // anchor) lets each request be signed once more after it expired.
   const again=new Set();let replayed=false;
@@ -187,7 +210,11 @@ function createTradeRun(d){
   if(left.every(v=>OUT.has(v)||v==='expired'||v==='awaiting_signature'))return stop('failed',left.some(v=>v==='expired')?'expired':'not_sent');
   return settle(id,null);
  }
- return {run,state:()=>({...st})};
+ /** The person is back in the chat: look at the trade now instead of at the next interval. Only during the hand-off. */
+ const poke=()=>{if(st.step!=='page'||st.ended!==null)return;poked=true;wake?.()};
+ /** Stop following the hand-off. Nothing was approved from this card; the open trade closes by itself. */
+ const cancelPage=()=>{if(st.step!=='page'||st.ended!==null)return;cancelled=true;wake?.()};
+ return {run,state:()=>({...st}),poke,cancelPage};
 }
 return {createTradeRun,requestsOf,legsOf,sameAddress};
 })

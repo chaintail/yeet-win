@@ -69,7 +69,7 @@ function fakeWallet({session = true, wallets, fail = null, refuse7702 = null, ec
 }
 
 /** The machine on a virtual clock. `server` maps a tool name to (args, clock ms since T0) => structuredContent or {error}. */
-function harness(server, {signer = fakeWallet(), page = 'https://chatgpt.yeet.win/sign', signIn} = {}) {
+function harness(server, {signer = fakeWallet(), page = 'https://chatgpt.yeet.win/sign', signIn, onSleep} = {}) {
   let t = 0; const calls = [], updates = [], opened = [], slept = [];
   const run = SIGNING.createTradeRun({
     async call(name, args) { calls.push({name, args, at: t}); const data = await server[name](args, t); return {data, meta: null}; },
@@ -77,7 +77,7 @@ function harness(server, {signer = fakeWallet(), page = 'https://chatgpt.yeet.wi
     signIn: signIn ?? (async (s) => { await s.sendCode('me@yeet.win'); await s.login('me@yeet.win', '123456'); }),
     openPage: async (url) => { opened.push(url); },
     pageUrl: (id) => (page ? `${page}?trade_id=${id}` : null),
-    now: () => T0 + t, sleep: async (ms) => { slept.push(ms); t += ms; },
+    now: () => T0 + t, sleep: async (ms) => { slept.push(ms); t += ms; onSleep?.(slept.length, run); },
     update: (s) => updates.push(s),
   });
   return {run, calls, updates, opened, slept, clock: () => t, phases: () => [...new Set(updates.map((u) => u.phase))], names: () => calls.map((c) => c.name)};

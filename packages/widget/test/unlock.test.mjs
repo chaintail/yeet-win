@@ -87,7 +87,7 @@ for (const bridge of ['apps', 'openai']) {
   test(`${bridge}: an account without an email gets no code step, and the card says where its trades finish`, async () => {
     const card = await mount('overview', {bridge, initial: withMeta('overview', {...ACCOUNT, email: null, masked: null, google: true}), signer: fakeSigner(null)});
     try {
-      assert.equal(card.$('[data-k=no-email]').textContent, 'This YEET account has no email to send a code to. Your trades open the YEET page, where you finish them.');
+      assert.equal(card.$('[data-k=no-email]').textContent, 'Nothing to do here. Your first trade on this device takes you to the YEET page for a one-time check.');
       assert.equal(card.$('[data-role=signin-send]'), null); assert.equal(card.$$('input').length, 0);
     } finally { await card.close(); }
   });

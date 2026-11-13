@@ -47,7 +47,11 @@ test('the landing page carries the same wheel, built from the same source', () =
 test('rendering uses textContent only', () => {
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\.srcdoc/.test(runtime));
   // The code lives in one closure variable: never in widget state, attributes or storage.
-  assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(runtime));
+  // The one thing the card stores is a flag, per account, that a trade was finished on the YEET page from this device
+  // (an account with no emailed code): its own key, the value '1', never a code.
+  assert.ok(!/sessionStorage|document\.cookie/.test(runtime));
+  assert.deepEqual(runtime.match(/localStorage\.\w+\([^)]*\)/g), ['localStorage.getItem(PAGE_DEVICE+account.user)', "localStorage.setItem(PAGE_DEVICE+account.user,'1')"]);
+  assert.equal(runtime.match(/localStorage/g).length, 2);
   assert.ok(!/(setAttribute|dataset|textContent|el\()[^;]*confirm\b/.test(runtime.replace(/^\/\/.*$/gm, '')));
   // The wheel builds its DOM node by node; the only thing it stores is the sound switch, under its own key.
   const wheel = readFileSync(new URL('../src/wheel.js', import.meta.url), 'utf8');
