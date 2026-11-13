@@ -22,12 +22,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
-<link rel="stylesheet" href="tokens.css?v=6">
-<link rel="stylesheet" href="ui.css?v=6">
-<link rel="stylesheet" href="wheel.css?v=6">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="tokens.css?v=7">
+<link rel="stylesheet" href="ui.css?v=7">
+<link rel="stylesheet" href="wheel.css?v=7">
+<link rel="stylesheet" href="styles.css?v=7">
 <script>document.documentElement.className = "js";</script>
-<noscript><style>.scene[hidden] { display: block !important; }</style></noscript>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -36,114 +35,150 @@
       <stop offset="0" stop-color="#FFE03A"/><stop offset=".42" stop-color="#FFE03A"/><stop offset=".5" stop-color="#FFFBE0"/><stop offset=".58" stop-color="#FFE03A"/><stop offset="1" stop-color="#FFE03A"/>
       <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/>
     </linearGradient>
+    <linearGradient id="glint-b" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2430FF"/><stop offset=".42" stop-color="#2430FF"/><stop offset=".5" stop-color="#8E96FF"/><stop offset=".58" stop-color="#2430FF"/><stop offset="1" stop-color="#2430FF"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/>
+    </linearGradient>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
     <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></g></symbol>
+    <symbol id="i-skeet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></g><circle cx="12" cy="12" r="2.6" fill="currentColor"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-3.8 2.2-4.8.2 1.6.9 2.6 1.8 3.1C10.6 8.4 11 5 12 2z" fill="currentColor"/></symbol>
     <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
 
 <div class="ground" aria-hidden="true">
   <div class="aura"></div>
-  <div class="bg-wheel" id="bg-wheel"></div>
   <div class="scrim"></div>
   <div class="stars" data-tw="30"></div>
+  <!-- the hero animation: a bolt climbs to the top right, a star lands on its tip -->
+  <div class="climb" id="climb">
+    <svg viewBox="0 0 640 520" focusable="false">
+      <defs>
+        <linearGradient id="climb-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE03A" stop-opacity=".26"/><stop offset="1" stop-color="#FFE03A" stop-opacity="0"/></linearGradient>
+        <path id="climb-a" pathLength="1" d="M24 474 150 372 116 342 288 232 250 198 432 106 398 72 604 30"/>
+        <path id="climb-b" pathLength="1" d="M96 500 214 418 186 392 362 300 330 270 486 196 458 168 620 112"/>
+        <path id="star4" d="M0-14 3.2-3.2 14 0 3.2 3.2 0 14-3.2 3.2-14 0-3.2-3.2Z"/>
+      </defs>
+      <g class="cl b">
+        <use class="ln" href="#climb-b"/>
+        <use class="hd" href="#star4"/>
+      </g>
+      <g class="cl a">
+        <path class="ar" d="M24 474 150 372 116 342 288 232 250 198 432 106 398 72 604 30V520H24Z" fill="url(#climb-fill)"/>
+        <use class="ln gl" href="#climb-a"/>
+        <use class="ln" href="#climb-a"/>
+        <circle class="rg" cx="604" cy="30" r="16"/>
+        <g transform="translate(548 96)"><use class="sp s1" href="#star4"/></g>
+        <g transform="translate(500 22)"><use class="sp s2" href="#star4"/></g>
+        <g transform="translate(618 118)"><use class="sp s3" href="#star4"/></g>
+        <use class="hd" href="#star4"/>
+      </g>
+    </svg>
+  </div>
 </div>
 
 <div class="scroller" id="scroller" tabindex="-1" autofocus>
 <header class="top">
-  <a class="logo" href="/" aria-label="yeet.win"><img class="appmark" src="/icons/app-icon.svg" alt="" width="30" height="30"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
+  <a class="lockup" href="/" aria-label="yeet.win"><span class="lk-y" data-type>yeet</span><svg class="lk-b" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg><span class="lk-w" data-type>win</span></a>
 </header>
 
 <main>
   <section class="scene ask" id="ask" aria-labelledby="ask-h">
     <h1 class="display hero" id="ask-h" data-type>Do you<br>want to<br><em>win?</em></h1>
     <div class="pair rv">
-      <button class="btn yeet big" id="go-yeet" type="button" data-label="YEET">YEET</button>
-      <button class="btn skeet big" id="go-skeet" type="button" data-label="SKEET">SKEET</button>
+      <button class="btn yeet big" id="go-yeet" type="button" data-label="YEET" data-icon="i-bolt">YEET</button>
+      <button class="btn skeet big" id="go-skeet" type="button" data-label="SKEET" data-icon="i-skeet">SKEET</button>
     </div>
   </section>
 
-  <section class="scene how" id="how" aria-labelledby="how-h" hidden>
-    <div class="composer rv" aria-label="Things to type in ChatGPT">
-      <span class="plus" aria-hidden="true">+</span>
-      <span class="typed" id="typed" aria-live="off">@yeet me a win</span>
-      <span class="send" id="send" aria-hidden="true"><svg><use href="#i-send"/></svg></span>
+  <section class="scene how" id="how" aria-labelledby="how-h">
+   <div class="how-in">
+    <h2 class="display mr" id="how-h" tabindex="-1" data-type>Chat.<br>Two buttons.<br>That's the whole manual.</h2>
+
+    <div class="chat-row">
+      <div class="composer mr" aria-label="Things to type in ChatGPT">
+        <span class="plus" aria-hidden="true">+</span>
+        <span class="typed" id="typed" aria-live="off">@yeet me a win</span>
+        <span class="send" id="send" aria-hidden="true"><svg><use href="#i-send"/></svg></span>
+      </div>
+      <div class="xp-wheel mr" id="xp-wheel" aria-hidden="true"></div>
     </div>
 
-    <h2 class="display" id="how-h" tabindex="-1" data-type>Chat.<br>Two buttons.<br>That's the whole manual.</h2>
-    <div class="pair pic rv" role="img" aria-label="The YEET and SKEET buttons">
-      <span class="btn yeet big" data-label="YEET">YEET</span>
-      <span class="btn skeet big" data-label="SKEET">SKEET</span>
+    <div class="streak mr" aria-label="Daily spin streak">
+      <span class="stchip"><svg><use href="#i-flame"/></svg>4-day streak</span>
+      <div class="days" aria-hidden="true"><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>M</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>T</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>W</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>T</div><div class="dd today"><i></i>F</div><div class="dd"><i></i>S</div><div class="dd"><i></i>S</div></div>
+      <p>Spin the wheel once a day for XP. Keep the streak going.</p>
     </div>
 
-    <h2 class="display gap" data-type>Spin the wheel.<br><em>Earn XP.</em></h2>
+    <div class="about mr">
+      <p>YEET is meme-coin trading inside ChatGPT.</p>
+      <p>Ask for a win and a card shows the coins, the split and a live price.</p>
+      <p>Nothing moves until you tap YEET on that card. ChatGPT can suggest a trade, but it cannot make one.</p>
+      <p>Trades settle through NEAR Intents, straight to your wallet. <a href="/docs/">How it works</a></p>
+    </div>
 
-    <ol class="steps rv" aria-label="Set up">
-      <li class="ph wide">
-        <div class="scr blue edge" style="--el:rgba(255,255,255,.9);overflow:hidden">
-          <img class="wm" src="/icons/mark.svg" alt="">
-          <div class="pad">
-            <button class="urlchip" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
-              <span class="url">chatgpt.yeet.win</span>
-              <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
-            </button>
-          </div>
+    <h2 class="display steps-h mr" id="steps-h" data-type>Start winning in 3 easy steps</h2>
+    <ol class="steps3" id="steps" aria-labelledby="steps-h">
+      <li class="st mr" data-step="1">
+        <span class="n" aria-hidden="true">1</span>
+        <div class="st-b">
+          <b>Copy the link</b>
+          <button class="urlchip glow" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
+            <span class="url">chatgpt.yeet.win</span>
+            <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
+          </button>
         </div>
-        <div class="cap"><div><b>Copy the link</b></div></div>
       </li>
-      <li class="ph">
-        <div class="scr white edge" style="--ed:-2s">
-          <div class="gpt">ChatGPT · Connectors</div>
-          <div class="pad" style="align-items:center;text-align:center">
-            <span class="appicon"><img src="/icons/mark.svg" alt=""></span>
-            <div class="h" data-type>YEET</div>
-            <div class="s">chatgpt.yeet.win</div>
-            <span class="add">Add</span>
-          </div>
+      <li class="st mr" data-step="2">
+        <span class="n" aria-hidden="true">2</span>
+        <div class="st-b">
+          <b>Add it to ChatGPT</b>
+          <button class="btn act" id="add-btn" type="button">Add to ChatGPT</button>
         </div>
-        <div class="cap"><div><b>Add it as a connector in ChatGPT</b><span>Settings, Connectors, add, paste.</span></div></div>
       </li>
-      <li class="ph">
-        <div class="scr white edge" style="--ed:-4s">
-          <div class="gpt">ChatGPT</div>
-          <div class="pad">
-            <div class="bubble"><span class="mention">@yeet</span> me a win</div>
-            <div class="rowm"><span class="coin">WIF</span>WIF<em>5</em></div>
-            <div class="rowm" style="animation-delay:.1s"><span class="coin c2">BOM</span>BOME<em>3</em></div>
-            <div class="rowm" style="animation-delay:.2s"><span class="coin c4">PNG</span>PENGU<em>2</em></div>
-          </div>
+      <li class="st mr" data-step="3">
+        <span class="n" aria-hidden="true">3</span>
+        <div class="st-b">
+          <b>Ask for a win</b>
+          <a class="btn act" id="start-btn" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Start winning</a>
         </div>
-        <div class="cap"><div><b>Type @yeet me a win</b><span>A basket card shows up.</span></div></div>
-      </li>
-      <li class="ph">
-        <div class="scr dark edge" style="--ed:-6s">
-          <div class="gpt">ChatGPT</div>
-          <div class="pad">
-            <span class="btn yeet" data-label="YEET">YEET</span>
-            <div class="land" aria-hidden="true">
-              <div class="bar"><i></i></div>
-              <div class="got"><span class="coin">WIF</span><b>WIF</b><em>+5</em></div>
-            </div>
-          </div>
-        </div>
-        <div class="cap"><div><b>Tap YEET</b><span>The coins go to your wallet.</span></div></div>
       </li>
     </ol>
-    <div class="dots" id="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
 
-    <a class="btn big go rv" id="lets-win" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer"><svg class="ico"><use href="#i-bolt"/></svg><span data-type>Let's win</span></a>
+    <p class="slogan mr"><span class="gt">You can't win if you don't YEET</span><svg class="sl-b" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg></p>
+
     <p class="status sr" id="status" role="status" aria-live="polite"></p>
+    <footer class="foot">
+      <nav aria-label="More"><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
+    </footer>
+   </div>
   </section>
 </main>
-
-<footer class="foot">
-  <nav aria-label="More"><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-</footer>
 </div>
 
-<script src="type-data.js?v=6"></script>
-<script src="ui.js?v=6"></script>
-<script src="wheel.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<a class="btn act cta" id="cta" href="#steps" aria-hidden="true" tabindex="-1"><span id="cta-t">Copy the link</span></a>
+
+<div class="modal" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-h" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="modal-card" tabindex="-1">
+    <button class="modal-x" type="button" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <h3 id="add-h">Add YEET to ChatGPT</h3>
+    <div class="vid" id="vid">
+      <ol class="vid-lines" id="vid-lines">
+        <li>Open Plugins in ChatGPT.</li>
+        <li>Tap the plus button, then <b>Add custom MCP server</b>.</li>
+        <li>Paste the link and choose <b>OAuth</b>.</li>
+      </ol>
+    </div>
+    <p class="back">Come back here when you're done.</p>
+    <a class="btn act big" id="open-gpt" href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+  </div>
+</div>
+
+<script src="type-data.js?v=7"></script>
+<script src="ui.js?v=7"></script>
+<script src="wheel.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

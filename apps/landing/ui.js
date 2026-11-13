@@ -107,14 +107,15 @@ window.YeetUI = (function () {
       if (b.classList.contains("zap")) return;
       if (b.hasAttribute("data-label")) setLabel(b, b.classList.contains("skeet") ? -2.6 : 0);
       b.classList.add("zap");
-      b.style.setProperty("--bd", (-rnd(0, 4.8)).toFixed(2) + "s");
-      b.style.setProperty("--rd", (-rnd(0, 6.4)).toFixed(2) + "s");
+      var ic = b.getAttribute("data-icon");
+      if (ic && !b.querySelector(".ico")) b.insertAdjacentHTML("beforeend", '<svg class="ico" aria-hidden="true" focusable="false"><use href="#' + ic + '"/></svg>');
+      // flat button: one thin light runs part of the edge now and then, idle the rest of the time
       var fx = doc.createElement("span");
       fx.className = "fx";
       fx.setAttribute("aria-hidden", "true");
-      fx.innerHTML = '<i class="fx-glow"></i><i class="fx-ring"><b></b></i><i class="fx-fill"><b class="fx-flow"></b><b class="fx-sheen"></b></i>';
+      fx.innerHTML = '<i class="fx-edge"><b></b></i>';
       b.insertBefore(fx, b.firstChild);
-      b.__next = performance.now() + 900 + rnd(0, 2600);
+      b.__next = performance.now() + 1500 + rnd(0, 4000);
       live.push(b);
       b.addEventListener("pointerenter", function () { glint(b); });
     });
@@ -122,6 +123,7 @@ window.YeetUI = (function () {
   function glint(el) {
     if (RM) return;
     el.classList.remove("glint");
+    el.style.setProperty("--sa", Math.round(rnd(0, 360)) + "deg");
     void el.offsetWidth;
     el.classList.add("glint");
     clearTimeout(el.__gt);
@@ -133,7 +135,7 @@ window.YeetUI = (function () {
     live.forEach(function (b) {
       if (now < b.__next || !b.offsetParent) return;
       glint(b);
-      b.__next = now + 3000 + rnd(0, 3000);
+      b.__next = now + 5000 + rnd(0, 6000);
     });
   }, 250);
 
