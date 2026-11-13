@@ -465,7 +465,7 @@ function setTrade(phase,key=TRADE.key){TRADE.phase=phase;TRADE.key=key;busy=IN_F
 function tradeButton(p,live){
  const skeet=p.direction==='skeet',ph=TRADE.phase;
  const look={preparing:' charging',sending:' charging',signing:' signing',done:' okb',failed:' spent'}[ph]??'';
- const label=ph==='idle'?(skeet?'SKEET it':'YEET it'):TRADE_LABEL[ph];
+ const label=ph==='idle'?(skeet?'SKEET':'YEET'):TRADE_LABEL[ph];
  const b=button(`${skeet?'skeet':'yeet'} lg wide run cta${look}`,label,()=>tap(),ph==='done'?'i-check':MARK_OF[skeet?'skeet':'yeet']);
  if(look===' charging')b.prepend(el('span','chgbar'));
  b.disabled=ph==='idle'?!live:true;b.dataset.role='trade';b.dataset.phase=ph;

@@ -123,7 +123,7 @@ for (const bridge of BRIDGES) {
     const noCode = structuredClone(fixture('basket').result); delete noCode._meta;
     let card = await mount('basket', {bridge, initial: noCode});
     try {
-      assert.equal(primary(card).textContent, 'YEET it');
+      assert.equal(primary(card).textContent, 'YEET');
       assert.equal(primary(card).dataset.phase, 'idle');
       assert.equal(primary(card).disabled, true);
       await card.click(primary(card));
@@ -303,7 +303,7 @@ test('portfolio: each holding has YEET more and SKEET, side by side; YEET more o
     assert.equal(call.name, 'yeet_propose');
     assert.deepEqual(validate(contract.tools.yeet_propose.inputSchema, call.args), [], 'the call fits the contract as it stands');
     assert.deepEqual({amount_usdc: call.args.amount_usdc, legs: call.args.legs}, {amount_usdc: '5', legs: [{symbol: 'WIF', parts: 1}]});
-    assert.equal(primary(card).textContent, 'YEET it');
+    assert.equal(primary(card).textContent, 'YEET');
     assert.equal(primary(card).disabled, false);
     assert.ok(card.$('input[data-role=amount]'), 'the amount field is on the basket');
     assert.ok(!toolCalls(card).includes('execute_trade'), 'YEET more never trades');
@@ -407,7 +407,7 @@ test('portfolio: SKEET quotes skeet_propose at 100% and shows a SKEET basket', a
     assert.equal(call.name, 'skeet_propose');
     assert.deepEqual(call.args.legs, [{symbol: 'WIF', percent: 100}]);
     assert.ok(call.args.request_id.length >= 1 && call.args.request_id.length <= 64);
-    assert.equal(primary(card).textContent, 'SKEET it');
+    assert.equal(primary(card).textContent, 'SKEET');
     assert.equal(primary(card).disabled, false);
     assert.equal(card.$$('.stp').length, 0, 'a SKEET has no parts');
   } finally { await card.close(); }
@@ -710,7 +710,7 @@ for (const bridge of BRIDGES) {
     let card = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS)});
     try {
       assert.equal(mark(primary(card)), '#i-bolt', 'bolt after YEET on the button');
-      assert.equal(primary(card).textContent, 'YEET it');
+      assert.equal(primary(card).textContent, 'YEET');
     } finally { await card.close(); }
     card = await mount('basket', {bridge, initial: withExpiry(fixture('basket-skeet').result, VALID_MS)});
     try {
