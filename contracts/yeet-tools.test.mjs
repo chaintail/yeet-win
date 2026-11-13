@@ -69,12 +69,12 @@ test('cards: versioned ui://yeet URIs, one per view', () => {
   }
 });
 
-test('error catalogue equals the failure enum; each entry has a title, one sentence and retryable', () => {
+test('error catalogue equals the failure enum; each entry has a title, one or two short sentences and retryable', () => {
   assert.deepEqual(Object.keys(errors), contract.$defs.failure.properties.error.enum);
   for (const [code, e] of Object.entries(errors)) {
     assert.deepEqual(Object.keys(e), ['title', 'message', 'retryable'], code);
     assert.ok(e.title.length >= 3 && e.title.length <= 32, `${code}: title`);
-    assert.match(e.message, /^[A-Z][^.!?]*\.$/, `${code}: one sentence`);
+    assert.match(e.message, /^[A-Z][^.!?]*\.( [A-Z][^.!?]*\.)?$/, `${code}: one or two sentences`);
     assert.equal(typeof e.retryable, 'boolean');
     assert.deepEqual(validate(contract.$defs.failure, {error: code, message: e.message, retryable: e.retryable}), []);
   }

@@ -26,7 +26,8 @@ for (const [uri, file] of Object.entries(templates)) {
     assert.ok(!/<(img|link|iframe|object|embed)\b/i.test(html), 'no external elements');
     assert.ok(!/\b(src|href)\s*=\s*["']?https?:/i.test(html), 'no remote assets');
     const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
-    assert.ok(!/@import|url\(|@font-face/i.test(style), 'no remote CSS or fonts');
+    // Fonts ride inline as data: URIs (src/fonts.css); nothing else is loaded.
+    assert.ok(!/@import|url\((?!data:font\/woff2;base64,)/i.test(style), 'no remote CSS or fonts');
     assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(html), 'no network calls');
     assert.ok(!/console\./.test(html), 'no logging');
   });

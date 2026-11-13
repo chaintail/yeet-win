@@ -1523,8 +1523,8 @@
       "retryable": false
     },
     "CONFIRMATION_REQUIRED": {
-      "title": "Tap to confirm",
-      "message": "Trades only run from your tap in the card, so refresh the quote and tap again.",
+      "title": "Quote expired",
+      "message": "That quote is old. Refresh it and try again.",
       "retryable": true
     },
     "REQUOTE_REQUIRED": {

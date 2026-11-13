@@ -24,8 +24,8 @@ for (const file of readdirSync(new URL('fixtures/', root)).filter((f) => f.endsW
   const output = result.isError ? JSON.parse(result.content[0].text) : result.structuredContent;
   const meta = structuredClone(result._meta ?? null);
   // Previews show a live quote: the code expires an hour after the page opens.
-  const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+3600e3).toISOString();
-window.openai={theme:'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
+  const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+120e3).toISOString();
+window.openai={theme:/[?&]theme=light/.test(location.search)?'light':'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
 callTool:()=>new Promise(()=>{})};})();</script>`;
   const html = readFileSync(new URL(`dist/${view}-v1.html`, root), 'utf8').replace('<script>', () => `${boot}<script>`);
   writeFileSync(new URL(`${name}.html`, out), html);
@@ -36,7 +36,7 @@ for (const [page, draw] of [['wheel-spin', 'spin'], ['wheel-spin-streak', 'spin-
   const home = JSON.parse(readFileSync(new URL('fixtures/home.json', root), 'utf8')).result.structuredContent;
   const drawn = JSON.parse(readFileSync(new URL(`fixtures/${draw}.json`, root), 'utf8')).result.structuredContent;
   const boot = `<script>(()=>{const drawn=${json(drawn)};drawn.next_spin_at=new Date(Date.now()+3600e3).toISOString();
-window.openai={theme:'dark',toolOutput:${json(home)},toolResponseMetadata:null,widgetState:null,setWidgetState(){},openExternal:async()=>{},
+window.openai={theme:/[?&]theme=light/.test(location.search)?'light':'dark',toolOutput:${json(home)},toolResponseMetadata:null,widgetState:null,setWidgetState(){},openExternal:async()=>{},
 callTool:(name)=>new Promise((resolve)=>setTimeout(()=>resolve({structuredContent:name==='daily_spin'?drawn:null}),700))};})();</script>`;
   const html = readFileSync(new URL('dist/home-v1.html', root), 'utf8').replace('<script>', () => `${boot}<script>`);
   writeFileSync(new URL(`${page}.html`, out), html);
@@ -45,9 +45,9 @@ callTool:(name)=>new Promise((resolve)=>setTimeout(()=>resolve({structuredConten
 // Cards after a tap or at another amount: the same fixtures, with one change or one click each.
 const preview = ({page, view, output, meta = null, tools = '() => new Promise(() => {})', click = null}) => {
   const tap = click ? `addEventListener('load',()=>setTimeout(()=>document.querySelector(${json(click)})?.click(),700));` : '';
-  const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+3600e3).toISOString();
-const fresh=(r)=>{const m=r._meta&&r._meta['yeet/confirm'];if(m)m.expires_at=new Date(Date.now()+3600e3).toISOString();return r};
-window.openai={theme:'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
+  const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+120e3).toISOString();
+const fresh=(r)=>{const m=r._meta&&r._meta['yeet/confirm'];if(m)m.expires_at=new Date(Date.now()+120e3).toISOString();return r};
+window.openai={theme:/[?&]theme=light/.test(location.search)?'light':'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
 callTool:(${tools})};window.yeetFresh=fresh;${tap}})();</script>`;
   const html = readFileSync(new URL(`dist/${view}-v1.html`, root), 'utf8').replace('<script>', () => `${boot}<script>`);
   writeFileSync(new URL(`${page}.html`, out), html);

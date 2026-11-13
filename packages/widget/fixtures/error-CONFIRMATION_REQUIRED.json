@@ -5,7 +5,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"error\":\"CONFIRMATION_REQUIRED\",\"message\":\"Trades only run from your tap in the card, so refresh the quote and tap again.\",\"retryable\":true}"
+        "text": "{\"error\":\"CONFIRMATION_REQUIRED\",\"message\":\"That quote is old. Refresh it and try again.\",\"retryable\":true}"
       }
     ]
   }
