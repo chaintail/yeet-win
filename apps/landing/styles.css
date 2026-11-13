@@ -212,12 +212,16 @@ main { position: relative; z-index: 1; }
 .sl-b { display: inline-block; width: .56em; height: .8em; margin: 0 .02em 0 .04em; vertical-align: -.1em; color: var(--yellow); }
 
 /* footer: on the floor of the last sheet */
-.foot { align-self: stretch; margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .22); font-size: var(--text-small); }
+.foot { align-self: stretch; margin-top: auto; padding-top: 14px; font-size: var(--text-small); }
 .foot nav { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .foot a { color: rgba(255, 255, 255, .82); font-weight: 650; text-decoration: none; padding: 6px 0; transition: color .2s; }
 .foot a:hover { color: var(--yellow); }
 .foot .credit { margin: 6px 0 0; color: rgba(255, 255, 255, .62); font-size: .78rem; }
 .foot .credit a { padding: 0; color: rgba(255, 255, 255, .82); text-decoration: underline; text-underline-offset: 3px; }
+.foot .credit a.co { color: inherit; font-weight: inherit; text-decoration: none; }
+.foot .credit a.co:hover { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.foot .foot-rule { margin: 8px 0 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .22); }
+.foot .risk { margin: 10px 0 0; color: rgba(255, 255, 255, .62); font-size: .78rem; }
 .go :focus-visible { outline-color: var(--yellow); }
 
 /* ---------- the sticky call to action: follows the reader past the fold ---------- */

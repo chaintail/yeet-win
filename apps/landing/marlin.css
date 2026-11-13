@@ -19,7 +19,11 @@
 .go .slogan { color: var(--m-ink); }
 .go .gt { --c: var(--m-ink); --hi: var(--m-ultra); }
 .go .sl-b { color: var(--m-ultra); }
-.go .foot { border-top-color: rgba(20, 11, 71, .16); }
+.go .foot { border-top: 0; }
+.go .foot .foot-rule { border-top-color: rgba(20, 11, 71, .16); }
+.go .foot .risk { color: var(--m-ink-2); opacity: .78; }
+.go .foot .credit a.co, .go .foot .credit a.co:hover { color: inherit; font-weight: inherit; text-decoration: none; padding: 0; }
+.go .foot .credit a.co:hover { text-decoration: underline; text-underline-offset: 3px; }
 .go .foot a { color: var(--m-ink-2); }
 .go .foot a:hover { color: var(--m-ultra); }
 .go .foot .credit { color: var(--m-ink-2); opacity: .78; }
@@ -68,8 +72,14 @@
 .tile-top small { font-size: 14px; font-weight: 500; opacity: .75; letter-spacing: .01em; }
 .st.tile .n { width: 28px; height: 28px; font-size: 13px; background: rgba(255, 255, 255, .18); color: inherit; }
 .st.tile[data-step="2"] .n { background: rgba(20, 11, 71, .12); }
-.st.tile > .urlchip, .st.tile > .btn.act { margin: auto 0 auto 6px; }
-.st.tile .wm { font-size: 84px; margin: 0 0 0 6px; }
+.st.tile > .urlchip, .st.tile > .btn.act { margin: 0 0 0 6px; position: relative; z-index: 1; }
+.st.tile .wm { font-size: 84px; margin: 0; }
+/* v13: the number sits top-right, the title and the control are centred in the card, the big yeet is a watermark at its foot */
+.st.tile { justify-content: center; min-height: 203px; }
+.st.tile .n { position: absolute; top: 14px; right: 14px; }
+.st.tile .tile-top { padding-left: 6px; }
+.st.tile .tile-top small { position: relative; z-index: 1; }
+.st.tile > .wm { position: absolute; right: 14px; bottom: -6px; opacity: .22; pointer-events: none; }
 .st.tile .urlchip { max-width: calc(100% - 6px); }
 .btn.act.ink { background: var(--m-ink); color: var(--m-white); --gl: rgba(20, 11, 71, .5); }
 .st.done .n { background: var(--m-fizz); color: var(--m-ink); }
