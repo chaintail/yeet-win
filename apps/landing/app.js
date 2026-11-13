@@ -210,7 +210,13 @@
       if (theme) theme.setAttribute("content", "#FFFFFF");
       var poor = doc.createElement("p");
       poor.className = "poor";
-      poor.textContent = "Have fun staying poor.";
+      poor.appendChild(doc.createTextNode("Have fun staying poor."));
+      var back = doc.createElement("a");
+      back.className = "poor-back";
+      back.href = location.pathname;
+      back.textContent = "wait, I don't want to be poor!";
+      back.addEventListener("click", function (e) { e.preventDefault(); location.href = location.pathname; });
+      poor.appendChild(back);
       doc.body.appendChild(poor);
     }
     if (RM) { white(); return; }
