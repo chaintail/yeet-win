@@ -9,12 +9,12 @@ const errors = contract['x-yeet-errors'];
 const cards = contract['x-yeet-cards'];
 const SCOPES = ['yeet:read', 'yeet:write', 'yeet:trade'];
 
-test('tool list: P0 and P1 are 10 tools, everything is 16', () => {
+test('tool list: P0 and P1 are 11 tools, everything is 17', () => {
   assert.deepEqual(Object.keys(tools), [
     'yeet_overview', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
-    'yeet_portfolio', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
+    'yeet_portfolio', 'yeet_fund', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
   ]);
-  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 10);
+  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 11);
 });
 
 test('every $ref resolves and only the supported schema keywords are used', () => {

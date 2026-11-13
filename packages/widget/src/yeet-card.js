@@ -25,7 +25,7 @@ const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
 const EVM_TX=/^0x[0-9a-fA-F]{64}$/,SOL_TX=/^[1-9A-HJ-NP-Za-km-z]{43,90}$/;
 const EXPLORERS=new Set(['basescan.org','solscan.io','explorer.near-intents.org','nearblocks.io']);
-const WAITING={wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
+const WAITING={fund:'Reading your balance…',wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
 
 const root=document.getElementById('root');
 const pending=new Map();let sequence=0;
@@ -137,6 +137,7 @@ function kindOf(d){
  if(d.wallets&&typeof d.ready==='string')return 'home';
  if(d.solana&&d.base&&has(d,'priced_at'))return 'portfolio';
  if(Array.isArray(d.rows)&&d.me)return 'leaderboard';
+ if(VIEW==='fund'&&Array.isArray(d.presets)&&has(d,'usdc'))return 'fund';
  if(d.checkin&&typeof d.checkin==='object'&&Number.isInteger(d.checkin.total))return 'checkin';
  // The lucky wheel is its own card (a trading offer); the daily wheel never shows it.
  if(VIEW==='lucky'&&WheelCard.logic.normalizeLucky(d))return 'lucky';
@@ -1044,6 +1045,57 @@ function renderOverview(d){
  return c;
 }
 //#end
+//#if fund
+// ---- Funding: the USDC total, amount presets and one action that opens the YEET funding page. After the page was
+// opened the card reads the balance again when the person comes back and every FUND_POLL_MS for a while, and tells
+// the model once new USDC is there. ----
+const FUND_POLL_MS=10000,FUND_POLLS=30;
+let fundPick=null,fundWatch=0,fundTimer=null,fundBusy=false,fundGot=null;
+function fundHref(url,pick){try{const u=new URL(url);if(pick)u.searchParams.set('amount',pick);return u.href}catch{return url}}
+async function fundRefresh(){
+ if(fundBusy||!canCall()||current?.kind!=='fund')return;fundBusy=true;
+ let u;try{u=unwrap(await callTool('yeet_fund',{}))}catch{u=null}
+ fundBusy=false;
+ if(!u||kindOf(u.data)!=='fund'||current?.kind!=='fund')return;
+ const was=micro(current.data.usdc),is=micro(u.data.usdc);
+ current={kind:'fund',data:u.data};
+ if(was!==null&&is!==null&&is>was){
+  fundGot=is-was;fundWatch=0;window.clearTimeout(fundTimer);
+  tell('funds',`funds:${u.data.usdc}`,`${usdMicro(fundGot)} of USDC arrived in their YEET account. They now have ${usdMicro(is)} to YEET with.`);
+ }
+ render();
+}
+function fundTick(){
+ window.clearTimeout(fundTimer);if(fundWatch<=0)return;
+ fundTimer=window.setTimeout(async()=>{fundWatch-=1;if(!document.hidden)await fundRefresh();fundTick()},FUND_POLL_MS);
+}
+function fundOpened(){fundGot=null;fundWatch=FUND_POLLS;note=null;fundTick();render()}
+const fundBack=()=>{if(fundWatch>0&&!document.hidden)fundRefresh()};
+if(VIEW==='fund'){window.addEventListener('focus',fundBack);document.addEventListener('visibilitychange',fundBack)}
+function renderFund(d){
+ const c=card('fund','Add funds',null);
+ const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.usdc)??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
+ const presets=(Array.isArray(d.presets)?d.presets:[]).filter(v=>typeof v==='string'&&micro(v)!==null).slice(0,6);
+ if(fundPick===null||!presets.includes(fundPick))fundPick=presets.includes('25')?'25':presets[0]??null;
+ if(presets.length){const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount to add');
+  for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.dataset.preset=v;x.setAttribute('aria-pressed',String(v===fundPick));x.onclick=()=>{fundPick=v;render()};box.append(x)}c.append(box)}
+ const url=fundUrl(d.fund_url);
+ if(url){
+  const a=el('a','btn yeet lg wide run cta');const bl=el('span','bl');bl.append(el('span',null,fundPick?`Add $${fundPick}`:'Add funds'),use('i-arrow','ic'));a.append(bl);
+  a.href=fundHref(url,fundPick);a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
+  a.onclick=async e=>{if(host.canOpen||typeof window.openai?.openExternal==='function'){e.preventDefault();try{await openLink(a.href)}catch{note='This link couldn’t open here.';render();return}}fundOpened()};
+  c.append(a);
+ }
+ let said=null;
+ if(fundGot!==null)said=`${usdMicro(fundGot)} arrived. You’re ready to YEET.`;
+ else if(note)said=note;
+ else if(fundWatch>0)said='Finish on the YEET page, then come back. This card updates when your USDC arrives.';
+ else if(!url)said='Ask in the chat for the funding page.';
+ if(said){const n=noteLine(said);if(fundGot!==null)n.dataset.role='arrived';c.append(n)}
+ c.append(el('p','fine','Send USDC or pay by card on the YEET page.'));
+ return c;
+}
+//#end
 /** The daily check-in card: the wheel card alone (XP, streak, stamps, the spin). */
 function renderCheckin(d){
  const xp=d.checkin;
@@ -1199,7 +1251,7 @@ function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
-  node=current.kind==='overview'?renderOverview(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
+  node=current.kind==='overview'?renderOverview(current.data):current.kind==='fund'?renderFund(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :current.kind==='lucky'?renderLucky(current.data):current.kind==='checkin'?renderCheckin(current.data):renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}

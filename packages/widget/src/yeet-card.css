@@ -348,6 +348,7 @@ h1{margin:0}
 .hold-hint.nudge{color:var(--yc-accent);animation:holdnudge .45s var(--spring,ease-out)}
 .hold-hint.warn{color:var(--rose)}
 @keyframes holdnudge{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+/*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}/*#end*/
 .signin{display:grid;gap:8px;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
 .signin strong{font:700 15px var(--disp);color:var(--yc-fg)}.signin .next{text-align:left}.signin .reason{color:var(--rose);font:600 12.5px var(--mono)}
 .signin-row{display:flex;gap:8px}.signin-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--yc-bg);color:var(--yc-fg);font:600 15px var(--mono);box-shadow:inset 0 0 0 1px var(--yc-line)}
