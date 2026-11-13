@@ -1,0 +1,8 @@
+{"step":"live","run":"unload","near_account":"92d267dde43be0993edf88347b17ce7aeec183eef0a5f87a0d55a60ea58cc902","user_account":"29eb0c97d49c255120301d371e4eff981d1c3a42381badc6267e0bb79616d940","user_standard":"raw_ed25519","recipient":"3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq","fee_mode":"signer","coins":"WIF,BOME,TRUMP","solana_wallet":"3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq","solana_rpc":"from env","oneclick_authenticated":false,"fee_payer":"privy","state_file":"[redacted: local key file path]"}
+{"step":"unload_fund","stage":"near_tx_sent","tx_hash":"6uTA2dzi6s37DoHmQvyEyW4FPQkfrzbBBmm4UuLg5sva","at":"2026-11-13T21:12:40.722Z"}
+{"step":"unload_fund","stage":"near_tx_outcome","tx_hash":"6uTA2dzi6s37DoHmQvyEyW4FPQkfrzbBBmm4UuLg5sva","found":true,"finality":"EXECUTED","ok":true,"failure":null,"gas_burnt":"13388979150945","at":"2026-11-13T21:12:42.327Z"}
+{"step":"unload","stage":"oneclick_status","symbol":"WIF","status":"PENDING_DEPOSIT","at":"2026-11-13T21:12:42.787Z"}
+{"step":"unload","stage":"oneclick_status","symbol":"WIF","status":"PROCESSING","at":"2026-11-13T21:12:46.120Z"}
+{"step":"unload","stage":"oneclick_status","symbol":"WIF","status":"SUCCESS","at":"2026-11-13T21:13:06.131Z"}
+{"step":"unload","stage":"sourced","symbol":"WIF","amount":"986156","min_amount_out":"976294","seconds":26.7}
+{"step":"unload","stage":"result","ok":true,"tx_hash":"6uTA2dzi6s37DoHmQvyEyW4FPQkfrzbBBmm4UuLg5sva","legs":[{"symbol":"WIF","sold":"6678273","usdc":"986156","status":"SUCCESS","seconds":26.7}],"solver_usdc_balance":"6511173","reason":null}

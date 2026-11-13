@@ -1,0 +1,15 @@
+{
+  "what": "First real multi-coin trade on the NEAR Intents ledger with balances staying in the ledger: one user signature (raw_ed25519, the test wallet's Solana key), our own solver as counterparty, coins sourced just in time inside the ledger (keyless 1Click INTENTS-to-INTENTS), settled by our NEAR account with execute_intents.",
+  "when_ict": "2026-11-14 04:08:06 to 04:08:34",
+  "in": "3 USDC (user's ledger balance 6 -> 3)",
+  "out_user_ledger": {"WIF": "6.678280", "BOME": "1739.045269", "TRUMP": "0.916017"},
+  "seconds": {"quote": 1, "user_signature": 0, "sourcing": {"WIF": 24.2, "BOME": 8.1, "TRUMP": 24.2}, "simulate": 0, "execute": 3.1, "total": 28.6},
+  "near_settle_tx": "GLqcdPaHPpPrrd2ksyPULRst6B74d3LqfGhukQFDPsfn",
+  "near_sourcing_tx": "BYS24tVcZtXmzdzabvAf1kCkue9qfNth2cTPFXfSW5Wt",
+  "user_ledger_account": "29eb0c97d49c255120301d371e4eff981d1c3a42381badc6267e0bb79616d940",
+  "solver_account": "92d267dde43be0993edf88347b17ce7aeec183eef0a5f87a0d55a60ea58cc902",
+  "solver_usdc_after": "3.499997 (down 0.000003 = protocol fee)",
+  "verified": "ledger balances read with --status after the trade (06b-status.jsonl); the tool's own post-trade delta read was stale and printed ok:false",
+  "logs": "intents-live/*.jsonl",
+  "compare_1click_chain_to_chain_same_night_seconds": [171, 114, 174, 183]
+}

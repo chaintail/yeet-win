@@ -1,0 +1,19 @@
+{
+  "what": "First one-signature basket: 5 coins in ONE Solana transaction, run with the connector's operator tool (the same engine calls the card makes)",
+  "when_ict": "2026-11-13 23:15:32 to 23:18:35 (183 s)",
+  "side": "BUY",
+  "in": "15 USDC (Solana), 3 USDC per coin",
+  "wallet": "3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq",
+  "fee_payer": "AV9BvMRAtbQsgk2JCJ7WdhMq1GweE3WyHFx8gkd7iVsJ",
+  "origin_tx": "45WR7tVqdD7tiRyUn699xKcqjf5D4U2sfHQtyytJiUQQxLggeCuTuGzVRgFUWHi66DnndAMvFAyZ9BSKy8WtYTBw",
+  "tx": {"err": null, "fee_lamports": 18000, "required_signatures": 2, "instructions": 12, "compute_units": 78915, "wire_bytes_unsigned": 899, "rent_lamports_paid_by_fee_payer": 10196400},
+  "oneclick_status_per_deposit_address": "5 of 5 SUCCESS, each amountIn 3.0, each origin = the same transaction",
+  "received": {"WIF": "19.716532", "BOME": "4841.406922", "PENGU": "457.604533", "TRUMP": "2.529785", "SPX": "8.05886113"},
+  "verified_on_chain": {"wallet_sol_lamports": 0, "fee_payer_lamports_after": 89539720, "wallet_usdc_after": "17.784256"},
+  "quoted_cost_pct": 5.74,
+  "same_evening": {
+    "base_buy": {"in": "5 USDC (Base)", "out": "32.710195 WIF", "seconds": 114, "origin_tx": "0x599f99a1cbbe3d8f93ab04dd9fe1f971de357c71c739e92ad90c53d56a80888d", "quoted_cost_pct": 1.58},
+    "sol_sell": {"in": "32.034311 WIF", "out_est": "4.80 USDC", "seconds": 174, "origin_tx": "3SuKB9HgWFNx6DuHgjoVaW2sgd5xpjAXByppDF1EQBDF4vBRFRwwL9T1mBDBG9sq8hkuxnh4VrtAmocK3oPDTxUS", "quoted_cost_pct": 0.79}
+  },
+  "logs": ["base-buy-20261113-live.jsonl", "sol-sell-20261113-live.jsonl"]
+}

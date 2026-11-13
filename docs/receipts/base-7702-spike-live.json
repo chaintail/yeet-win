@@ -1,0 +1,68 @@
+{
+ "mode": "live",
+ "rpc": "https://mainnet.base.org",
+ "delegate": "0x000000005c84F8Fd50b21CAC312528A64437030e",
+ "user": "0xf5a10e30573c215bf2120dc4990cfa1c9cb23183",
+ "gas_wallet": "0x515a4c5960f6893759681a0cb4bd8267d7a34b38",
+ "code_before": "0x",
+ "gas_wallet_eth_before_wei": "2500000000000000",
+ "user_usdc_before_raw": "6000000",
+ "batch": {
+  "nonce": "7439846290450008679071724073610770308858843545649988138701067987901483057152",
+  "deadline": "1794583937",
+  "digest": "0x4bba8d1fcaf8a4a4935ad13e668bbce4d14b6c2c1c9da8bb88f846619e59f2a6",
+  "legs": [
+   {
+    "to": "0xf5a10e30573c215bf2120dc4990cfa1c9cb23183",
+    "amount_raw": "10000"
+   },
+   {
+    "to": "0x515a4c5960f6893759681a0cb4bd8267d7a34b38",
+    "amount_raw": "10000"
+   }
+  ]
+ },
+ "authorization": {
+  "nonce": 0,
+  "digest": "0x1a9d1a563e6239c2df439dd6f9ef3aa984f00ffca719cf3d666d076735b427b5"
+ },
+ "preflight": {
+  "status": "success",
+  "gas_used": "143445",
+  "revert": null,
+  "legs_transferred": 2
+ },
+ "max_cost_wei": "2290137045321",
+ "tx_hash": "0x10f2ac2f0ce89a86241f81d59d98a05211b9000005c904c56c7c492dde1cde00",
+ "block": "56964813",
+ "status": "success",
+ "gas_used": "143445",
+ "effective_gas_price_wei": "6007344",
+ "l2_fee_wei": "861723460080",
+ "l1_fee_wei": "25522805743",
+ "total_fee_wei": "887246265823",
+ "total_fee_eth": "0.000000887246265823",
+ "code_after": "0xef0100000000005c84f8fd50b21cac312528a64437030e",
+ "legs": [
+  {
+   "leg": 0,
+   "ok": true,
+   "log_index": 0,
+   "from": "0xf5a10e30573c215bf2120dc4990cfa1c9cb23183",
+   "to": "0xf5a10e30573c215bf2120dc4990cfa1c9cb23183",
+   "amount_raw": "10000"
+  },
+  {
+   "leg": 1,
+   "ok": true,
+   "log_index": 1,
+   "from": "0xf5a10e30573c215bf2120dc4990cfa1c9cb23183",
+   "to": "0x515a4c5960f6893759681a0cb4bd8267d7a34b38",
+   "amount_raw": "10000"
+  }
+ ],
+ "delegated_after": true,
+ "batch_seq_after": "1",
+ "user_usdc_after_raw": "5990000",
+ "ok": true
+}
