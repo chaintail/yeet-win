@@ -8,7 +8,8 @@
 | Tool contract | `contracts/yeet-tools.json` | The one source of truth for tools, scopes, cards and errors; `contracts/validate.mjs` checks the schema subset |
 | Cards | `packages/widget` | Basket, receipt, home, portfolio, leaderboard; each a single HTML file styled from `brand/`, text rendered with `textContent` only, no network access |
 | Landing | `apps/landing` | Static page for yeet.win |
-| Connector host, sign-in, wallet custody | private repo | Issues the confirm code, enforces limits, signs and sends the USDC transfer; consumes this repo at a pinned commit |
+| Connector host, sign-in | private repo | Issues the confirm code, enforces limits, hands the card its sign requests, relays the signed transfer; consumes this repo at a pinned commit |
+| Wallet | the person's Privy embedded wallet | Signs each transfer inside the card (`packages/widget/signer`); YEET's fee payer co-signs and pays the Solana network fee, a gas wallet tops up Base |
 | NEAR Intents 1Click | external | Quotes, deposit addresses, solver execution, status |
 
 ## Data flow
@@ -19,12 +20,13 @@ assistant ──yeet_propose──> connector ──buildYeetPlan (dry)──> 1
           card <── structuredContent (proposal) + _meta["yeet/confirm"] (code, expires_at)
                                │ person taps
 card ──execute_trade {proposal_id, revision, confirm}──> connector
-connector ──live quote──> deposit address per leg ──USDC transfer on Base──> 1Click
-1Click solvers ──swap──> Solana wallet
+connector ──live quote──> deposit address per leg, one sign request per leg ──> card
+card ──wallet signs each leg──> submit_trade_signature ──> connector ──transfer──> 1Click deposit address
+1Click solvers ──swap, one per coin──> person's wallet
 card ──trade_status every 5 s──> connector ──GET /status per leg──> receipt
 ```
 
-The router in this repo is the planning and tracking half. The step that signs and sends USDC is in the private repo; the router never holds keys.
+The router in this repo is the planning and tracking half. The person's wallet signs in the card, and the connector in the private repo relays the signed transfer; the router never holds keys.
 
 ## Tool contract
 
