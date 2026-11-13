@@ -1,12 +1,12 @@
 {
   "name": "YEET",
   "short_name": "YEET",
-  "description": "Meme coins, yeeted from inside ChatGPT.",
+  "description": "Meme coins inside ChatGPT. YEET to buy. SKEET to sell.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#2630f4",
-  "theme_color": "#2630f4",
+  "background_color": "#2430FF",
+  "theme_color": "#06071C",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

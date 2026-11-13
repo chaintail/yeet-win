@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Docs · YEET</title>
+<meta name="description" content="How YEET works: who presses the button, the limits, what NEAR Intents does, your wallets, and XP.">
+<meta name="theme-color" content="#06071C">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/pages.css">
+<script>document.documentElement.className = "js";</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="glint-y" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFE03A"/><stop offset=".42" stop-color="#FFE03A"/><stop offset=".5" stop-color="#FFFBE0"/><stop offset=".58" stop-color="#FFE03A"/><stop offset="1" stop-color="#FFE03A"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/>
+    </linearGradient>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<div class="page-ground" aria-hidden="true"><div class="stars" data-tw="18"></div></div>
+
+<header class="doc-head">
+  <a class="logo" href="/" aria-label="yeet.win home"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
+  <a class="back" href="/">Home</a>
+</header>
+
+<main class="doc">
+  <h1 data-type>How YEET <em>works.</em></h1>
+  <p class="lede">Meme-coin trading inside ChatGPT, settled through NEAR Intents. ChatGPT lines the trade up. You press the button.</p>
+
+  <nav class="toc" aria-label="On this page">
+    <a href="#how">How it works</a>
+    <a href="#button">Who presses the button</a>
+    <a href="#limits">Limits</a>
+    <a href="#near">NEAR Intents</a>
+    <a href="#wallets">Wallets</a>
+    <a href="#xp">XP, streak, wheel</a>
+  </nav>
+
+  <section class="card edge rise" id="how">
+    <h2 data-type>How it works</h2>
+    <div class="pair">
+      <button class="btn yeet" type="button" data-label="YEET" data-press>YEET</button>
+      <button class="btn skeet" type="button" data-label="SKEET" data-press>SKEET</button>
+    </div>
+    <div class="said"><span>buys</span><span>sells</span></div>
+    <ol>
+      <li><strong>Ask.</strong> In ChatGPT, type <code>@yeet me a win</code>, or name a basket: “20 USDC into WIF and BOME, 6 to 4”.</li>
+      <li><strong>Look.</strong> A card shows up in the chat. One row per coin, a stepper on each row, and a live quote. It shows each coin, its cost, the least you will get, and the total cost. Move a stepper and the card quotes again.</li>
+      <li><strong>Tap YEET.</strong> Your USDC on Base goes out, one transfer per coin. The coins are delivered to your own Solana wallet. A coin that cannot fill is refunded to your Base wallet.</li>
+      <li><strong>Read the receipt.</strong> The card checks the trade every 5 seconds and ends on a receipt: the status of each coin, where the funds are, and explorer links.</li>
+    </ol>
+    <p>SKEET sells a coin back to USDC the same way.</p>
+    <p>A basket holds up to 5 coins. Each coin is its own swap, so a basket can partly fill. The receipt says which coins arrived and which were refunded.</p>
+  </section>
+
+  <section class="card edge rise" id="button" style="--ed:-3s">
+    <h2 data-type>Who presses the button</h2>
+    <p><strong>You do. ChatGPT never does.</strong></p>
+    <p>ChatGPT can price a trade and propose it. It cannot run it. The trade tool is hidden from the model, and it only runs with a one-time code that the card alone receives. Only your tap on YEET or SKEET sends that code.</p>
+    <ul>
+      <li>The code works once and lives 120 seconds. It is tied to your account and to that exact basket and quote.</li>
+      <li>When the code expires, the button turns off and the card offers <strong>Refresh quote</strong>.</li>
+      <li>The server checks every tap: the code, the limits, and a fresh live quote. The coins must go to your own wallet, and any refund must go to your own wallet.</li>
+      <li>If the price moved against you past the allowed margin, nothing is sent. The card shows the new basket and you decide again.</li>
+    </ul>
+  </section>
+
+  <section class="card edge rise" id="limits" style="--ed:-5s">
+    <h2 data-type>Limits</h2>
+    <ul class="limits">
+      <li><b>25 USDC</b><span>most per trade</span></li>
+      <li><b>50 USDC</b><span>most per account per day (UTC)</span></li>
+      <li><b>3 USDC</b><span>least per coin</span></li>
+      <li><b>5 coins</b><span>most per basket</span></li>
+    </ul>
+    <ul>
+      <li>A trade that would cost more than 8% to swap is refused.</li>
+      <li>Every quote carries a least-received floor. The default slippage is 1%.</li>
+      <li>A trade over a limit is refused and nothing moves.</li>
+      <li>Meme coins can go to zero.</li>
+    </ul>
+  </section>
+
+  <section class="card edge rise" id="near" style="--ed:-1.5s">
+    <h2 data-type>What NEAR Intents does</h2>
+    <div class="route" aria-hidden="true">
+      <div class="nd"><span class="ic" style="background:#2775CA;color:#fff">$</span><b>USDC</b>Base</div>
+      <div class="wire"></div>
+      <div class="nd"><span class="ic" style="background:var(--yeet);color:var(--ink)"><svg><use href="#i-bolt"/></svg></span><b>NEAR</b>Intents</div>
+      <div class="wire"></div>
+      <div class="nd"><span class="ic" style="background:var(--yellow);color:var(--ink)">W</span><b>Coins</b>Solana</div>
+    </div>
+    <p>NEAR Intents does the swap. YEET asks its 1Click API for one quote per coin. When you tap, your USDC on Base goes to that coin's deposit address. NEAR Intents solvers swap it and deliver the coin to your Solana wallet, or refund the USDC to your Base wallet.</p>
+    <p>The coins in a basket swap in parallel. The receipt keeps the Base, NEAR and Solana transaction hashes of every coin.</p>
+    <h3>What you can trade</h3>
+    <p>You pay in USDC on Base. On Solana you can get USDC, SOL and these meme coins:</p>
+    <div class="coins">
+      <span class="c"><span class="coin">WIF</span>WIF</span>
+      <span class="c"><span class="coin c2">BOM</span>BOME</span>
+      <span class="c"><span class="coin c3">TRU</span>TRUMP</span>
+      <span class="c"><span class="coin c4">PNG</span>PENGU</span>
+      <span class="c"><span class="coin c5">MEL</span>MELANIA</span>
+      <span class="c"><span class="coin c2">SPX</span>SPX</span>
+      <span class="c"><span class="coin c4">TUR</span>TURBO</span>
+      <span class="c"><span class="coin">LOU</span>LOUD</span>
+      <span class="c"><span class="coin c3">NKT</span>NEARKAT</span>
+    </div>
+    <h3>Without YEET</h3>
+    <p>A YEET trade is plain 1Click swaps. The router is open source and runs the same swaps from any wallet with no YEET server: <a href="https://github.com/chaintail/yeet-win">github.com/chaintail/yeet-win</a>.</p>
+  </section>
+
+  <section class="card edge rise" id="wallets" style="--ed:-6.5s">
+    <h2 data-type>Wallets</h2>
+    <p>You get two wallets when you sign in: one on <strong>Base</strong> for USDC and one on <strong>Solana</strong> for your coins. Sign-in is handled by Privy, and Privy secures the wallet keys.</p>
+    <ul>
+      <li>YEET signs transfers through Privy's wallet APIs.</li>
+      <li>In the default setup, a Privy policy limits what the YEET signer can do. On Base: only USDC transfers, no ETH, and no more than the per-trade limit in one transaction. On Solana: only transfers of the listed coins. Privy denies anything else.</li>
+      <li>The key that signs transfers cannot change its own limits.</li>
+    </ul>
+  </section>
+
+  <section class="card edge rise" id="xp" style="--ed:-4s">
+    <h2 data-type>XP, streak, wheel</h2>
+    <p>The home card in ChatGPT carries a prize wheel. Tap it or swipe it once a day. It lands on the XP the server drew. The wheel never picks its own result.</p>
+    <div class="xps" aria-label="XP a spin can pay">
+      <span class="xp" style="--n:0">+5</span><span class="xp" style="--n:1">+7</span><span class="xp" style="--n:2">+10</span><span class="xp" style="--n:3">+12</span><span class="xp" style="--n:4">+14</span><span class="xp" style="--n:5">+17</span><span class="xp" style="--n:6">+20</span><span class="xp" style="--n:7">+24</span><span class="xp" style="--n:8">+29</span><span class="xp" style="--n:9">+36</span><span class="xp" style="--n:10">+45</span>
+    </div>
+    <ul>
+      <li>Every spin pays 5 XP plus one bonus draw, so 5 to 45 XP.</li>
+      <li>Keep a streak going. On a streak milestone you get 25 XP more and a second bonus draw.</li>
+      <li>Trades earn XP too.</li>
+      <li>The leaderboard shows a generated name, not your email, wallet or sign-in id.</li>
+      <li>XP and streaks are points. YEET issues no token.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="doc-foot">
+  <p>YEET is operated by Chaintail.</p>
+  <p class="foot-links"><a href="/">Home</a><a href="/docs/" aria-current="page">Docs</a><a href="/terms/">Terms of Service</a><a href="/privacy/">Privacy Policy</a></p>
+</footer>
+
+<script src="/type-data.js"></script>
+<script src="/ui.js"></script>
+<script>
+(function () {
+  var UI = window.YeetUI;
+  UI.init(document);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-press]");
+    if (b) { UI.pressBurst(e, b); UI.glint(b); }
+  });
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".card.rise"));
+  if (!("IntersectionObserver" in window) || UI.reduced) { cards.forEach(function (c) { c.classList.add("in"); }); return; }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (en) { en.target.classList.toggle("in", en.isIntersecting); });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: .04 });
+  cards.forEach(function (c) { io.observe(c); });
+})();
+</script>
+</body>
+</html>

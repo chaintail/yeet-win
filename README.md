@@ -138,7 +138,8 @@ The home card carries a prize wheel (`packages/widget/src/wheel.js`). A tap or a
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`), the `yeet-router` CLI (`src/cli.ts`), catalogue refresh and example-receipt scripts |
 | `contracts/yeet-tools.json` | Tool contract: schemas, scopes, cards, error catalogue, spin table. See `contracts/README.md` |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`; previews by `scripts/render-fixtures.mjs` |
-| `apps/landing` | The yeet.win page (static HTML, CSS, JS) |
+| `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
+| `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules (`README.md`) and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |
 | `docs/` | `architecture.md`, `near-intents.md`, `safety.md`, `judging.md` |
 
@@ -158,6 +159,8 @@ YEET is built on Folio, our earlier app for trading stocks from a chat assistant
 | `apps/landing` | New | 970b93d and later |
 | `packages/widget/src/wheel.js`, `wheel.css` (567 lines) | Started from the prize wheel in Folio's event app; re-skinned and set to land on the server's draw in the same commit | 74b47f3 |
 | Private connector (sign-in, accounts, sessions) | Folio's ChatGPT connector, imported and adapted to YEET's tools and scopes in the private repo on 2026-11-12 | private |
+
+Type: the logo and display headings are outlines of Archivo Italic (SIL Open Font License 1.1), built by `brand/tools/outline.py`; no font file ships.
 
 Libraries: zod (runtime validation), TypeScript, tsx, vitest, happy-dom (card tests), @types/node; versions in `package-lock.json`. The NEAR Intents 1Click API and its docs are the only NEAR dependency. The code was written with AI coding agents.
 
