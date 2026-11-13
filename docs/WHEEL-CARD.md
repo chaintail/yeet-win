@@ -1,11 +1,14 @@
 # Wheel card
 
-The daily wheel card in the chat: every slice is a coin, a spin lands on one, pays XP and adds a stamp of that coin.
-The same component runs the lucky wheel (five hot coins; YEET into the landed coin for a bonus spin).
+The daily wheel card in the chat (the check-in): every slice is a coin, a spin lands on one, pays XP and adds a stamp of
+that coin. The lucky wheel (a trading offer: five hot coins, YEET into the landed coin) is its own card, drawn by the
+same rotor code and never inside the daily wheel: the lucky wheel spins only its own draw, and the bonus spin a lucky
+YEET earns is spun on the daily wheel. Cards, tools and states: [CARDS.md](CARDS.md).
 
 - Component: `packages/widget/src/wheel-card.js` (state logic plus the DOM), `packages/widget/src/wheel-card.css`.
-- Wiring: `packages/widget/src/yeet-card.js` (the home card stacks the wheel card under it; a `daily_spin` result alone
-  shows the wheel card; a `lucky` result shows the lucky wheel).
+- Wiring: `packages/widget/src/yeet-card.js`. Card `wheel` (tool `yeet_checkin`, card-only `daily_spin`) is the daily
+  wheel alone; the home card still stacks it under the wallet card. Card `lucky` (tool `lucky_wheel`, card-only
+  `lucky_spin`) is the lucky wheel; its YEET offer is press and hold and opens the basket in place.
 - Server contract: yeet-ai `docs/WHEEL-STAMPS.md`. Field names below are that document's.
 
 ## Owner spec (LIAM-NOTES-20261113, voice 39239, 39243, 39247) and where it is
