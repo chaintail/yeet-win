@@ -25,6 +25,7 @@ button{font:inherit;color:inherit}
 .rows{display:flex;flex-direction:column;gap:.375rem}
 .row{display:grid;grid-template-columns:2.25rem minmax(0,1fr) auto auto;align-items:center;gap:.5rem;background:var(--panel2);border-radius:.875rem;padding:.5rem .5rem .5rem .5rem;min-height:3.25rem}
 .row .reason{grid-column:2/-1;color:var(--muted);font-size:.75rem}
+.row .where{grid-column:2/-1;color:var(--muted);font-size:.75rem}
 .avatar{width:2.25rem;height:2.25rem;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:1rem;color:#0b0814;background:var(--yellow)}
 .avatar[data-tone="1"]{background:var(--pink)}.avatar[data-tone="2"]{background:var(--cyan)}.avatar[data-tone="3"]{background:var(--lime)}
 .avatar[data-tone="4"]{background:#b18cff}.avatar[data-tone="5"]{background:#ffb02e}

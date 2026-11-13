@@ -194,6 +194,19 @@ test('openai: an explorer link opens through openExternal', async () => {
   } finally { await card.close(); }
 });
 
+test('every receipt leg says where its funds are', async () => {
+  const card = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-partial').result});
+  try {
+    assert.deepEqual(card.$$('.row .where').map((p) => p.textContent),
+      ['Funds in your Solana wallet', 'Funds refunded to your Base wallet']);
+  } finally { await card.close(); }
+  const settling = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-settling').result});
+  try {
+    assert.deepEqual(settling.$$('.row .where').map((p) => p.textContent),
+      ['Funds in your Solana wallet', 'Funds being swapped on NEAR Intents', 'Funds at the 1Click deposit address']);
+  } finally { await settling.close(); }
+});
+
 test('an error card renders for every catalogue code', async () => {
   const codes = Object.keys(contract['x-yeet-errors']);
   const files = readdirSync(fixtureDir).filter((f) => f.startsWith('error-')).map((f) => f.slice(6, -5));
