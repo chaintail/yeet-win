@@ -77,7 +77,7 @@
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function render(s, caret) {
     var chip = s.length > 5;
-    typed.innerHTML = (chip ? '<span class="mention">' + s.slice(0, 5) + "</span>" + esc(s.slice(6)) : esc(s)) + (caret ? '<span class="caret"></span>' : "");
+    typed.innerHTML = (chip ? '<span class="mention">' + s.slice(0, 5) + "</span> " + esc(s.slice(6)) : esc(s)) + (caret ? '<span class="caret"></span>' : "");
     if (chip) { var m = typed.firstChild; if (render.done) m.style.animation = "none"; render.done = true; }
   }
   function startComposer() {
@@ -153,7 +153,8 @@
       ctx.restore();
     }
     var lg = ctx.createLinearGradient(0, 0, W, 0);
-    lg.addColorStop(0, "rgba(6,7,28,1)"); lg.addColorStop(.26, "rgba(6,7,28,.95)"); lg.addColorStop(.56, "rgba(6,7,28,.68)"); lg.addColorStop(.84, "rgba(6,7,28,.2)"); lg.addColorStop(1, "rgba(6,7,28,0)");
+    // the same scrim stops as styles.css, phone and desktop
+    (W < 900 ? [[0, 1], [.4, .95], [.7, .75], [.92, .3], [1, 0]] : [[0, 1], [.3, .95], [.58, .55], [.86, .08], [1, 0]]).forEach(function (st) { lg.addColorStop(st[0], "rgba(6,7,28," + st[1] + ")"); });
     ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
     paintDom(ctx);
     return c;
@@ -201,7 +202,7 @@
     return { shards: shards, V: V, far: far, cross: cross };
   }
   function shatter(ox, oy) {
-    if (broken) return;
+    if (broken || root.classList.contains("s-how")) return;
     broken = true;
     var theme = $('meta[name="theme-color"]');
     function white() { root.classList.add("gone"); if (theme) theme.setAttribute("content", "#FFFFFF"); }
@@ -301,8 +302,13 @@
       UI.copy(copyBtn.getAttribute("data-copy")).then(function (ok) {
         clearTimeout(timer);
         copyBtn.classList.toggle("done", ok);
-        if (label) label.textContent = ok ? label.dataset.done : "Select it";
-        if (status) status.textContent = ok ? "Copied chatgpt.yeet.win" : "Copy failed";
+        if (!ok) {
+          // the clipboard said no: select the link so a long-press copies it
+          var url = copyBtn.querySelector(".url"), sel = window.getSelection && window.getSelection();
+          if (url && sel) try { sel.selectAllChildren(url); } catch (err) { /* nothing to select with */ }
+        }
+        if (label) label.textContent = ok ? label.dataset.done : "Selected";
+        if (status) status.textContent = ok ? "Copied chatgpt.yeet.win" : "Link selected. Copy it from the menu.";
         if (ok) { var r = copyBtn.getBoundingClientRect(); UI.burst(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2, UI.GOLD, 10, 50); }
         timer = setTimeout(function () {
           copyBtn.classList.remove("done");
@@ -310,6 +316,22 @@
         }, 2200);
       });
     });
+  }
+
+  // ---------- steps strip: dots follow the scroll on phones ----------
+  var strip = $(".steps"), dots = $$("#dots i");
+  if (strip && dots.length) {
+    var cards = $$(".ph", strip), dotRaf = 0;
+    strip.addEventListener("scroll", function () {
+      if (dotRaf) return;
+      dotRaf = requestAnimationFrame(function () {
+        dotRaf = 0;
+        var x = strip.scrollLeft, best = 0, bd = 1e9;
+        cards.forEach(function (c, i) { var d = Math.abs(c.offsetLeft - cards[0].offsetLeft - x); if (d < bd) { bd = d; best = i; } });
+        if (x + strip.clientWidth >= strip.scrollWidth - 4) best = cards.length - 1;
+        dots.forEach(function (d, i) { d.classList.toggle("on", i === best); });
+      });
+    }, { passive: true });
   }
 
   // ---------- first paint ----------

@@ -48,7 +48,7 @@
 </div>
 
 <header class="top">
-  <a class="logo" href="/" aria-label="yeet.win"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
+  <a class="logo" href="/" aria-label="yeet.win"><img class="appmark" src="/icons/app-icon.svg" alt="" width="30" height="30"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
 </header>
 
 <main>
@@ -68,9 +68,9 @@
     </div>
 
     <h2 class="display" id="how-h" tabindex="-1" data-type>Chat.<br>Two buttons.<br>That's the whole manual.</h2>
-    <div class="pair rv">
-      <button class="btn yeet big" type="button" data-label="YEET" data-press>YEET</button>
-      <button class="btn skeet big" type="button" data-label="SKEET" data-press>SKEET</button>
+    <div class="pair pic rv" role="img" aria-label="The YEET and SKEET buttons">
+      <span class="btn yeet big" data-label="YEET">YEET</span>
+      <span class="btn skeet big" data-label="SKEET">SKEET</span>
     </div>
 
     <h2 class="display gap" data-type>Spin the wheel.<br><em>Earn XP.</em></h2>
@@ -80,15 +80,13 @@
         <div class="scr blue edge" style="--el:rgba(255,255,255,.9);overflow:hidden">
           <img class="wm" src="/icons/mark.svg" alt="">
           <div class="pad">
-            <img class="mini-logo" src="/icons/logo.svg" alt="">
-            <div class="h" data-type>Start here.</div>
             <button class="urlchip" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
               <span class="url">chatgpt.yeet.win</span>
               <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
             </button>
           </div>
         </div>
-        <div class="cap"><div><b>Copy chatgpt.yeet.win</b><span>One tap.</span></div></div>
+        <div class="cap"><div><b>Copy the link</b></div></div>
       </li>
       <li class="ph">
         <div class="scr white edge" style="--ed:-2s">
@@ -106,7 +104,7 @@
         <div class="scr white edge" style="--ed:-4s">
           <div class="gpt">ChatGPT</div>
           <div class="pad">
-            <div class="bubble"><span class="mention">@yeet</span>me a win</div>
+            <div class="bubble"><span class="mention">@yeet</span> me a win</div>
             <div class="rowm"><span class="coin">WIF</span>WIF<em>5</em></div>
             <div class="rowm" style="animation-delay:.1s"><span class="coin c2">BOM</span>BOME<em>3</em></div>
             <div class="rowm" style="animation-delay:.2s"><span class="coin c4">PNG</span>PENGU<em>2</em></div>
@@ -119,18 +117,16 @@
           <div class="gpt">ChatGPT</div>
           <div class="pad">
             <span class="btn yeet" data-label="YEET">YEET</span>
-            <div class="route">
-              <div class="nd"><span class="ic" style="background:#2775CA;color:#fff">$</span><b>USDC</b>you</div>
-              <div class="wire"></div>
-              <div class="nd"><span class="ic" style="background:var(--yeet);color:var(--ink)"><svg><use href="#i-bolt"/></svg></span><b>NEAR</b>Intents</div>
-              <div class="wire"></div>
-              <div class="nd"><span class="ic" style="background:var(--yellow);color:var(--ink)">W</span><b>WIF</b>wallet</div>
+            <div class="land" aria-hidden="true">
+              <div class="bar"><i></i></div>
+              <div class="got"><span class="coin">WIF</span><b>WIF</b><em>+5</em></div>
             </div>
           </div>
         </div>
-        <div class="cap"><div><b>Tap YEET</b><span>Coins land in your wallet.</span></div></div>
+        <div class="cap"><div><b>Tap YEET</b><span>The coins go to your wallet.</span></div></div>
       </li>
     </ol>
+    <div class="dots" id="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
 
     <a class="btn big go rv" id="lets-win" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer"><svg class="ico"><use href="#i-bolt"/></svg><span data-type>Let's win</span></a>
     <p class="status sr" id="status" role="status" aria-live="polite"></p>

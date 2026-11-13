@@ -34,7 +34,7 @@ footer.doc-foot p { margin: 0; }
 .foot-links a:hover, .foot-links a[aria-current] { color: var(--yellow); }
 
 /* ---------- docs ---------- */
-.toc { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 6px; padding: 4px 20px 10px; scrollbar-width: none; }
+.toc { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; margin: 0 -20px 6px; padding: 4px 20px 10px; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .toc::-webkit-scrollbar { display: none; }
 .toc a { flex: none; padding: 8px 14px; border-radius: var(--r-chip); background: var(--surface); border: 1px solid var(--line); color: var(--text); font-size: var(--text-small); font-weight: 700; text-decoration: none; transition: border-color .2s, color .2s; }
 .toc a:hover { border-color: var(--yellow); color: var(--yellow); }
@@ -58,7 +58,7 @@ footer.doc-foot p { margin: 0; }
 @keyframes xpBob { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-4px) rotate(-3deg); } 90% { transform: translateY(1px); } }
 @media (min-width: 700px) {
   .limits { grid-template-columns: repeat(4, 1fr); }
-  .toc { flex-wrap: wrap; overflow: visible; }
+  .toc { overflow: visible; -webkit-mask: none; mask: none; }
   .card { padding: 28px 28px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .js .card.rise { opacity: 1; transform: none; } }

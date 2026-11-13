@@ -1,5 +1,5 @@
 "use strict";
-var VERSION = "yeet-landing-v2";
+var VERSION = "yeet-landing-v3";
 var SHELL = [
   "/", "/tokens.css", "/ui.css", "/styles.css", "/pages.css", "/type-data.js", "/ui.js", "/app.js", "/wheel.css", "/wheel.js", "/manifest.json",
   "/docs/", "/icons/logo.svg", "/icons/mark.svg", "/icons/app-icon.svg",
