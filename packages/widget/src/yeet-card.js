@@ -75,7 +75,7 @@ function spinToday(v){return v&&Number.isInteger(v.xp_won)&&Number.isInteger(v.t
 function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{window.openai?.setWidgetState?.(state)}catch{/* The card still works without persistence. */}}
 function reportHeight(){if(heightFrame!==null)return;heightFrame=window.requestAnimationFrame(()=>{heightFrame=null;const h=Math.ceil(root.getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;if(window.parent!==window)notify('ui/notifications/size-changed',{height:h});try{window.openai?.notifyIntrinsicHeight?.(h)}catch{/* optional */}}})}
 function applyInsets(insets){if(!insets)return;for(const edge of ['top','right','bottom','left']){const v=insets[edge];document.documentElement.style.setProperty(`--host-${edge}`,`${typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0}px`)}}
-/** Light or dark, as the chat is: window.openai.theme (Apps SDK) or hostContext.theme (MCP Apps); the system's when the host says nothing. */
+/** Light or dark, as the chat is: window.openai.theme (Apps SDK) or hostContext.theme (apps bridge); the system's when the host says nothing. */
 let hostTheme=null;
 function applyTheme(t){
  if(t==='light'||t==='dark')hostTheme=t;
@@ -633,7 +633,7 @@ function renderBasket(p){
   const lock=mark(el('div','lock'),'lock');const span=Math.max(1,confirm.expires-SKEW_MS-confirm.at);
   const ring=svg('circle',{class:'p',cx:'10',cy:'10',r:'8',fill:'none','stroke-width':'2.6','stroke-linecap':'round','stroke-dasharray':'50.27','stroke-dashoffset':'0',transform:'rotate(-90 10 10)'});
   lock.append(svg('svg',{viewBox:'0 0 20 20','aria-hidden':'true'},[svg('circle',{cx:'10',cy:'10',r:'8',fill:'none',stroke:'currentColor','stroke-opacity':'.2','stroke-width':'2.6'}),ring]));
-  const s=el('span','num',holdsFor(confirm.expires-SKEW_MS-now()));const say=el('span');say.append(document.createTextNode('Price holds for '),s);lock.append(say);
+  const left=confirm.expires-SKEW_MS-now();const s=el('span','num',holdsFor(left));const say=el('span');say.append(document.createTextNode('Price holds for '),s);lock.append(say);
   ui.lock={s,ring,span};c.append(lock);paintLock(ui.lock);
  }
  const primary=tradeButton(p,live);ui.trade=primary;c.append(primary);
@@ -764,7 +764,7 @@ function renderHome(h){
  list.append(base,sol);list.style.marginBottom='12px';c.append(list);
  if(h.xp&&Number.isInteger(h.xp.total))c.append(streakBox(h.xp));
  const fund=h.ready==='needs_funds'?fundUrl(h.fund_url):null;
- if(fund)c.append(fund);
+ if(fund)c.append(fundButton(fund));
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
  if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const x=el('span',`chip ${w.pct>=0?'up':'dn'}`);x.append(cv(w.symbol),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(x)}c.append(box)}
  if(note)c.append(noteLine(note));
@@ -831,7 +831,7 @@ function renderError(d,proposal_id){
  const c=card('problem',title,null);c.dataset.code=code;c.setAttribute('role','alert');
  c.append(el('p','msg',body));
  const fund=code==='BALANCE_LOW'?fundUrl(d.fund_url):null;
- if(fund)c.append(fund);
+ if(fund)c.append(fundButton(fund));
  const pid=proposal_id||state.proposal_id;
  if(retryable&&REFRESHABLE.has(code)&&pid&&canCall()){const box=el('div','acts-row');box.append(button('ghost sm','Refresh quote',()=>refresh(pid)));c.append(box)}
  if(note)c.append(noteLine(note));

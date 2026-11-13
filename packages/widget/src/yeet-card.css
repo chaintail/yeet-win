@@ -2,7 +2,7 @@
    ported verbatim: tokens, sizes, spacing and colours are Marlin's. Changes, all for scroll performance inside the chat
    (docs: scroll-jank review 2026-11-13): the border run, the glow, the sheen and the shimmer play once on entrance or on
    a press instead of forever; the trade wire moves by transform; no @property loop, no backdrop-filter.
-   The theme follows the host: body.gpt[data-theme] is set from window.openai.theme or the MCP Apps host context.
+   The theme follows the host: body.gpt[data-theme] is set from window.openai.theme or the host context of the apps bridge.
    Fonts are Bricolage Grotesque and Geist Mono, subset and inlined (src/fonts.css); nothing loads from the network. */
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 :root{
