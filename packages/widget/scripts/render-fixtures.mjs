@@ -120,8 +120,8 @@ for (const [page, usdc] of [['basket-low', '10'], ['basket-high', '25']]) {
   // The button at rest for an account whose trades finish on the YEET page: YEET with a lock, a tap.
   preview({page: 'handoff-button-google', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: locked});
   // An account with an email login, first trade on this device: press and hold, then "Trust this device".
-  preview({page: 'trusted-device-email', view: 'basket', output: b.structuredContent, meta: meta(account({email: 'gina@gmail.com', masked: 'g•••@g•••.com'})), tools, extra: steps()});
-  preview({page: 'trusted-device-code', view: 'basket', output: b.structuredContent, meta: meta(account({email: 'gina@gmail.com', masked: 'g•••@g•••.com'})), tools, extra: steps([1300, press('signin-send')])});
+  preview({page: 'trusted-device-email', view: 'basket', output: b.structuredContent, meta: meta(account({email: 'gina@gmail.example', masked: 'g•••@g•••.example'})), tools, extra: steps()});
+  preview({page: 'trusted-device-code', view: 'basket', output: b.structuredContent, meta: meta(account({email: 'gina@gmail.example', masked: 'g•••@g•••.example'})), tools, extra: steps([1300, press('signin-send')])});
   preview({page: 'handoff-first-unknown', view: 'basket', output: b.structuredContent, meta: meta(null), tools, extra: steps()});
   preview({page: 'handoff-page-open', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('trade')])});
   preview({page: 'handoff-not-finished', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('trade')], [1500, backInChat])});
