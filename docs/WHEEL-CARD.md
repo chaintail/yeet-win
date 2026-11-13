@@ -9,9 +9,9 @@ YEET earns is spun on the daily wheel. Cards, tools and states: [CARDS.md](CARDS
 - Wiring: `packages/widget/src/yeet-card.js`. Card `wheel` (tool `yeet_checkin`, card-only `daily_spin`) is the daily
   wheel alone; the home card still stacks it under the wallet card. Card `lucky` (tool `lucky_wheel`, card-only
   `lucky_spin`) is the lucky wheel; its YEET offer is press and hold and opens the basket in place.
-- Server contract: yeet-ai `docs/WHEEL-STAMPS.md`. Field names below are that document's.
+- Server contract: the private connector's wheel and stamps spec. Field names below are that document's.
 
-## Owner spec (LIAM-NOTES-20261113, voice 39239, 39243, 39247) and where it is
+## Owner spec (13 Nov 2026) and where it is
 
 | Spec point | Done |
 |---|---|
@@ -24,7 +24,7 @@ YEET earns is spun on the daily wheel. Cards, tools and states: [CARDS.md](CARDS
 | Tap the centre of the wheel to spin (39243) | Yes. The hub is the button. |
 | The XP flies off the slice into the total XP, top left, which ticks up; particles (39243) | Yes. One chip per award part (slice, streak bonus, set bonus) flies to the total, then the total counts up. |
 | Daily streak with milestones on day 3 and 7, repeating; each milestone gives an extra spin that day (39247) | Yes. The streak row is the 7-day block holding today; days 3 and 7 carry the wheel mark. |
-| Lucky wheel: five hottest coins, spin, YEET $5 into the landed coin for a bonus spin (XP and a stamp) (39247) | Card side yes, driven by server data; server side not built (see below). |
+| Lucky wheel: five hottest coins, spin, YEET $5 into the landed coin for a bonus spin (XP and a stamp) (39247) | Yes. The card is driven by the server's `lucky_wheel` and `lucky_spin` results. |
 | Earlier wheel notes: near-miss landing that settles to the slice centre; one size, no zoom; numbers say XP | Yes. Same landing math as `src/wheel.js` (a test keeps them equal); no zoom; every number on a slice reads `+N XP`. |
 
 Not built: sound (the old XP wheel had synthesized sound; the owner's wheel-card spec does not ask for it). The
@@ -54,7 +54,7 @@ runs only while the wheel moves. The wheel face is one static SVG, drawn again o
 `prefers-reduced-motion: reduce` the wheel jumps to the result, with no burst, no flight and no slide. The card no
 longer carries the landing page's wheel engine (`src/wheel.js` stays as the landing page's source).
 
-## Contract changes in this branch (vendored `contracts/yeet-tools.json`)
+## Contract fields for the wheel cards (`contracts/yeet-tools.json`)
 
 All optional, so an older server still validates:
 

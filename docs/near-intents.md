@@ -4,6 +4,8 @@ Every YEET and SKEET trade is a set of NEAR Intents swaps requested through the 
 
 Base URL: `https://1click.chaindefuser.com/v0` (`DEFAULT_BASE_URL`, `packages/router/src/oneclick.ts`). A partner JWT is read from `ONECLICK_JWT` when set and sent in the `x-api-key` header; the quotes run by the commands below use none. Without one, the [1Click quickstart](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) says 1Click adds "the extra 0.25% unauthenticated fee", and the CLI prints `+25 bps 1Click fee` on every plan quoted without a key.
 
+This page describes the router in `packages/router`, whose plans are funded with USDC on Base (`buildYeetPlan`) and sell back to USDC on Base (`buildSkeetPlan`). The hosted server also trades from USDC on Solana: the same `POST /quote` fields through the same client, with the Solana USDC asset as `originAsset` (YEET) or `destinationAsset` (SKEET) and the person's Solana wallet as recipient and refund address. The first settled trade ran that way ([receipts](receipts/README.md)).
+
 ## The calls
 
 | # | Endpoint | Client method | Called from | When |
@@ -60,3 +62,13 @@ From the repo root after `npm install`:
 | `npm run yeet-router -- status <depositAddress>` | 1Click `GET /status` | Status, amounts and tx hashes of any 1Click swap |
 
 A live quote creates real deposit addresses: `YEET_ALLOW_LIVE=1 npm run yeet-router -- quote … --live --save plan.json`. Sending USDC to them is a real swap; `npm run yeet-router -- track plan.json` then polls `/status` and writes a receipt to `receipts/`. This path needs no YEET server.
+
+## Balances inside `intents.near` (measured, 14 Nov 2026)
+
+The trades above deposit on the origin chain and withdraw to the destination chain every time. NEAR Intents can also keep the balances inside the `intents.near` contract, under the person's own key, so a trade is one signed intent and no chain transfer. We ran that with real funds from a test wallet:
+
+- a 3-coin buy (WIF, BOME, TRUMP for 3 USDC) with one signature, 28.6 s from quote to settled; settlement itself (`execute_intents`) took 3.1 s;
+- a sell with the USDC in the person's balance 4 s after the signature;
+- a withdrawal to Solana in 72 s.
+
+The person's key was an ed25519 key (`raw_ed25519` intents); the counterparty was YEET's own solver account, which got the coins from 1Click with `recipientType: INTENTS`, no partner key. Receipts and NEAR transactions: [receipts/intents-jit-buy-20261114.json](receipts/intents-jit-buy-20261114.json), [receipts/intents-live](receipts/intents-live). The code for this route is in the hosted server's private repo; the production cards use the chain-to-chain route described above.
