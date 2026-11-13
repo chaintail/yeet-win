@@ -2,7 +2,7 @@
    yeet-brand-marlin/index.html (values and keyframes copied as written; tokens prefixed --m- so they never
    collide with the hero's Kestrel tokens). Marlin's slanted buttons, header and icon are not used. */
 /* Tilt Warp, only the letters of "yeet" (SIL Open Font License), served from this site */
-@font-face { font-family: "Tilt Warp"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/tilt-warp-yeet.woff2?v=8") format("woff2"); unicode-range: U+65, U+74, U+79; }
+@font-face { font-family: "Tilt Warp"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/tilt-warp-yeet.woff2?v=9") format("woff2"); unicode-range: U+65, U+74, U+79; }
 :root {
   --m-ultra: #3D2BFF; --m-ultra-deep: #2A18D9; --m-bolt: #FFE23D; --m-skeet: #FF6BB5; --m-fizz: #3EF0B8; --m-ember: #FF8A3D;
   --m-ink: #140B47; --m-ink-2: #2B2266; --m-cloud: #F3F1FF; --m-mist: #DCD8FA; --m-white: #FFFFFF;
@@ -22,6 +22,8 @@
 .go .foot { border-top-color: rgba(20, 11, 71, .16); }
 .go .foot a { color: var(--m-ink-2); }
 .go .foot a:hover { color: var(--m-ultra); }
+.go .foot .credit { color: var(--m-ink-2); opacity: .78; }
+.go .foot .credit a { color: var(--m-ink-2); }
 .go :focus-visible { outline-color: var(--m-ultra); }
 
 .on-ultra { background: var(--m-ultra); color: var(--m-white); }

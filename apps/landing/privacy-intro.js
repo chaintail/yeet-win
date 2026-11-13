@@ -62,6 +62,7 @@
       var cs = getComputedStyle(el), r = el.getBoundingClientRect();
       ctx.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
       ctx.fillStyle = color || cs.color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if ("letterSpacing" in ctx) ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
       var lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.1;
       var words = el.textContent.split(/\s+/), lines = [], cur = "";
       words.forEach(function (w) { var t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > r.width && cur) { lines.push(cur); cur = w; } else cur = t; });
