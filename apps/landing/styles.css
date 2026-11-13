@@ -124,11 +124,11 @@ main { position: relative; z-index: 1; }
 @keyframes copyGlow { 0%, 100% { box-shadow: 0 0 0 2px var(--yellow), 0 0 10px 0 rgba(255, 196, 0, .35); } 50% { box-shadow: 0 0 0 2px var(--yellow), 0 0 26px 6px rgba(255, 196, 0, .55); } }
 
 /* (f) the slogan, once */
-.slogan { margin: 10px 0 0; display: flex; align-items: center; gap: .12em; font: italic 900 clamp(26px, 6.4vw, 46px)/1.05 var(--font-display); letter-spacing: -.03em; color: var(--text-light); }
+.slogan { margin: 10px 0 0; max-width: 13em; font: italic 900 clamp(26px, 6.4vw, 46px)/1.05 var(--font-display); letter-spacing: -.03em; color: var(--text-light); }
 .gt { --c: var(--text-light); --hi: #6f78ff; background-image: linear-gradient(105deg, var(--c) 0 42%, var(--hi) 50%, var(--c) 58% 100%); background-size: 260% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding: .14em .05em; margin: -.14em -.05em; }
 .glint .gt { animation: gt 1.15s cubic-bezier(.4, 0, .2, 1) both; }
 @keyframes gt { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.sl-b { flex: none; width: .62em; height: .86em; color: var(--yellow-deep); }
+.sl-b { display: inline-block; width: .56em; height: .8em; margin: 0 .02em 0 .04em; vertical-align: -.1em; color: var(--yellow-deep); }
 
 /* (g) footer */
 .foot { align-self: stretch; margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line-light); font-size: var(--text-small); }
@@ -200,11 +200,20 @@ html.gone.soft body { animation: none; }
   .scene.ask .btn.big { height: 84px; font-size: 1.9rem; border-radius: 26px; }
   .scene.how { --wz: clamp(480px, 44vw, 700px); }
   .how-in { gap: 34px; padding-top: calc(var(--peek) + 40px); padding-bottom: 40px; }
-  .chat-row { position: relative; justify-content: center; min-height: calc(var(--wz) * .92); }
+  .chat-row { position: relative; justify-content: center; min-height: calc(var(--wz) * .42); }
+  .how-in > :not(.chat-row):not(.foot) { max-width: min(34em, calc(100vw - var(--edge) - var(--wz) * .7 - 40px)); }
+  .how-in > .steps3 { max-width: 520px; }
   .xp-wheel { position: absolute; margin: 0; top: 50%; margin-top: calc(var(--wz) * -.5); right: calc(var(--edge) * -1 - var(--wz) * .3); }
   .how .composer { max-width: min(560px, calc(100% - var(--wz) * .7 - 32px)); }
   .cta { left: auto; right: 24px; top: 18px; bottom: auto; height: 50px; transform: translate3d(0, -16px, 0); }
   .cta.on { transform: none; }
+}
+@media (min-width: 700px) and (max-width: 899px) {
+  .scene.how { --wz: clamp(400px, 56vw, 480px); }
+  .chat-row { position: relative; justify-content: center; min-height: calc(var(--wz) * .42); }
+  .xp-wheel { position: absolute; margin: 0; top: 50%; margin-top: calc(var(--wz) * -.5); right: calc(var(--edge) * -1 - var(--wz) * .3); }
+  .how .composer { max-width: min(460px, calc(100% - var(--wz) * .7 - 24px)); }
+  .how-in > :not(.chat-row):not(.foot):not(.steps3):not(h2) { max-width: calc(100vw - var(--edge) - var(--wz) * .7 - 32px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .js .scene .rv, .js .scene .yw, .js .mr, .js h2.mr .yw { opacity: 1; transform: none; }

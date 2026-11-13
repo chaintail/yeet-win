@@ -21,18 +21,18 @@
     { color: "#1820C4", deep: "#0C1070", ink: "#FFFFFF" },
     { color: "#4A55FF", deep: "#1D27B8", ink: "#FFFFFF" }
   ];
-  var holder = $("#bg-wheel"), wheel = null;
+  var holder = $("#xp-wheel"), wheel = null;
   if (holder && window.YeetWheel) {
     try {
       wheel = window.YeetWheel.createWheel(holder, {
         slices: XP.map(function (xp, i) {
           var c = i === 5 ? { color: "#22E27A", deep: "#0B8742", ink: "#0F1240" } : i === 10 ? { color: "#FF4D8D", deep: "#A8194F", ink: "#0F1240" } : SKIN[i % SKIN.length];
-          return { label: "+" + xp, color: c.color, deep: c.deep, ink: c.ink, tier: xp === 45 ? 5 : 0 };
+          return { label: "+" + xp, sub: "XP", color: c.color, deep: c.deep, ink: c.ink, tier: xp === 45 ? 5 : 0 };
         }),
         sound: false,
         ambient: false,
         idle: RM || freezeAt !== null ? 0 : 9000,
-        flipLabels: true,
+        labels: "across",
         hubLabel: "XP"
       });
     } catch (e) { wheel = null; /* the page reads the same without its background */ }
@@ -44,32 +44,29 @@
 
   // ---------- scenes ----------
   var ask = $("#ask"), how = $("#how"), scroller = $("#scroller");
-  function order(scene) {
-    $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
-  }
   function enter(scene) {
-    order(scene);
-    scene.hidden = false;
+    $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
     void scene.offsetWidth;
-    scene.classList.remove("out");
     scene.classList.add("in");
   }
-  function showHow(instant) {
-    root.classList.add("s-how");
-    function swap() {
-      ask.hidden = true;
-      if (scroller) scroller.scrollTop = 0;
-      enter(how);
-      startComposer();
-      var h = $("#how-h");
-      if (h && !instant) try { h.focus({ preventScroll: true }); } catch (e) { /* older engines */ }
-    }
-    if (instant) { swap(); return; }
-    order(ask);
-    ask.classList.remove("in");
-    ask.classList.add("out");
-    setTimeout(swap, RM ? 0 : 760);
+  function toHow(instant) {
+    if (!how || !scroller) return;
+    var top = how.offsetTop;
+    try { scroller.scrollTo({ top: top, behavior: instant || RM ? "auto" : "smooth" }); } catch (e) { scroller.scrollTop = top; }
+    var h = $("#how-h");
+    if (h && !instant) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { /* older engines */ } }, RM ? 0 : 700);
   }
+
+  // every block on the sheet slides in from the left and glides up as it scrolls in (Marlin)
+  var IO = window.IntersectionObserver;
+  var blocks = $$(".mr"), seen = new Map();
+  blocks.forEach(function (el) { var p = el.parentNode, n = seen.get(p) || 0; seen.set(p, n + 1); el.style.setProperty("--i", Math.min(n, 4)); });
+  if (IO && !RM) {
+    var rIO = new IO(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting && e.intersectionRatio >= .12) { e.target.classList.add("in"); rIO.unobserve(e.target); } });
+    }, { root: scroller, threshold: [0, .12, .3] });
+    blocks.forEach(function (el) { rIO.observe(el); });
+  } else blocks.forEach(function (el) { el.classList.add("in"); });
 
   // ---------- chat input: types a prompt, "@yeet" turns into a chip, sends, the text drops away ----------
   var PROMPTS = ["@yeet me a win", "@yeet 20 USDC into WIF", "@yeet spin the wheel", "@yeet show my coins"];
@@ -156,6 +153,10 @@
     // the same scrim stops as styles.css, phone and desktop
     (W < 900 ? [[0, 1], [.4, .95], [.7, .75], [.92, .3], [1, 0]] : [[0, 1], [.3, .95], [.58, .55], [.86, .08], [1, 0]]).forEach(function (st) { lg.addColorStop(st[0], "rgba(6,7,28," + st[1] + ")"); });
     ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+    if (how) {
+      var hr = how.getBoundingClientRect();
+      if (hr.top < H) { ctx.fillStyle = "#F4F5FF"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(0, hr.top, W, H - hr.top + 40, [28, 28, 0, 0]); else ctx.rect(0, hr.top, W, H - hr.top); ctx.fill(); }
+    }
     paintDom(ctx);
     return c;
   }
@@ -202,7 +203,7 @@
     return { shards: shards, V: V, far: far, cross: cross };
   }
   function shatter(ox, oy) {
-    if (broken || root.classList.contains("s-how")) return;
+    if (broken) return;
     broken = true;
     var theme = $('meta[name="theme-color"]');
     function white() {
@@ -293,18 +294,16 @@
   // ---------- wiring ----------
   var goYeet = $("#go-yeet"), goSkeet = $("#go-skeet");
   if (goYeet) goYeet.addEventListener("click", function (e) {
-    if (goYeet.disabled) return;
-    goYeet.disabled = goSkeet.disabled = true;
     UI.pressBurst(e, goYeet);
-    spinWheel();
-    showHow(false);
+    toHow(false);
+    setTimeout(spinWheel, RM ? 0 : 600);
   });
   if (goSkeet) goSkeet.addEventListener("click", function (e) {
     var r = goSkeet.getBoundingClientRect();
     shatter(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
   });
   doc.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-press], #lets-win");
+    var b = e.target.closest && e.target.closest("[data-press], .btn.act");
     if (b) { UI.pressBurst(e, b); UI.glint(b); }
   });
 
@@ -323,6 +322,7 @@
         if (label) label.textContent = ok ? label.dataset.done : "Selected";
         if (status) status.textContent = ok ? "Copied chatgpt.yeet.win" : "Link selected. Copy it from the menu.";
         if (ok) { var r = copyBtn.getBoundingClientRect(); UI.burst(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2, UI.GOLD, 10, 50); }
+        if (ok && done < 1) { setDone(1); reveal(2); }
         timer = setTimeout(function () {
           copyBtn.classList.remove("done");
           if (label) label.textContent = label.dataset.idle;
@@ -331,36 +331,141 @@
     });
   }
 
-  // ---------- steps strip: dots follow the scroll on phones ----------
-  var strip = $(".steps"), dots = $$("#dots i");
-  if (strip && dots.length) {
-    var cards = $$(".ph", strip), dotRaf = 0;
-    strip.addEventListener("scroll", function () {
-      if (dotRaf) return;
-      dotRaf = requestAnimationFrame(function () {
-        dotRaf = 0;
-        var x = strip.scrollLeft, best = 0, bd = 1e9;
-        cards.forEach(function (c, i) { var d = Math.abs(c.offsetLeft - cards[0].offsetLeft - x); if (d < bd) { bd = d; best = i; } });
-        if (x + strip.clientWidth >= strip.scrollWidth - 4) best = cards.length - 1;
-        dots.forEach(function (d, i) { d.classList.toggle("on", i === best); });
-      });
-    }, { passive: true });
+  // ---------- three steps: each one opens when the one before it is done ----------
+  var KEY = "yeet-steps";
+  var done = 0;
+  try { done = Math.max(0, Math.min(3, parseInt(localStorage.getItem(KEY), 10) || 0)); } catch (e) { done = 0; }
+  if (params.has("step")) done = Math.max(0, Math.min(3, (+params.get("step") || 1) - 1));
+  var stepEls = $$("#steps .st");
+  function paintSteps() {
+    stepEls.forEach(function (li, i) {
+      var off = i > done && i > 0, isDone = i < done;
+      li.classList.toggle("off", off);
+      li.classList.toggle("done", isDone);
+      $$("button, a", li).forEach(function (c) { if (off) { c.setAttribute("tabindex", "-1"); c.setAttribute("aria-disabled", "true"); } else { c.removeAttribute("tabindex"); c.removeAttribute("aria-disabled"); } });
+      if (off) li.setAttribute("inert", ""); else li.removeAttribute("inert");
+    });
+    paintCta();
+  }
+  function setDone(n) {
+    if (n <= done) return;
+    done = n;
+    try { localStorage.setItem(KEY, String(done)); } catch (e) { /* private mode: this visit only */ }
+    paintSteps();
+  }
+  function reveal(n) {
+    var li = stepEls[n - 1];
+    if (!li) return;
+    setTimeout(function () { try { li.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" }); } catch (e) { li.scrollIntoView(); } }, RM ? 0 : 350);
   }
 
-  // ---------- first paint ----------
-  if (startState === "yeet") {
-    showHow(true);
-  } else {
-    enter(ask);
-    if (startState === "skeet") {
-      window.addEventListener("load", function () {
-        setTimeout(function () {
-          var r = goSkeet.getBoundingClientRect();
-          shatter(r.left + r.width / 2, r.top + r.height / 2);
-        }, freezeAt !== null ? 1700 : 1500);
-      });
-    }
+  // the copy button sparkles now and then while it is the thing to press
+  if (!RM && copyBtn) setInterval(function () {
+    if (doc.hidden || done > 0 || !copyBtn.offsetParent) return;
+    var r = copyBtn.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    var side = Math.random(), x = r.left + Math.random() * r.width, y = side < .5 ? r.top : r.bottom;
+    UI.burst(x, y, UI.GOLD, 3, 16);
+  }, 1800);
+
+  // ---------- add-to-ChatGPT modal ----------
+  var modal = $("#add-modal"), card = modal && $(".modal-card", modal), openGpt = $("#open-gpt"), addBtn = $("#add-btn"), lastFocus = null, opened = false;
+  function focusables() { return $$('a[href], button:not([disabled])', card).filter(function (el) { return el.offsetParent !== null; }); }
+  function loadVideo() {
+    var box = $("#vid");
+    if (!box || box.querySelector("video")) return;
+    var v = doc.createElement("video");
+    v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-label", "Adding YEET in ChatGPT");
+    v.addEventListener("loadeddata", function () { box.classList.add("has-video"); try { v.play(); } catch (e) { /* stays on its first frame */ } });
+    v.addEventListener("error", function () { v.remove(); });
+    v.src = "media/add-to-chatgpt.mp4";
+    box.insertBefore(v, box.firstChild);
   }
+  function openModal() {
+    if (!modal) return;
+    lastFocus = doc.activeElement;
+    modal.hidden = false;
+    loadVideo();
+    void modal.offsetWidth;
+    modal.classList.add("open");
+    setTimeout(function () { try { (openGpt || card).focus(); } catch (e) { /* no focus */ } }, 30);
+  }
+  function closeModal() {
+    if (!modal || modal.hidden) return;
+    modal.classList.remove("open");
+    setTimeout(function () { modal.hidden = true; }, RM ? 0 : 320);
+    if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+    if (done < 2) { setDone(2); reveal(3); }
+  }
+  if (addBtn) addBtn.addEventListener("click", openModal);
+  if (modal) {
+    $$("[data-close]", modal).forEach(function (el) { el.addEventListener("click", closeModal); });
+    modal.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); closeModal(); return; }
+      if (e.key !== "Tab") return;
+      var f = focusables(); if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  }
+  if (openGpt) openGpt.addEventListener("click", function (e) {
+    if (opened) { e.preventDefault(); closeModal(); return; }
+    opened = true;
+    setTimeout(function () { openGpt.textContent = "I'm done"; openGpt.removeAttribute("target"); openGpt.setAttribute("role", "button"); }, 60);
+  });
+  var startBtn = $("#start-btn");
+  if (startBtn) startBtn.addEventListener("click", function () { setDone(3); });
+
+  // ---------- the sticky call to action: the current step's action ----------
+  var cta = $("#cta"), ctaT = $("#cta-t"), pastFold = false, stepsSeen = false, footSeen = false;
+  function paintCta() {
+    if (!cta) return;
+    var lbl = done < 1 ? "Copy the link" : done < 2 ? "Add to ChatGPT" : "Start winning";
+    if (ctaT) ctaT.textContent = lbl;
+    if (done >= 2) { cta.href = startBtn ? startBtn.href : "#steps"; cta.target = "_blank"; cta.rel = "noopener noreferrer"; } else { cta.href = "#steps"; cta.removeAttribute("target"); }
+    var on = pastFold && !stepsSeen && !footSeen && !(modal && !modal.hidden) && !broken;
+    cta.classList.toggle("on", on);
+    cta.setAttribute("aria-hidden", on ? "false" : "true");
+    if (on) cta.removeAttribute("tabindex"); else cta.setAttribute("tabindex", "-1");
+  }
+  if (cta) cta.addEventListener("click", function (e) {
+    if (done < 1) { e.preventDefault(); copyBtn.click(); return; }
+    if (done < 2) { e.preventDefault(); openModal(); return; }
+    setDone(3);
+  });
+  if (IO) {
+    new IO(function (es) { pastFold = !es[0].isIntersecting; root.classList.toggle("below", pastFold); paintCta(); }, { root: scroller, threshold: 0, rootMargin: "0px 0px -40% 0px" }).observe(ask);
+    var stepsBox = $("#steps"), foot = $(".foot");
+    var seenSet = new Set();
+    var sIO = new IO(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) seenSet.add(e.target); else seenSet.delete(e.target); });
+      stepsSeen = seenSet.size > 0; paintCta();
+    }, { root: scroller, threshold: 0, rootMargin: "0px 0px 140px 0px" });
+    [$("#steps-h"), stepsBox, $(".slogan")].forEach(function (el) { if (el) sIO.observe(el); });
+    if (foot) new IO(function (es) { footSeen = es[0].isIntersecting; paintCta(); }, { root: scroller, threshold: 0, rootMargin: "0px 0px 80px 0px" }).observe(foot);
+  }
+  paintSteps();
+
+  // ---------- the slogan: a shimmer crosses it now and then ----------
+  var slogan = $(".slogan");
+  if (slogan && !RM) setInterval(function () { if (doc.hidden) return; slogan.classList.remove("glint"); void slogan.offsetWidth; slogan.classList.add("glint"); }, 5200);
+
+  // ---------- first paint ----------
+  enter(ask);
+  startComposer();
+  if (startState === "yeet") {
+    requestAnimationFrame(function () { toHow(true); });
+  } else if (startState === "skeet") {
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var r = goSkeet.getBoundingClientRect();
+        shatter(r.left + r.width / 2, r.top + r.height / 2);
+      }, freezeAt !== null ? 1700 : 1500);
+    });
+  }
+  if (params.get("modal") === "1") window.addEventListener("load", function () { setTimeout(openModal, 300); });
 })();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {

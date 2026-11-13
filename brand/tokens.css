@@ -100,4 +100,15 @@
   --ease-in: cubic-bezier(.6, 0, .9, .4);
   --ease-settle: cubic-bezier(.3, 1.25, .5, 1);
   --ease-glint: cubic-bezier(.45, 0, .2, 1);
+
+  /* buttons: flat fill, no border; a thin light runs part of the edge every 5 to 11 s */
+  --btn-shadow: 0 8px 22px -14px rgba(2, 3, 20, .5);
+  --btn-shimmer: rgba(255, 255, 255, .95);
+  --dur-btn-shimmer: 1.7s;
 }
+
+/* number pulse: dollar values only, never percentages. Set --pulse from the size of the change:
+   1 + min(.18, .04 + |change| / value). Re-add the class to fire it again. */
+.num-pulse { display: inline-block; animation: numPulse .5s var(--ease-out); }
+@keyframes numPulse { 0% { transform: scale(var(--pulse, 1.08)); filter: brightness(1.5); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .num-pulse { animation: none; } }

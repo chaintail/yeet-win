@@ -44,17 +44,21 @@ The ground is dark on the left and blue on the right. The wheel sits cut off at 
 ## Buttons
 
 - Two actions, two words, two colours. **YEET** is green and buys. **SKEET** is pink and sells.
-- The labels are exactly `YEET` and `SKEET`. Capitals. No "Yeet it", no icon in front, no other wording.
+- The labels are exactly `YEET` and `SKEET`. Capitals. No "Yeet it", no icon in front, no other wording. The bolt follows YEET; SKEET has its own small target icon, never a bolt.
 - They sit side by side, YEET on the left, the same size.
-- Yellow is the brand colour, not an action colour. A yellow button is for the brand's own calls ("Let's win", copy).
-- Ink text on all three. Radius `--r-btn` (18 px), 22 px on big buttons. Soft glow below. No hard offset shadow, no thick black border, no slant.
+- Yellow is the brand colour, not an action colour. A yellow button is for the brand's own calls (Copy, Add to ChatGPT, Start winning).
+- **Flat.** One solid fill, no border, no gradient across the face, no glossy highlight. At most a very soft shadow below for contrast (`--btn-shadow`).
+- **Edge shimmer.** Most of the time the button is still. Every 5 to 11 seconds a thin line of light (`--btn-shimmer`, 1.5 px) runs along part of the edge, around one corner or along one side, for `--dur-btn-shimmer`, then it is gone. It starts at a random point each time.
+- Ink text on all three. Radius `--r-btn` (18 px), 22 px on big buttons. No hard offset shadow, no thick border, no slant.
 
 ## Motion
 
 Nothing sits still, and nothing shouts.
 
 - **Enter and leave.** Everything arrives with an animation and leaves with one. Words slide in from the left with a lean and sharpen (`--dur-in`, `--ease-out`). They leave faster than they came (`--dur-out`, `--ease-in`). Stagger by `--stagger`.
-- **Buttons.** A gradient moves across the fill all the time. A glint crosses every 3 to 6 seconds: left to right on YEET, right to left on SKEET. A light runs the border once every few seconds. The glow below breathes (`--dur-breathe`).
+- **Buttons.** Flat and still. Now and then a thin light runs part of the edge and fades (see Buttons).
+- **Numbers.** A dollar value that changes pulses once (`.num-pulse`): it grows and brightens, then settles. The bigger the change, the bigger the pulse (`--pulse` from 1.04 to 1.22). Percentages do not pulse.
+- **Scroll-in.** Blocks below the fold slide in from the left and glide up as they enter (`.mr` / `.in`), staggered by `--stagger`.
 - **The word.** YEET and SKEET stretch from narrow to wide and back (`--dur-stretch`), out of step with each other. The button does not change size.
 - **Cards and boxes.** A line of light crosses the top edge now and then (`--dur-edge`).
 - **Chat input.** Typed "@yeet" starts as plain letters, then turns into a yellow chip.

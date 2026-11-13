@@ -79,6 +79,7 @@ window.YeetUI = (function () {
     var dB = shift(B.d, Math.round((A.w - B.w) / 2));
     var s = svgEl("0 " + (D.base - 700) + " " + Math.round(A.w) + " 720", A.d);
     s.style.aspectRatio = Math.round(A.w) + " / 720";
+    s.style.width = (A.w / 720 * .82).toFixed(3) + "em";
     if (!RM) {
       var a = doc.createElementNS(NS, "animate");
       a.setAttribute("attributeName", "d");
