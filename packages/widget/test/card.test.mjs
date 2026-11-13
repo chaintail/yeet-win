@@ -326,6 +326,9 @@ for (const bridge of BRIDGES) {
       // Dragging: the shares and the word follow, nothing is asked of the server, and the button waits.
       await move(range, '25', 'input');
       assert.deepEqual(shares(card), ['40% · $10.00', '30% · $7.50', '30% · $7.50']);
+      // The estimates follow the amount until the new quote comes back: each scaled by its new USDC over the quoted USDC.
+      assert.deepEqual(card.$$('.row .est').map((e) => e.textContent), ['≈ 5.5$9.74', '≈ 3,352$7.29', '≈ 234.01$7.30']);
+      assert.match(card.$('.totals').textContent, /Spend \$25\.00Get ≈ \$24\.33/);
       assert.equal(field.value, '25');
       assert.equal(card.calls.length, 0, 'no quote while the slider moves');
       assert.equal(primary(card).disabled, true);
@@ -643,3 +646,76 @@ test('the win-code box has six slots: WIN stays, filled slots sit on the left, t
     assert.deepEqual(slots().map((s) => s.textContent || '_').join(''), 'A_____');
   } finally { await win.happyDOM.close(); }
 });
+
+for (const bridge of BRIDGES) {
+  test(`${bridge}: a coin under the minimum: its share is rounded down, and no amount over the per-trade limit is offered`, async () => {
+    const base = withExpiry(fixture('basket').result, VALID_MS);
+    const start = structuredClone(base); start.structuredContent.amount_usdc = '25'; start.structuredContent.totals.in_usd = '25';
+    start.structuredContent.legs = [{...start.structuredContent.legs[0], parts: 98}, {...start.structuredContent.legs[1], parts: 1}];
+    let card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
+    try {
+      await card.click(card.$$('.row')[0].querySelector('button[aria-label^=More]'));
+      assert.deepEqual(parts(card), [99, 1]);
+      const hold = card.$('[data-role=hold]').textContent;
+      // 25 x 1/100 is 0.25 USDC; it would take 300 USDC, over the 25 USDC limit, so only the parts are offered.
+      assert.match(hold, /BOME \(\$0\.25\) is under the \$3\.00 minimum per coin\. Give BOME more parts or set it to 0\.$/);
+      assert.ok(!/ask in the chat|raise the amount/.test(hold));
+    } finally { await card.close(); }
+    // 5.999999 split 1:1 is 3.000000 and 2.999999: shown as $2.99, never as the $3.00 minimum itself.
+    const near = structuredClone(base); near.structuredContent.amount_usdc = '5.999999'; near.structuredContent.totals.in_usd = '5.999999';
+    near.structuredContent.legs = [{...near.structuredContent.legs[0], parts: 2}, {...near.structuredContent.legs[1], parts: 1}];
+    card = await mount('basket', {bridge, initial: near, tools: {yeet_quote: quoteHost(near)}});
+    try {
+      await card.click(card.$$('.row')[0].querySelector('button[aria-label^=Less]'));
+      assert.deepEqual(parts(card), [1, 1]);
+      assert.match(card.$('[data-role=hold]').textContent, /BOME \(\$2\.99\) is under the \$3\.00 minimum per coin/);
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: a quote with a coin the card does not list puts it on the card, in place of a coin at 0 parts`, async () => {
+    const start = withExpiry(fixture('basket-five').result, VALID_MS);
+    const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
+    const syms = () => card.$$('.row .sym').map((n) => n.textContent);
+    try {
+      const listed = syms();
+      assert.equal(listed.length, 5);
+      // The last coin down to 0: it stays on the card, so the list is full.
+      const less = () => card.$$('.row')[4].querySelector('button[aria-label^=Less]');
+      while (!less().disabled) await card.click(less());
+      assert.equal(syms().length, 5);
+      // The chat re-quotes the same proposal with the first coin and one the card has never shown.
+      const next = structuredClone(start); next.structuredContent.revision += 10;
+      next.structuredContent.legs = [next.structuredContent.legs[0], {...next.structuredContent.legs[0], symbol: 'TURBO', parts: 1}];
+      next._meta['yeet/confirm'] = {code: `R${'y'.repeat(42)}`, expires_at: new Date(Date.now() + VALID_MS).toISOString()};
+      await card.deliver(next);
+      assert.ok(syms().includes('TURBO'), 'the new coin is on the card');
+      assert.equal(syms().length, 5);
+      assert.ok(!syms().includes(listed[4]), 'the coin at 0 parts gave up its place');
+      // The next step sends every coin in the trade, the new one included.
+      await card.click(card.$$('.row')[0].querySelector('button[aria-label^=More]'));
+      assert.ok(card.calls.at(-1).args.legs.some((l) => l.symbol === 'TURBO' && l.parts === 1));
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: the word YEET is followed by the bolt, SKEET by its own mark, and the SKEET head carries no bolt`, async () => {
+    let card = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS)});
+    try {
+      assert.ok(primary(card).querySelector('.lbl .wm-in.bolt'), 'bolt after YEET on the button');
+      assert.ok(card.$('.head .yw .wm.bolt'), 'bolt after YEET in the heading');
+      assert.equal(primary(card).textContent, 'YEET');
+    } finally { await card.close(); }
+    card = await mount('basket', {bridge, initial: withExpiry(fixture('basket-skeet').result, VALID_MS)});
+    try {
+      assert.ok(primary(card).querySelector('.lbl .wm-in.skeet'), 'the SKEET mark on the button');
+      assert.equal(card.$('.head .mark'), null, 'no bolt in front of SKEET');
+      assert.ok(card.$('.head .yw .wm.skeet'));
+      assert.equal(card.$('.card .bolt'), null, 'no bolt anywhere on a SKEET basket');
+    } finally { await card.close(); }
+    card = await mount('portfolio', {bridge, initial: fixture('portfolio').result});
+    try {
+      const buttons = card.$$('.row .pair button');
+      assert.ok(buttons.length > 0);
+      for (const b of buttons) assert.ok(b.querySelector(b.textContent.startsWith('YEET') ? '.wm.bolt' : '.wm.skeet'), b.textContent);
+    } finally { await card.close(); }
+  });
+}

@@ -136,6 +136,7 @@ describe("buildYeetPlan", () => {
     [{ amountUsdc: "20.0000001" }, /decimal places/],
     [{ amountUsdc: "-5" }, /amountUsdc/],
     [{ amountUsdc: "0.000009", legs: Array.from({ length: 10 }, (_, i) => ({ symbol: CATALOG.filter((e) => e.chain === "solana")[i % 10]?.symbol ?? "WIF", parts: 1 })) }, /too small/],
+    [{ amountUsdc: "0.000001", legs: [{ symbol: "WIF", parts: 0 }, { symbol: "BOME", parts: 1 }, { symbol: "TRUMP", parts: 1 }] }, /legs\[2\]: amount too small to split/],
     [{ recipientSol: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, /token mint, not a wallet/],
     [{ recipientSol: BASE_WALLET }, /not a Solana address/],
     [{ recipientSol: "G4Xr9SPQWYmkXnTB7r4tienHXYU19TYfsff7wfScjNR0" }, /not a Solana address/],

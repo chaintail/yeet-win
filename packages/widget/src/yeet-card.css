@@ -22,10 +22,12 @@ button{-webkit-tap-highlight-color:transparent}
 .card>.edge-line{position:absolute;inset:-1px -1px auto -1px;height:var(--r-card);border-radius:var(--r-card) var(--r-card) 0 0;overflow:hidden;pointer-events:none}
 .edge-line::before{content:"";position:absolute;left:0;top:0;height:1.5px;width:40%;background:linear-gradient(90deg,transparent,var(--el,rgba(255,224,58,.85)),transparent);animation:edge var(--dur-edge) linear infinite;animation-delay:calc(var(--clk,0)*-1s)}
 @keyframes edge{0%{transform:translateX(-100%)}55%,100%{transform:translateX(260%)}}
-.card>.stars{position:absolute;inset:0 0 auto 0;height:3.25rem;pointer-events:none;overflow:hidden;border-radius:var(--r-card) var(--r-card) 0 0}
-.tw{position:absolute;left:var(--x);top:var(--y);width:var(--s,10px);height:var(--s,10px);opacity:0;animation:twinkle var(--t,4s) ease-in-out infinite;animation-delay:calc(var(--clk,0)*-1s + var(--dl,0s))}
-.tw::before{content:"";position:absolute;inset:0;background:var(--c,#fff);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
-@keyframes twinkle{0%,64%,100%{opacity:0;transform:scale(.2) rotate(0)}76%{opacity:.9;transform:scale(1) rotate(45deg)}88%{opacity:.35;transform:scale(.55) rotate(80deg)}}
+.card>.stars{position:absolute;top:0;right:1rem;left:auto;width:30%;height:.875rem;pointer-events:none;overflow:hidden}
+/* The stars live in the top edge of the card, above the first line, so they never sit on text or a control. */
+.tw{position:absolute;left:var(--x);top:var(--y);width:var(--s,8px);height:var(--s,8px);margin:calc(var(--s,8px)/-2) 0 0 calc(var(--s,8px)/-2);opacity:0;animation:twinkle var(--t,4s) ease-in-out infinite;animation-delay:calc(var(--clk,0)*-1s + var(--dl,0s))}
+.tw::before{content:"";position:absolute;inset:0;background:var(--c,#fff);clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
+@keyframes twinkle{0%,64%,100%{opacity:0;transform:scale(.3) rotate(0)}76%{opacity:.9;transform:scale(1) rotate(12deg)}88%{opacity:.4;transform:scale(.7) rotate(18deg)}}
+.problem>.stars{display:none}
 
 /* ---------- enter and leave: parts slide in from the left with a lean, one after the other ---------- */
 .card.enter>*:not(.edge-line):not(.stars){animation:rise var(--dur-in) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
@@ -46,10 +48,15 @@ button{-webkit-tap-highlight-color:transparent}
 .head .sub{color:var(--muted);font:600 .8125rem/1.2 var(--font-mono);white-space:nowrap}
 .display{font:italic 900 1.3125rem/1 var(--font-display);letter-spacing:-.035em;color:#fff}
 .display .set{display:flex;flex-wrap:wrap;gap:.1em .26em}
-.yw{display:block;line-height:0}
+.yw{display:flex;line-height:0}
 .yw svg{display:block;height:1em;overflow:visible}
 .yw path{fill:currentColor}
 .yw.em{color:var(--yellow)}
+/* The mark after the word: the bolt after YEET, the target after SKEET, in the colour of the word. */
+.sw{white-space:nowrap}
+.wm{display:inline-block;width:.9em;height:.9em;margin-left:.14em;vertical-align:-.12em;flex:none}
+.yw{align-items:center}
+.yw>.wm{width:.82em;height:.82em;margin-left:.08em}
 .logo{display:block;line-height:0}
 .logo svg{display:block;height:1.5rem;width:auto}
 .logo path{fill:#fff}
@@ -152,6 +159,8 @@ button{-webkit-tap-highlight-color:transparent}
 .btn .lbl{display:block;line-height:0}
 .btn .lbl svg{display:block;height:1.5rem;width:auto;overflow:visible}
 .btn .lbl path{fill:currentColor}
+.btn .lbl{display:flex;align-items:center;gap:.3rem}
+.btn .lbl>.wm{width:1.3rem;height:1.3rem;margin:0}
 /* two buttons, side by side, always */
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;width:100%}
 .btn.small{min-height:2.375rem;padding:0 .75rem;border-radius:.75rem;font-size:.875rem;background:linear-gradient(180deg,var(--f1) -60%,var(--f0) 45%,var(--f2) 160%);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.5)}
@@ -217,6 +226,8 @@ button{-webkit-tap-highlight-color:transparent}
 .streak.next{font-size:.75rem}
 
 /* ---------- daily spin: the wheel box is square; wheel.css sizes the wheel inside it. Only the look is set here. ---------- */
+/* The card that holds the wheel holds its light too: the rays, the darkening, the flash and the confetti stay inside it. */
+.card.wheel-card{contain:paint}
 .spin{display:flex;flex-direction:column;gap:.5rem}
 .spin-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .spin-head .display{font-size:1.125rem}
@@ -266,6 +277,7 @@ button{-webkit-tap-highlight-color:transparent}
 
 @media (max-width:360px){
  .card{padding:.625rem}
+ .card>.stars{height:.625rem}
  .row{grid-template-columns:2rem minmax(0,1fr) auto auto;gap:.375rem;padding:.375rem}
  .coin{width:2rem;height:2rem;font-size:.5625rem}
  .btn.step{width:1.75rem;height:1.75rem}
@@ -287,4 +299,4 @@ button{-webkit-tap-highlight-color:transparent}
 /* The wheel keeps fixed-position layers: its box only fades, it never moves or blurs. */
 .card.enter>.spin,.spin.in{animation-name:fade}
 @keyframes fade{from{opacity:0}}
-.totals.stale span:not(:first-child){opacity:.45}
+.totals.stale span:not(:first-child){opacity:.6}

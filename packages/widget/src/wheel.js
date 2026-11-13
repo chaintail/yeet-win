@@ -165,7 +165,25 @@ function sparkles(ctx,slice,rimIn,SLICE_DEG){
   ctx.quadraticCurveTo(x,y,x+s*2,y);ctx.quadraticCurveTo(x,y,x,y+s*2);ctx.quadraticCurveTo(x,y,x-s*2,y);ctx.quadraticCurveTo(x,y,x,y-s*2);ctx.fill();
  }
 }
-function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels){
+/** Labels across the slice ('across'): which slices sit on the lower half at rotation R, so their text turns over to stay upright. */
+function lowerHalf(slices,SLICE_DEG,R){return slices.map((c,s)=>{const a=mod(s*SLICE_DEG+SLICE_DEG/2+R,360);return a>=90&&a<270})}
+/** One label across its slice, upright: the number, then its unit ("+17 XP") in the same ink, the unit at 2/3 size. */
+function acrossLabel(ctx,Rw,c,s,SLICE_DEG,lower,topTier){
+ const half=rad(SLICE_DEG/2),r=Rw*0.69;
+ ctx.save();ctx.rotate(rad(s*SLICE_DEG+SLICE_DEG/2+(lower?180:0)));
+ const main=String(c.label),unit=c.sub?String(c.sub):'';
+ let fs=Rw*0.118;
+ const widths=f=>{ctx.font=`900 ${f}px ${FONT}`;const a=ctx.measureText(main).width;let b=0;if(unit){ctx.font=`800 ${f*0.68}px ${FONT}`;b=ctx.measureText(unit).width+f*0.16}return {a,b,w:a+b}};
+ let m=widths(fs);const maxW=2*(r-fs*0.5)*Math.sin(half)*0.86;
+ if(m.w>maxW){fs*=maxW/m.w;m=widths(fs)}
+ const y=(lower?r:-r)+fs*0.36,x0=-m.w/2;
+ ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ ctx.shadowColor=c.tier===topTier?'rgba(255,255,255,.55)':'rgba(0,0,0,.4)';ctx.shadowBlur=Rw*0.01;ctx.shadowOffsetY=Rw*0.004;
+ ctx.fillStyle=c.ink;ctx.font=`900 ${fs}px ${FONT}`;ctx.fillText(main,x0,y);
+ if(unit){ctx.font=`800 ${fs*0.68}px ${FONT}`;ctx.fillText(unit,x0+m.a+fs*0.16,y)}
+ ctx.restore();
+}
+function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels,lower){
  const n=slices.length,rimIn=0.915*Rw;
  ctx.save();ctx.translate(Rw,Rw);
  // gold rim
@@ -196,7 +214,8 @@ function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels){
   ctx.strokeStyle='rgba(40,20,0,.55)';ctx.lineWidth=Rw*0.016;ctx.stroke();ctx.strokeStyle='#f6d77a';ctx.lineWidth=Rw*0.007;ctx.stroke();
  }
  // labels
- for(let s=0;s<n;s+=1){
+ if(lower)for(let s=0;s<n;s+=1)acrossLabel(ctx,Rw,slices[s],s,SLICE_DEG,lower[s],topTier);
+ else for(let s=0;s<n;s+=1){
   const c=slices[s];
   // flipLabels: the text reads hub-to-rim, upright on the wheel's left half (where a page cut-off shows it).
   ctx.save();ctx.rotate(rad(s*SLICE_DEG+SLICE_DEG/2-90+(flipLabels?180:0)));ctx.textAlign=flipLabels?'left':'right';ctx.textBaseline='middle';
@@ -281,6 +300,7 @@ function finishWin(tier,effects){
  *  restSlice / won   where it rests when it opens, and whether that slice is lit as an earlier win.
  *  sound    false: never makes a sound.  ambient  false: no rays, darkening, flash or confetti outside the wheel.
  *  flipLabels  labels read upright on the left half instead of the right.
+ *  labels   'across': each label runs across its slice, number then unit in one line, and stays upright as the wheel turns.
  *  idle     ms between decorative spins to random slices (landing page background); 0: none.
  *  canSpin() / onSpin(v0, windup) / onStopped(slice)   the hub and a swipe call onSpin; the caller then calls start.
  * Returns {stage, start(v0, windup), land(slice), abort(), setHub(main, sub), setEnabled(on), sound, state(), destroy()}.
@@ -298,7 +318,7 @@ function createWheel(container,opts){
  stage.style.setProperty('--slice-deg',`${SLICE_DEG}deg`);
  const q=sel=>stage.querySelector(sel);
  const wrap=q('.wheel-wrap'),rotor=q('.wheel-rotor'),sharp=q('.wheel-sharp'),blurred=q('.wheel-blur'),spot=q('.wheel-spot'),wedge=q('.wheel-wedge');
- const flapper=q('.wheel-flapper'),hub=built.hub,flash=q('.wheel-flash'),fx=q('.wheel-fx');
+ const flapper=q('.wheel-flapper'),hub=built.hub,flash=q('.wheel-flash'),fx=q('.wheel-fx'),layer=q('.wheel-ambient');
  const fctx=fx?.getContext?.('2d')??null;
  const bulbs=Array.from(stage.querySelectorAll('.wheel-bulb'));
 
@@ -315,7 +335,9 @@ function createWheel(container,opts){
  function layout(){
   const w=stage.clientWidth,hh=stage.clientHeight;if(!w||!hh)return;
   const fit=wheelFit(w,hh);const SZ=fit.size;const Rw=Math.floor(SZ/2/1.11);const box=stage.getBoundingClientRect();
-  stage.style.setProperty('--wheel-x',`${box.left+fit.left+SZ/2}px`);stage.style.setProperty('--wheel-y',`${box.top+fit.top+SZ/2}px`);
+  // The rays, darkening and flash are measured from their own layer: the window, or a card that holds them.
+  const ref=layer?layer.getBoundingClientRect():{left:0,top:0};
+  stage.style.setProperty('--wheel-x',`${box.left-ref.left+fit.left+SZ/2}px`);stage.style.setProperty('--wheel-y',`${box.top-ref.top+fit.top+SZ/2}px`);
   stage.style.setProperty('--wheel-size',`${SZ}px`);stage.style.setProperty('--wheel-zoom',String(WHEEL_ZOOM));
   wrap.style.width=wrap.style.height=`${SZ}px`;wrap.style.left=`${fit.left}px`;wrap.style.top=`${fit.top}px`;
   sizeFx();
@@ -330,12 +352,20 @@ function createWheel(container,opts){
   bulbs.forEach((bulb,i)=>{const a=rad((i+0.5)*(360/BULBS));bulb.style.width=bulb.style.height=`${bs}px`;bulb.style.left=`${c+Math.sin(a)*br-bs/2}px`;bulb.style.top=`${c-Math.cos(a)*br-bs/2}px`});
   paint();
  }
+ // Labels across the slices are drawn for the wheel's angle: when a slice crosses to the other half, they are drawn again.
+ const across=opts.labels==='across';let drawnKey='';
+ const lowerKey=()=>across?lowerHalf(slices,SLICE_DEG,R).map(Number).join(''):'';
+ function paintSharp(){
+  const Rw=geomRw;const c1=sharp.getContext?.('2d');if(!Rw||!c1)return null;
+  const dpr=Math.min(window.devicePixelRatio||1,2);c1.setTransform(1,0,0,1,0,0);c1.clearRect(0,0,sharp.width,sharp.height);c1.setTransform(dpr,0,0,dpr,0,0);
+  drawnKey=lowerKey();drawWheel(c1,Rw,slices,SLICE_DEG,topTier,!!opts.flipLabels,across?lowerHalf(slices,SLICE_DEG,R):null);
+  return c1;
+ }
  function paint(){
   const Rw=geomRw;if(!Rw)return;
   const dpr=Math.min(window.devicePixelRatio||1,2);const px=Math.round(Rw*2*dpr);
   sharp.width=sharp.height=px;blurred.width=blurred.height=px;
-  const c1=sharp.getContext?.('2d'),c2=blurred.getContext?.('2d');if(!c1||!c2)return;
-  c1.setTransform(dpr,0,0,dpr,0,0);drawWheel(c1,Rw,slices,SLICE_DEG,topTier,!!opts.flipLabels);
+  const c2=blurred.getContext?.('2d');if(!c2||!paintSharp())return;
   // Rotational motion blur, baked once: rotated copies averaged.
   const n=18,span=16;c2.clearRect(0,0,px,px);
   for(let j=0;j<n;j+=1){c2.save();c2.globalAlpha=1/(j+1);c2.translate(px/2,px/2);c2.rotate(rad((j/(n-1)-0.5)*span));c2.drawImage(sharp,-px/2,-px/2);c2.restore()}
@@ -378,14 +408,15 @@ function createWheel(container,opts){
  let parts=[],fxW=0,fxH=0,fxDirty=false,coinTimer=0;
  function sizeFx(){
   if(!fx)return;const dpr=Math.min(window.devicePixelRatio||1,2);
-  if(fxW===window.innerWidth&&fxH===window.innerHeight)return;
-  fxW=window.innerWidth;fxH=window.innerHeight;fx.width=fxW*dpr;fx.height=fxH*dpr;fctx?.setTransform(dpr,0,0,dpr,0,0);
+  const r=fx.getBoundingClientRect(),W=Math.round(r.width)||window.innerWidth,H=Math.round(r.height)||window.innerHeight;
+  if(fxW===W&&fxH===H)return;
+  fxW=W;fxH=H;fx.width=fxW*dpr;fx.height=fxH*dpr;fctx?.setTransform(dpr,0,0,dpr,0,0);
  }
  const piece=(x,y,vx,vy,c,coin)=>({x,y,vx,vy,c,coin,rot:Math.random()*6.28,vr:(Math.random()-0.5)*14,flip:Math.random()*6.28,vf:6+Math.random()*10,
   w:coin?14+Math.random()*6:7+Math.random()*7,h:coin?0:10+Math.random()*8,life:0,max:3.2+Math.random()*1.8});
  function celebrate(tier,color){
   if(!fctx)return;
-  const r=flapper.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height*0.85;
+  const r=flapper.getBoundingClientRect(),o=fx.getBoundingClientRect();const x=r.left-o.left+r.width/2,y=r.top-o.top+r.height*0.85;
   const count=[90,120,160,230,320,460][Math.max(0,Math.min(5,tier))];
   const cols=[color,'#ffffff','#f6cf5a',mix(color,'#ffffff',0.4)];
   for(let i=0;i<count;i+=1){const a=-Math.PI/2+(Math.random()-0.5)*Math.PI*1.5;const sp=380+Math.random()*(520+tier*90);parts.push(piece(x,y,Math.cos(a)*sp,Math.sin(a)*sp,cols[i%cols.length],tier>=5&&i%3===0))}
@@ -445,6 +476,7 @@ function createWheel(container,opts){
   else if(state==='free')speed=v0;
   else if(state!=='coast')speed=(R-prevR)/dt;
   stepFlapper(prevR,R,dt,speed);
+  if(across&&Math.abs(speed)<240&&lowerKey()!==drawnKey)paintSharp();
   rotor.style.transform=`rotate(${mod(R,360).toFixed(3)}deg)`;
   const blur=Math.max(0,Math.min(1,(Math.abs(speed)-160)/520));
   if(blur!==lastBlur){blurred.style.opacity=blur.toFixed(3);lastBlur=blur}

@@ -3,7 +3,7 @@
 // Screenshot one with headless Chrome, for example:
 //   google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --virtual-time-budget=3000 \
 //     --window-size=400,720 --screenshot=basket.png file://$PWD/dist/preview/basket.html
-import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {brandTokens, winCode} from '../index.mjs';
@@ -11,6 +11,8 @@ import {brandTokens, winCode} from '../index.mjs';
 const root = new URL('../', import.meta.url);
 const out = process.argv[2] ? pathToFileURL(resolve(process.argv[2]) + '/') : new URL('dist/preview/', root);
 mkdirSync(out, {recursive: true});
+// Pages from an earlier run go first, so a fixture that no longer exists leaves no page behind. Only .html files.
+for (const f of readdirSync(out)) if (f.endsWith('.html')) unlinkSync(new URL(f, out));
 
 const VIEW_OF = {basket: 'basket', receipt: 'receipt', home: 'home', spin: 'home', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 const json = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
@@ -52,13 +54,28 @@ callTool:(${tools})};window.yeetFresh=fresh;${tap}})();</script>`;
   pages.push(`${page}.html`);
 };
 const fx = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, root), 'utf8')).result;
-for (const [page, usdc] of [['basket-low', '9'], ['basket-high', '25']]) {
-  const r = fx('basket'); r.structuredContent.amount_usdc = usdc; r.structuredContent.totals.in_usd = usdc;
+/** The basket quoted at another amount: each coin's USDC split by parts again, its estimates scaled with it. */
+const atAmount = (b, usdc) => {
+  const sum = b.legs.reduce((a, l) => a + l.parts, 0), total = Math.round(Number(usdc) * 1e6);
+  const shares = b.legs.map((l) => Math.floor((total * l.parts) / sum));
+  let big = 0; b.legs.forEach((l, k) => { if (l.parts > b.legs[big].parts) big = k; });
+  shares[big] += total - shares.reduce((a, c) => a + c, 0);
+  let out = 0;
+  b.legs = b.legs.map((l, k) => {
+    const f = shares[k] / Math.round(Number(l.amount_in) * 1e6), usd = Math.round(Number(l.est_out_usd) * f * 100) / 100; out += usd;
+    return {...l, amount_in: String(shares[k] / 1e6), est_out: (Number(l.est_out) * f).toFixed(6), est_out_usd: usd.toFixed(2), min_out: (Number(l.min_out) * f).toFixed(6)};
+  });
+  b.amount_usdc = usdc; b.totals = {...b.totals, in_usd: usdc, out_usd: out.toFixed(2)};
+  return b;
+};
+for (const [page, usdc] of [['basket-low', '10'], ['basket-high', '25']]) {
+  const r = fx('basket'); atAmount(r.structuredContent, usdc);
   preview({page, view: 'basket', output: r.structuredContent, meta: r._meta});
 }
 {
-  const one = fx('basket'); one.structuredContent.amount_usdc = '5'; one.structuredContent.totals.in_usd = '5';
+  const one = fx('basket');
   one.structuredContent.legs = [{...one.structuredContent.legs[0], parts: 1}];
+  atAmount(one.structuredContent, '5');
   preview({page: 'portfolio-yeet-more', view: 'portfolio', output: fx('portfolio').structuredContent, click: 'button[aria-label="YEET more WIF"]',
     tools: `(name)=>name==='yeet_propose'?new Promise((done)=>setTimeout(()=>done(window.yeetFresh(${json(one)})),300)):new Promise(()=>{})`});
   preview({page: 'portfolio-share', view: 'portfolio', output: fx('portfolio').structuredContent, click: 'button[data-role=share]'});

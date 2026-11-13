@@ -41,7 +41,7 @@
  box-shadow:0 0 0 6px #c99a2e,0 0 0 9px #7a520f,0 0 0 11px #f7d774,0 10px 30px rgba(0,0,0,.6),inset 0 6px 18px rgba(255,255,255,.18)}
 .wheel-hub:disabled{cursor:default;opacity:1}
 .wheel-hub-main{font-size:var(--hubfs,30px)}
-.wheel-hub-sub{font-size:calc(var(--hubfs,30px)*.42);letter-spacing:.12em;opacity:.8;margin-top:4px}
+.wheel-hub-sub{font-size:calc(var(--hubfs,30px)*.66);letter-spacing:.06em;margin-top:2px}
 .wheel-hub-sub:empty{display:none}
 .wheel-stage.st-ready .wheel-hub:not(:disabled){animation:wheel-hubpulse 1.8s ease-in-out infinite}
 @keyframes wheel-hubpulse{50%{box-shadow:0 0 0 6px #c99a2e,0 0 0 9px #7a520f,0 0 0 11px #f7d774,0 0 40px 10px rgba(246,207,90,.55),inset 0 6px 18px rgba(255,255,255,.18)}}
