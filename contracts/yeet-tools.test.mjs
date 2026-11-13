@@ -9,10 +9,10 @@ const errors = contract['x-yeet-errors'];
 const cards = contract['x-yeet-cards'];
 const SCOPES = ['yeet:read', 'yeet:write', 'yeet:trade'];
 
-test('tool list: P0 and P1 are 9 tools, everything is 12', () => {
+test('tool list: P0 and P1 are 9 tools, everything is 14', () => {
   assert.deepEqual(Object.keys(tools), [
     'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
-    'yeet_portfolio', 'skeet_propose', 'yeet_leaderboard', 'daily_spin', 'yeet_set_username',
+    'yeet_portfolio', 'skeet_propose', 'yeet_leaderboard', 'daily_spin', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
   ]);
   assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 9);
 });

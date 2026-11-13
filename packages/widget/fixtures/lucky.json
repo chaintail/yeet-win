@@ -1,0 +1,21 @@
+{
+  "tool": "lucky_wheel",
+  "result": {
+    "structuredContent": {
+      "lucky": {
+        "lucky_id": "l_7k2m9q4x8v1b",
+        "wheel": [
+          {"coin": "WIF"},
+          {"coin": "BOME"},
+          {"coin": "PENGU"},
+          {"coin": "TRUMP"},
+          {"coin": "NEARKAT"}
+        ],
+        "slice": null,
+        "amount_usdc": "5",
+        "claimed": false,
+        "expires_at": "2026-11-14T00:00:00Z"
+      }
+    }
+  }
+}

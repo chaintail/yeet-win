@@ -104,7 +104,19 @@
             "complete": false
           }
         ],
-        "sets_completed": 1
+        "sets_completed": 1,
+        "wheel": [
+          {"coin": "SOL", "xp": 7},
+          {"coin": "WIF", "xp": 12},
+          {"coin": "BOME", "xp": 0},
+          {"coin": "TRUMP", "xp": 40},
+          {"coin": "PENGU", "xp": 2},
+          {"coin": "MELANIA", "xp": 24},
+          {"coin": "SPX", "xp": 31},
+          {"coin": "TURBO", "xp": 5},
+          {"coin": "LOUD", "xp": 15},
+          {"coin": "NEARKAT", "xp": 9}
+        ]
       },
       "recent_wins": [
         {

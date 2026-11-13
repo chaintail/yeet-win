@@ -65,9 +65,15 @@ function cleanStamps(list){
  });
 }
 function cleanWheel(list){
- if(!Array.isArray(list)||list.length<2||list.length>24)return null;
+ if(!Array.isArray(list)||list.length<2||list.length>26)return null;
  const out=list.map(w=>w&&SYMBOL.test(w.coin)?{coin:w.coin,xp:nat(w.xp)?w.xp:null}:null);
  return out.every(Boolean)?out:null;
+}
+/** A spin that names no slice lands on the one slice of the home block's wheel (yeet_home xp.wheel) showing its draw. */
+function landOn(slices,drawXp){
+ if(!Array.isArray(slices)||!nat(drawXp))return null;
+ const hits=slices.reduce((a,w,i)=>(w&&w.xp===drawXp?[...a,i]:a),[]);
+ return hits.length===1?hits[0]:null;
 }
 /** A daily_spin result, checked: null when it is not one. The stamp fields are optional (an older server omits them). */
 function normalizeSpin(v){
@@ -114,15 +120,16 @@ function stampSlots(slots,filled,fresh){
  * fallbackCoins: the catalog's coins, for a wheel before the server has named one.
  */
 function modelOf({xp=null,spin=null,lucky=null,busy=false,base=0,streakBonus=null,fallbackCoins=[],note=null}={}){
- const s=spin?normalizeSpin(spin):null;
  const x=xp&&typeof xp==='object'?xp:{};
+ const s0=spin?normalizeSpin(spin):null,homeWheel=cleanWheel(x.wheel);
+ const s=s0&&!s0.wheel&&homeWheel?{...s0,wheel:homeWheel,slice:landOn(homeWheel,s0.draw_xp)}:s0;
  const stamps=s&&s.stamps.length?s.stamps:cleanStamps(x.stamps);
  const left=s?s.spins_available:nat(x.spins_available)?x.spins_available:x.spin_available===true?1:0;
  // Whether streak_days already counts today: after a spin, or when the home block says the daily spin is used
  // (spin_available false, or an extra spin waiting, which only today's spins can grant).
  const counted=s?true:x.spin_available===false||cleanReason(x.extra_spin_reason)!==null;
  const coins=(stamps.length?stamps.map(t=>t.coin):fallbackCoins.filter(c=>SYMBOL.test(c))).slice(0,24);
- const slices=(s&&s.wheel)||cleanWheel(x.wheel)||coins.map(coin=>({coin,xp:null}));
+ const slices=(s&&s.wheel)||homeWheel||coins.map(coin=>({coin,xp:null}));
  const L=lucky?normalizeLucky(lucky):null;
  return {
   mode:L&&!s?'lucky':'daily',
@@ -196,7 +203,7 @@ function colorsFor(n){
  for(let i=0;i<n;i+=1){let c=i%4;if(i===n-1&&n>1)while(c===out[0]||c===out[i-1])c=(c+1)%4;out.push(c)}
  return out.map(c=>PALETTE[c]);
 }
-const logic={geometry,landingFor,rotationAt,snapAt,BAND,isMilestone,nextMilestone,streakCells,normalizeSpin,normalizeLucky,sliceXp,awardParts,stampSlots,modelOf,phaseOf,timeLeft,describe,colorsFor,extraLine,plural};
+const logic={geometry,landingFor,rotationAt,snapAt,BAND,isMilestone,nextMilestone,streakCells,normalizeSpin,normalizeLucky,landOn,sliceXp,awardParts,stampSlots,modelOf,phaseOf,timeLeft,describe,colorsFor,extraLine,plural};
 if(!window||!window.document)return {logic};
 
 // ================= the card =================
@@ -317,7 +324,7 @@ function createWheelCard(deps,cb){
   if(r.error){cb.busy(false);if(state==='wait'){setState('idle')}else{coastV=V0;if(state==='windup'){R=windFrom}setState('coast');go()}cb.failed(r.error);return}
   const data=r.data;let target=null;
   if(mode==='lucky'){const L=normalizeLucky(data);target=L?L.slice:null}
-  else{const s=normalizeSpin(data);if(s&&s.wheel){model={...model,mode:'daily',slices:s.wheel};draw(s.wheel);target=s.slice}}
+  else{const s=normalizeSpin(data);if(s&&s.wheel){model={...model,mode:'daily',slices:s.wheel};draw(s.wheel);target=s.slice}else if(s)target=landOn(slices,s.draw_xp)}
   landing={data,mode};
   if(state==='wait'){if(target!==null)R=G.restRotation(target);setRotation();finish();return}
   pending={slice:target};if(state==='free')begin(perf.now());

@@ -91,8 +91,10 @@ describe('phases', () => {
     assert.deepEqual(d.say, ['Day 3 streak: 1 extra spin today']);
     assert.equal(d.streak.cells.find((c) => c.today).day, 3);
   });
-  it('the wheel before the spin: one slice per stamps coin, no values yet; the catalog when there are no stamps', () => {
-    const m = model({xp: xpOf('home')});
+  it('the wheel before the spin: the home block\'s xp.wheel; without it one slice per stamps coin, no values; the catalog when there are no stamps', () => {
+    const home = xpOf('home');
+    assert.deepEqual(model({xp: home}).slices, home.wheel);
+    const m = model({xp: {...home, wheel: undefined}});
     assert.deepEqual(m.slices.map((s) => s.coin), ['SOL', 'WIF', 'BOME', 'TRUMP', 'PENGU', 'MELANIA', 'SPX', 'TURBO', 'LOUD', 'NEARKAT']);
     assert.ok(m.slices.every((s) => s.xp === null));
     assert.deepEqual(model({xp: {total: 0, streak_days: 0, spin_available: true}, fallbackCoins: ['SOL', 'WIF']}).slices.map((s) => s.coin), ['SOL', 'WIF']);
@@ -105,6 +107,32 @@ describe('phases', () => {
     assert.equal(after.mode, 'daily');
     for (const bad of [{lucky: {...lucky(null).lucky, lucky_id: 'x'}}, {lucky: {...lucky(null).lucky, amount_usdc: '5.0000001'}}, {lucky: {...lucky(null).lucky, wheel: [{coin: 'WIF'}]}}]) assert.equal(L.normalizeLucky(bad), null);
     assert.equal(L.normalizeLucky(lucky(9)).slice, null, 'a slice off the wheel is dropped');
+  });
+});
+
+describe('the server contract: yeet_home xp.wheel, lucky_wheel, lucky_spin, yeet_propose lucky_id', () => {
+  const model = (o) => L.modelOf({base: BASE, streakBonus: SPIN.streak_bonus_xp, ...o});
+  const at = '2026-11-14T00:00:00Z';
+  it('the lucky fixtures and the card\'s lucky shape match lucky_wheel and lucky_spin', () => {
+    for (const t of ['lucky_wheel', 'lucky_spin']) {
+      assert.deepEqual(validate(contract.tools[t].outputSchema, lucky(null, {expires_at: at})), [], t);
+      assert.deepEqual(validate(contract.tools[t].outputSchema, lucky(2, {expires_at: at})), [], t);
+    }
+    assert.equal(L.normalizeLucky(fixture('lucky').result.structuredContent).slice, null);
+    assert.equal(L.normalizeLucky(fixture('lucky-landed').result.structuredContent).coin, 'PENGU');
+    assert.deepEqual(validate(contract.tools.lucky_spin.inputSchema, {lucky_id: 'l_7k2m9q4x8v1b'}), []);
+    assert.equal(contract.tools.lucky_spin.visible, false, 'lucky_spin is card only');
+    assert.ok(contract.tools.yeet_propose.inputSchema.properties.lucky_id, 'yeet_propose takes the lucky_id the card sets');
+  });
+  it('a daily_spin that names no slice lands on the one xp.wheel slice that shows its draw', () => {
+    const home = xpOf('home'), full = spin('spin');
+    const bare = Object.fromEntries(['xp_won', 'draw_xp', 'streak_xp', 'total', 'streak_days', 'next_spin_at'].map((k) => [k, full[k]]));
+    const m = model({xp: home, spin: bare});
+    assert.deepEqual(m.slices, home.wheel);
+    assert.equal(m.last.slice, full.slice);
+    assert.equal(m.slices[m.last.slice].xp, bare.draw_xp);
+    assert.equal(L.landOn(home.wheel, 999), null, 'a draw on no slice lands nowhere');
+    assert.equal(L.landOn([{coin: 'WIF', xp: 3}, {coin: 'BOME', xp: 3}], 3), null, 'two slices alike: no guess');
   });
 });
 
