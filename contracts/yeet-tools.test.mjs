@@ -9,12 +9,12 @@ const errors = contract['x-yeet-errors'];
 const cards = contract['x-yeet-cards'];
 const SCOPES = ['yeet:read', 'yeet:write', 'yeet:trade'];
 
-test('tool list: P0 and P1 are 8 tools, everything is 11', () => {
+test('tool list: P0 and P1 are 9 tools, everything is 12', () => {
   assert.deepEqual(Object.keys(tools), [
-    'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'trade_status',
+    'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
     'yeet_portfolio', 'skeet_propose', 'yeet_leaderboard', 'daily_spin', 'yeet_set_username',
   ]);
-  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 8);
+  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 9);
 });
 
 test('every $ref resolves and only the supported schema keywords are used', () => {
@@ -52,7 +52,12 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
   assert.equal(tools.execute_trade.visible, false);
   assert.equal(tools.execute_trade.scope, 'yeet:trade');
   assert.equal(tools.execute_trade.annotations.destructiveHint, true);
-  assert.deepEqual(Object.values(tools).filter((t) => t.scope === 'yeet:trade').length, 1);
+  // The person's own wallet signs every transfer: execute_trade answers sign requests, submit_trade_signature takes the
+  // signed bytes. Both are card-only trade tools.
+  assert.deepEqual(Object.values(tools).filter((t) => t.scope === 'yeet:trade').map((t) => t.title), [tools.execute_trade.title, tools.submit_trade_signature.title]);
+  assert.equal(tools.submit_trade_signature.visible, false);
+  assert.equal(tools.submit_trade_signature.widgetAccessible, true);
+  assert.deepEqual(deref(tools.submit_trade_signature.inputSchema).required, ['trade_id', 'leg', 'attempt_id', 'signed']);
   assert.deepEqual(deref(tools.execute_trade.inputSchema).required, ['proposal_id', 'revision', 'confirm']);
   // The confirm code is never part of what the model reads.
   for (const [name, t] of Object.entries(tools)) assert.ok(!JSON.stringify(t.outputSchema).includes('confirm'), `${name}: output carries no code`);
