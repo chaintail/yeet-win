@@ -4,6 +4,7 @@
   "in": "5 USDC",
   "out": "31.358427 WIF",
   "chain": "Solana",
+  "deposit_address": "2eVTzn362e89mTJTpp6Le247JUUZxL2sXaA8PrzPm3wh",
   "origin_tx": "27oadF6RbR8ZKzvWawAQJiYoxT5ci7aNcRdJBMcgFSoVqUeXWCwRCaQn9qBsq2PMfSEEvjMJ8LF9wFpiZVzUsfRd",
   "payout_tx": "4mkAHcUYaKhUkf8KqjgPuQkghECP1oWP9wumEHA4wFnaSvXzoC79N534SYhEKCTJgDkBVwkiC58d8nJKFxwC6SCL",
   "signer": "the wallet itself",

@@ -6,8 +6,8 @@ This maps the hackathon rules and each track YEET entered to the code that answe
 
 | Rule | Answer | Where |
 |---|---|---|
-| README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "Verify in 60 seconds" | `README.md` |
-| Reproducible | `npm test` (3 suites), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` | `package.json` scripts |
+| README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "Verify it yourself" (`npm run verify`) | `README.md` |
+| Reproducible | `npm run verify`, `npm test` (3 suites), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` | `package.json` scripts |
 | Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`. The one file group that started from earlier Folio work (the prize wheel engine) and the connector's origin are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc. | `LICENSE` |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; HACKATHON.md Q-006 says 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
@@ -56,7 +56,7 @@ Track: "Something we haven't seen ... new ways for money, intelligence and owner
 |---|---|---|
 | The new idea | An assistant that can price and propose a cross-chain trade but cannot execute it: the execute tool is missing from the model's tool list and needs a one-time code that only the card in the chat holds. Execution then settles through NEAR Intents into the person's own wallet. | `docs/safety.md`, `contracts/yeet-tools.json`, `packages/widget/src/yeet-card.js` |
 | Chain abstraction | One USDC balance on Base buys Solana coins with no bridge step and no SOL for gas, one 1Click swap per coin | `docs/near-intents.md` |
-| It runs | `npm test`, `npm run quote`, `npm run cards` | README, "Verify in 60 seconds" |
+| It runs | `npm run verify` (tests, build, card sizes, live server, on-chain receipt), `npm run quote`, `npm run cards` | README, "Verify it yourself" |
 
 ## What a judge cannot check from this repo
 

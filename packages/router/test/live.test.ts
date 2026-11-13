@@ -9,7 +9,7 @@ import { OneClickClient } from "../src/oneclick.js";
 import { buildSkeetPlan, buildYeetPlan } from "../src/plan.js";
 import { compareCatalog } from "../scripts/refresh-catalog.js";
 
-describe.runIf(process.env.RUN_LIVE === "1")("1Click live (dry quotes only)", () => {
+describe.runIf(process.env.RUN_LIVE === "1")("1Click live (dry quotes only; skipped unless RUN_LIVE=1, needs network)", () => {
   const client = new OneClickClient();
 
   it("every catalogue entry is still listed with the same decimals", async () => {
