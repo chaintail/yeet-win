@@ -1,7 +1,7 @@
 "use strict";
 var VERSION = "yeet-landing-v1";
 var SHELL = [
-  "/", "/styles.css", "/app.js", "/wheel.css", "/wheel.js", "/manifest.webmanifest",
+  "/", "/styles.css", "/app.js", "/wheel.css", "/wheel.js", "/manifest.json",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png", "/icons/favicon-32.png", "/icons/favicon-16.png", "/favicon.ico"
 ];
