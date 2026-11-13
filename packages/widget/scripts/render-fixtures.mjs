@@ -28,6 +28,17 @@ callTool:()=>new Promise(()=>{})};})();</script>`;
   writeFileSync(new URL(`${name}.html`, out), html);
   pages.push(`${name}.html`);
 }
+// The daily spin as a person sees it: the home card with its wheel, and a draw that answers 700 ms after the tap.
+for (const [page, draw] of [['wheel-spin', 'spin'], ['wheel-spin-streak', 'spin-streak']]) {
+  const home = JSON.parse(readFileSync(new URL('fixtures/home.json', root), 'utf8')).result.structuredContent;
+  const drawn = JSON.parse(readFileSync(new URL(`fixtures/${draw}.json`, root), 'utf8')).result.structuredContent;
+  const boot = `<script>(()=>{const drawn=${json(drawn)};drawn.next_spin_at=new Date(Date.now()+3600e3).toISOString();
+window.openai={theme:'dark',toolOutput:${json(home)},toolResponseMetadata:null,widgetState:null,setWidgetState(){},openExternal:async()=>{},
+callTool:(name)=>new Promise((resolve)=>setTimeout(()=>resolve({structuredContent:name==='daily_spin'?drawn:null}),700))};})();</script>`;
+  const html = readFileSync(new URL('dist/home-v1.html', root), 'utf8').replace('<script>', () => `${boot}<script>`);
+  writeFileSync(new URL(`${page}.html`, out), html);
+  pages.push(`${page}.html`);
+}
 const index = `<!doctype html><meta charset="utf-8"><title>YEET cards</title><body style="background:#0b0814;color:#f6f3ff;font-family:system-ui">
 <h1>YEET cards</h1><ul>${pages.map((p) => `<li><a style="color:#3ee8ff" href="${p}">${p}</a></li>`).join('')}</ul>`;
 writeFileSync(new URL('index.html', out), index);

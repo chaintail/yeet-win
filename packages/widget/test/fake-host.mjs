@@ -35,6 +35,11 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
   const timers = new Map(); let timerId = 0;
   win.setTimeout = (fn, ms = 0) => { const id = ++timerId; timers.set(id, {fn, ms}); return id; };
   win.clearTimeout = (id) => { timers.delete(id); };
+  // Animation frames run on a virtual clock: `frames(ms)` steps it 16 ms at a time.
+  let frameClock = 1000; let frameId = 0; const frameQueue = new Map();
+  Object.defineProperty(win, 'performance', {value: {now: () => frameClock}, configurable: true});
+  win.requestAnimationFrame = (fn) => { const id = ++frameId; frameQueue.set(id, fn); return id; };
+  win.cancelAnimationFrame = (id) => { frameQueue.delete(id); };
 
   const answer = async (name, args) => {
     calls.push({name, args});
@@ -91,6 +96,16 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
     /** Runs (once) every pending timer scheduled with exactly `ms`. */
     async fire(ms) { for (const [id, t] of [...timers]) if (t.ms === ms) { timers.delete(id); t.fn(); } await flush(); },
     pendingDelays: () => [...timers.values()].map((t) => t.ms),
+    /** Advances the animation clock by `ms`, running every queued frame at each 16 ms step. */
+    async frames(ms, step = 16) {
+      for (let t = 0; t < ms; t += step) {
+        frameClock += step;
+        const due = [...frameQueue]; frameQueue.clear();
+        for (const [, fn] of due) fn(frameClock);
+        if (t % 400 === 0) await flush(1);
+      }
+      await flush();
+    },
     async close() { await win.happyDOM.abort(); await win.happyDOM.close(); },
   };
   if (initial && bridge === 'apps') await card.deliver(initial);

@@ -12,6 +12,7 @@ card runtime (`packages/widget`) reads its error copy from it.
 | `tools.<name>` | `priority` (P0/P1/P2), `title`, `description` (written for the model), `inputSchema`, `outputSchema` (the `structuredContent`), `resultMeta` (card-only result `_meta`), `annotations`, `scope`, `card`, `visible` (the model can see and call it), `widgetAccessible` (the card can call it), `errors` (codes it may return). |
 | `x-yeet-cards` | Card id to versioned template URI (`ui://yeet/<id>-v1.html`), title and description. |
 | `x-yeet-meta` | Result `_meta` keys: `yeet/confirm` carries the one-time confirm code. |
+| `x-yeet-spin` | The daily spin's draw table, mirrored from the server: `base_xp` paid on every spin, the weighted `bonus_xp` values the draw picks from, and `streak_bonus_xp` added on streak milestones. The card draws one wheel slice per `base_xp + bonus_xp` value and lands on the slice the server's `xp_won` names. |
 | `x-yeet-scopes` | What each OAuth scope allows. |
 | `x-yeet-errors` | One entry per failure code: a short `title` and one-sentence `message` for the card, and `retryable`. Its keys equal `$defs.failure.properties.error.enum`. |
 

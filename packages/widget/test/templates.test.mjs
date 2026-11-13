@@ -37,6 +37,10 @@ test('rendering uses textContent only', () => {
   // The code lives in one closure variable: never in widget state, attributes or storage.
   assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(runtime));
   assert.ok(!/(setAttribute|dataset|textContent|el\()[^;]*confirm\b/.test(runtime.replace(/^\/\/.*$/gm, '')));
+  // The wheel builds its DOM node by node; the only thing it stores is the sound switch, under its own key.
+  const wheel = readFileSync(new URL('../src/wheel.js', import.meta.url), 'utf8');
+  assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\.srcdoc|sessionStorage|document\.cookie|confirm/.test(wheel));
+  assert.deepEqual(wheel.match(/localStorage\?\.\w+\([^)]*\)/g), ['localStorage?.getItem(SOUND_KEY)', 'localStorage?.setItem(SOUND_KEY,String(value)']);
 });
 
 test('every fixture matches its tool output schema in the contract', () => {

@@ -82,7 +82,16 @@ button{font:inherit;color:inherit}
 .spinning .wheel{animation:turn .6s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
 
-.board{display:flex;flex-direction:column}
+/* Daily spin: the wheel box is square; wheel.css sizes the wheel inside it. */
+.spin{display:flex;flex-direction:column;gap:.5rem}
+.spin-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.spin-head h2{margin:0;font-size:1rem;font-weight:850}
+.btn.quiet.small{min-height:2rem;padding:0 .75rem;font-size:.75rem}
+.spin-wheel{position:relative;width:100%;max-width:24rem;aspect-ratio:1;margin:0 auto}
+.spin-line{text-align:center;color:var(--muted);font-weight:700}
+.spin-line.won{color:var(--yellow);font-size:1.25rem;font-weight:900}
+.spin .fine{text-align:center}
+display:flex;flex-direction:column}
 .line{display:grid;grid-template-columns:2.75rem minmax(0,1fr) auto;gap:.5rem;padding:.375rem .25rem;border-bottom:1px solid var(--line)}
 .line:nth-child(-n+3) .rank{color:var(--yellow)}
 .rank{font-weight:800;color:var(--muted)}

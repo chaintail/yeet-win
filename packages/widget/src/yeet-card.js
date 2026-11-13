@@ -6,6 +6,8 @@ const document=window.document;
 const VIEW=__VIEW__;
 const ERRORS=__ERRORS__;
 const COINS=__COINS__;
+const SPIN=__SPIN__;
+const Wheel=__WHEEL__(window);
 const CONFIRM_KEY='yeet/confirm';
 const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,TOTAL_PARTS=10;
 const FINAL=new Set(['success','partial','refunded','failed']);
@@ -23,6 +25,8 @@ let current=null;          // {kind,data}: what the card shows
 let confirm=null;          // {proposal_id,revision,code,expires}: memory only, cleared on use or change
 const spent=new Set();     // proposal revisions already tapped; their code is never accepted again
 let draft=null,busy=false,quoting=false,queuedQuote=null,inlineError=null,note=null,spinWon=null;
+let wheel=null,wheelBox=null,spinBusy=false,spinLanding=null,spinRecalled=false;
+spinWon=VIEW==='home'&&state.spin?state.spin:null;
 let expiryTimer=null,pollTimer=null,polls=0,pollFailures=0,lastKey=null,lastHeight=-1,heightFrame=null;
 
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined&&text!==null)n.textContent=String(text);return n};
@@ -44,7 +48,9 @@ async function openLink(url){
  const w=window.open(url,'_blank','noopener,noreferrer');if(!w)throw Error('blocked');
 }
 // Widget state holds only what survives a reload: the view and the last trade id. Never a code.
-function readState(){const s=window.openai?.widgetState;return s&&s.version===1&&s.view===VIEW?{version:1,view:VIEW,...(typeof s.trade_id==='string'&&TRADE_ID.test(s.trade_id)?{trade_id:s.trade_id}:{}),...(typeof s.proposal_id==='string'&&PROPOSAL_ID.test(s.proposal_id)?{proposal_id:s.proposal_id}:{})}:{version:1,view:VIEW}}
+function readState(){const s=window.openai?.widgetState;return s&&s.version===1&&s.view===VIEW?{version:1,view:VIEW,...(typeof s.trade_id==='string'&&TRADE_ID.test(s.trade_id)?{trade_id:s.trade_id}:{}),...(typeof s.proposal_id==='string'&&PROPOSAL_ID.test(s.proposal_id)?{proposal_id:s.proposal_id}:{}),...(spinToday(s.spin)?{spin:spinToday(s.spin)}:{})}:{version:1,view:VIEW}}
+// Today's spin, kept so a reopened card shows it at rest instead of offering another. Gone once next_spin_at passes.
+function spinToday(v){return v&&Number.isInteger(v.xp_won)&&Number.isInteger(v.total)&&Number.isInteger(v.streak_days)&&typeof v.next_spin_at==='string'&&Date.parse(v.next_spin_at)>Date.now()?{xp_won:v.xp_won,total:v.total,streak_days:v.streak_days,next_spin_at:v.next_spin_at}:null}
 function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{window.openai?.setWidgetState?.(state)}catch{/* The card still works without persistence. */}}
 function reportHeight(){if(heightFrame!==null)return;heightFrame=window.requestAnimationFrame(()=>{heightFrame=null;const h=Math.ceil(root.getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;if(window.parent!==window)notify('ui/notifications/size-changed',{height:h});try{window.openai?.notifyIntrinsicHeight?.(h)}catch{/* optional */}}})}
 function applyInsets(insets){if(!insets)return;for(const edge of ['top','right','bottom','left']){const v=insets[edge];document.documentElement.style.setProperty(`--host-${edge}`,`${typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0}px`)}}
@@ -94,7 +100,7 @@ function show(data,meta){
  }
  if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. Check the new quote, then tap again.';return show(data.requote,meta)}
  if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status))poll(POLL_MS);else window.clearTimeout(pollTimer)}
- if(kind==='spin'){spinWon=data;if(current?.kind==='home'){const x=current.data.xp||{};current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:false}};render();return}}
+ if(kind==='spin'){spinWon=data;saveState({spin:spinToday(data)??undefined});if(current?.kind==='home'){const x=current.data.xp||{};current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:false}};render();return}}
  if(kind!=='basket'&&kind!=='receipt'){confirm=null;window.clearTimeout(expiryTimer)}
  if(kind!=='receipt')note=kind==='basket'?note:null;
  current={kind:kind??'error',data:kind?data:{error:'TEMPORARILY_UNAVAILABLE'}};
@@ -168,11 +174,70 @@ async function skeet(symbol,button){
  let u;try{u=unwrap(await callTool('skeet_propose',{request_id:id,legs:[{symbol,percent:100}]}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
  show(u.data,u.meta);
 }
-async function spin(button){
- button.disabled=true;button.closest('.card')?.classList.add('spinning');
+// ---- Daily spin: the wheel starts on the tap, the server draws, the wheel lands on the slice it names --------
+const WHEEL_COLORS=[{color:'#ff3d8b',deep:'#8a0f4f',ink:'#ffffff'},{color:'#3ee8ff',deep:'#0a6378',ink:'#0b0814'},{color:'#9dff4f',deep:'#2f6b08',ink:'#0b0814'},
+ {color:'#8b5cf6',deep:'#3f1f99',ink:'#ffffff'},{color:'#ff8a2e',deep:'#9a3a06',ink:'#0b0814'}];
+const WHEEL_TOP={color:'#ffe14d',deep:'#a87a05',ink:'#3b2500'};
+/** One slice per base + bonus value from the contract, small and large alternating round the wheel; tier 0..5 by size. */
+const SLICES=(()=>{
+ const base=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
+ const xp=[...new Set((Array.isArray(SPIN?.bonus_xp)?SPIN.bonus_xp:[]).filter(Number.isInteger).map(b=>base+b))].sort((a,b)=>a-b);
+ if(xp.length<2)return [];
+ const order=[];for(let lo=0,hi=xp.length-1;lo<=hi;lo+=1,hi-=1){order.push(xp[lo]);if(hi!==lo)order.push(xp[hi])}
+ let k=0;
+ return order.map(v=>{const rank=xp.indexOf(v);const tier=Math.round(rank*5/(xp.length-1));const top=rank===xp.length-1;
+  return {xp:v,label:`+${v}`,sub:'XP',tier,...(top?WHEEL_TOP:WHEEL_COLORS[k++%WHEEL_COLORS.length])}});
+})();
+/** The slice for an award: base + bonus, or that plus the streak bonus, else the nearest value. */
+function sliceFor(xpWon){
+ let i=SLICES.findIndex(c=>c.xp===xpWon);if(i>=0)return {slice:i,streak:0};
+ const bonus=Number.isInteger(SPIN?.streak_bonus_xp)?SPIN.streak_bonus_xp:0;
+ i=SLICES.findIndex(c=>c.xp===xpWon-bonus);if(bonus&&i>=0)return {slice:i,streak:bonus};
+ i=0;SLICES.forEach((c,k)=>{if(Math.abs(c.xp-xpWon)<Math.abs(SLICES[i].xp-xpWon))i=k});return {slice:i,streak:0};
+}
+const canWheel=()=>SLICES.length>=2&&typeof window.requestAnimationFrame==='function';
+/** The wheel lives across renders: render() moves the same node, so the motion never restarts. */
+function wheelNode(won){
+ if(!wheel){
+  wheelBox=el('div','spin-wheel');
+  const at=won?sliceFor(won.xp_won).slice:null;
+  try{wheel=Wheel.createWheel(wheelBox,{slices:SLICES,restSlice:at,won:!!won,canSpin:()=>canCall()&&!spinBusy&&!spinWon,onSpin:startSpin,onStopped:wheelStopped})}
+  catch{wheelBox=null;return null}
+  if(won)wheel.setHub(`+${won.xp_won}`,'XP');
+ }
+ return wheelBox;
+}
+async function startSpin(v0,windup){
+ if(spinBusy||spinWon||!canCall()||!wheel||!wheel.start(v0,windup))return;
+ spinBusy=true;note=null;wheel.setEnabled(false);wheel.setHub('','');render();
  let u;try{u=unwrap(await callTool('daily_spin',{}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
- button.closest('.card')?.classList.remove('spinning');
- if(kindOf(u.data)==='spin')show(u.data,null);else{note=ERRORS[u.data.error]?.[0]??ERRORS.TEMPORARILY_UNAVAILABLE[0];button.disabled=false;render()}
+ if(kindOf(u.data)==='spin'){spinLanding=u.data;wheel.land(sliceFor(u.data.xp_won).slice);return}
+ wheel.abort();spinBusy=false;wheel.setHub('SPIN','');wheel.setEnabled(true);
+ note=ERRORS[u.data?.error]?.[0]??ERRORS.TEMPORARILY_UNAVAILABLE[0];render();
+}
+function wheelStopped(){
+ const d=spinLanding;if(!d)return;spinLanding=null;spinBusy=false;
+ wheel.setHub(`+${d.xp_won}`,'XP');show(d,null);
+}
+// A reopened home card whose spin is used up: the server returns today's spin again, shown at rest.
+async function recallSpin(){
+ if(spinRecalled||spinWon||!canCall())return;spinRecalled=true;
+ let u;try{u=unwrap(await callTool('daily_spin',{}))}catch{return}
+ if(kindOf(u.data)==='spin'&&!spinWon)show(u.data,null);
+}
+function spinPanel(h){
+ const won=spinWon;const box=el('div','spin');
+ const top=el('div','spin-head');top.append(el('h2',null,'Daily spin'));
+ box.append(top);
+ const node=wheelNode(won);if(!node)return null;
+ {const b=button('quiet small sound',wheel.sound.on?'Sound on':'Sound off',null);b.setAttribute('aria-pressed',String(wheel.sound.on));b.onclick=()=>{wheel.sound.set(!wheel.sound.on);render()};top.append(b)}
+ wheel.setEnabled(!spinBusy);box.append(node);
+ if(won){
+  box.append(el('p','spin-line won',`+${won.xp_won} XP`));
+  const s=sliceFor(won.xp_won);if(s.streak)box.append(el('p','spin-line',`Includes a ${s.streak} XP streak bonus`));
+  const next=clock(won.next_spin_at);if(next)box.append(el('p','fine',`Next spin after ${next}`));
+ }else box.append(el('p','spin-line',spinBusy?'Spinning…':'Tap SPIN or swipe the wheel'));
+ return box;
 }
 
 // ---- Formatting: amounts arrive as decimal strings and are only displayed --------------------------
@@ -294,10 +359,12 @@ function renderHome(h){
   const words=el('div','who');words.append(el('span','xpnum',`${h.xp.total.toLocaleString('en-US')} XP`));
   if(h.xp.streak_days>0)words.append(el('span','streak',`🔥 ${h.xp.streak_days}-day streak`));
   xp.append(wheel,words);
-  if(h.xp.spin_available&&canCall()){const b=button('quiet','Spin for XP',null);b.onclick=()=>spin(b);xp.append(b)}
   card.append(xp);
  }
- if(spinWon)card.append(el('p','xp',`+${spinWon.xp_won} XP from today’s spin`));
+ let panel=null;
+ if(h.xp&&Number.isInteger(h.xp.total)&&canWheel()&&(spinWon||spinBusy||(h.xp.spin_available&&canCall())))panel=spinPanel(h);
+ if(panel)card.append(panel);else if(spinWon)card.append(el('p','xp',`+${spinWon.xp_won} XP from today’s spin`));
+ if(h.xp&&h.xp.spin_available===false&&!spinWon&&canCall())recallSpin();
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
  if(wins.length){const box=el('div','chips');for(const w of wins)box.append(el('span',`chip ${w.pct>=0?'up':'down'}`,`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));card.append(box)}
  if(note)card.append(noteLine(note));
@@ -305,9 +372,11 @@ function renderHome(h){
  return card;
 }
 function renderSpin(s){
- const card=el('section','card home');card.append(head('Daily spin'));
- card.append(el('p','big',`+${s.xp_won} XP`),el('p','note',`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));
- const next=clock(s.next_spin_at);if(next)card.append(el('p','fine',`Next spin after ${next}`));
+ const card=el('section','card home');
+ const panel=canWheel()?spinPanel(null):null;
+ if(panel)card.append(panel);
+ else{card.append(head('Daily spin'),el('p','big',`+${s.xp_won} XP`));const next=clock(s.next_spin_at);if(next)card.append(el('p','fine',`Next spin after ${next}`))}
+ card.append(el('p','note',`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));
  return card;
 }
 function renderPortfolio(d){
