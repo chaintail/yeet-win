@@ -226,7 +226,7 @@ html.gone.soft body { animation: none; }
 
 @media (min-width: 700px) {
   .scene.how { --wz: clamp(420px, 46vw, 660px); }
-  .chat-row { position: relative; min-height: calc(var(--wz) * .74); gap: 26px; }
+  .chat-row { position: relative; min-height: calc(var(--wz) * .5); gap: 26px; }
   .wheel-zone { position: static; height: auto; margin: 0; }
   .xp-wheel { top: 50%; margin-top: calc(var(--wz) * -.5); right: calc(var(--edge) * -1 - var(--wz) * .3); }
   .side-pair { position: static; grid-template-columns: 1fr; width: 240px; max-width: none; }
