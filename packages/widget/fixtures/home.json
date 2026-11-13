@@ -19,7 +19,95 @@
         "next_streak_milestone": {
           "days": 7,
           "xp": 25
-        }
+        },
+        "spins_available": 1,
+        "extra_spin_reason": null,
+        "stamps": [
+          {
+            "coin": "WIF",
+            "count": 2,
+            "slots": 7,
+            "card": 1,
+            "progress": 2,
+            "complete": false
+          },
+          {
+            "coin": "BOME",
+            "count": 6,
+            "slots": 7,
+            "card": 1,
+            "progress": 6,
+            "complete": false
+          },
+          {
+            "coin": "TRUMP",
+            "count": 0,
+            "slots": 7,
+            "card": 1,
+            "progress": 0,
+            "complete": false
+          },
+          {
+            "coin": "PENGU",
+            "count": 5,
+            "slots": 7,
+            "card": 1,
+            "progress": 5,
+            "complete": false
+          },
+          {
+            "coin": "MELANIA",
+            "count": 1,
+            "slots": 7,
+            "card": 1,
+            "progress": 1,
+            "complete": false
+          },
+          {
+            "coin": "SPX",
+            "count": 9,
+            "slots": 7,
+            "card": 2,
+            "progress": 2,
+            "complete": true
+          },
+          {
+            "coin": "TURBO",
+            "count": 0,
+            "slots": 7,
+            "card": 1,
+            "progress": 0,
+            "complete": false
+          },
+          {
+            "coin": "LOUD",
+            "count": 3,
+            "slots": 7,
+            "card": 1,
+            "progress": 3,
+            "complete": false
+          },
+          {
+            "coin": "NEARKAT",
+            "count": 1,
+            "slots": 7,
+            "card": 1,
+            "progress": 1,
+            "complete": false
+          }
+        ],
+        "sets_completed": 1,
+        "wheel": [
+          {"coin": "WIF", "xp": 12},
+          {"coin": "BOME", "xp": 0},
+          {"coin": "TRUMP", "xp": 40},
+          {"coin": "PENGU", "xp": 2},
+          {"coin": "MELANIA", "xp": 24},
+          {"coin": "SPX", "xp": 31},
+          {"coin": "TURBO", "xp": 5},
+          {"coin": "LOUD", "xp": 15},
+          {"coin": "NEARKAT", "xp": 9}
+        ]
       },
       "recent_wins": [
         {
@@ -32,7 +120,13 @@
           "pct": -3.1,
           "at": "2026-11-10T09:00:00Z"
         }
-      ]
+      ],
+      "limits": {
+        "tier": "Noob",
+        "per_trade_usdc": "25",
+        "daily_limit_usdc": "100",
+        "left_today_usdc": "75"
+      }
     }
   }
 }

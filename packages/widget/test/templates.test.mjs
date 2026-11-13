@@ -26,7 +26,8 @@ for (const [uri, file] of Object.entries(templates)) {
     assert.ok(!/<(img|link|iframe|object|embed)\b/i.test(html), 'no external elements');
     assert.ok(!/\b(src|href)\s*=\s*["']?https?:/i.test(html), 'no remote assets');
     const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
-    assert.ok(!/@import|url\(|@font-face/i.test(style), 'no remote CSS or fonts');
+    // Fonts ride inline as data: URIs (src/fonts.css); nothing else is loaded.
+    assert.ok(!/@import|url\((?!data:font\/woff2;base64,)/i.test(style), 'no remote CSS or fonts');
     assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(html), 'no network calls');
     assert.ok(!/console\./.test(html), 'no logging');
   });
@@ -46,7 +47,12 @@ test('the landing page carries the same wheel, built from the same source', () =
 test('rendering uses textContent only', () => {
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\.srcdoc/.test(runtime));
   // The code lives in one closure variable: never in widget state, attributes or storage.
-  assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(runtime));
+  // The one thing the card stores is a flag, per account, that a trade was finished on the YEET page from this device
+  // (an account with no emailed code): its own key, the value '1', never a code. The flag is dropped once the account
+  // has an email login (the person confirmed it on the YEET page).
+  assert.ok(!/sessionStorage|document\.cookie/.test(runtime));
+  assert.deepEqual(runtime.match(/localStorage\.\w+\([^)]*\)/g), ['localStorage.getItem(PAGE_DEVICE+account.user)', "localStorage.setItem(PAGE_DEVICE+account.user,'1')", 'localStorage.removeItem(PAGE_DEVICE+account.user)']);
+  assert.equal(runtime.match(/localStorage/g).length, 3);
   assert.ok(!/(setAttribute|dataset|textContent|el\()[^;]*confirm\b/.test(runtime.replace(/^\/\/.*$/gm, '')));
   // The wheel builds its DOM node by node; the only thing it stores is the sound switch, under its own key.
   const wheel = readFileSync(new URL('../src/wheel.js', import.meta.url), 'utf8');

@@ -1,0 +1,28 @@
+{
+  "tool": "yeet_leaderboard",
+  "result": {
+    "structuredContent": {
+      "rows": [
+        {
+          "rank": 1,
+          "name": "bome_bro",
+          "usd": "-88.20"
+        },
+        {
+          "rank": 2,
+          "name": "Lucky Otter 42",
+          "usd": "-12.75"
+        }
+      ],
+      "me": {
+        "rank": 2,
+        "xp": 1290,
+        "usd": "-12.75"
+      },
+      "board": "losers",
+      "window": "7d",
+      "unit": "usd",
+      "measure": "USDC lost on SKEETs in the last 7 days: USDC received minus the average YEET cost of the coins sold. Coins still held are not counted."
+    }
+  }
+}

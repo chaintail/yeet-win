@@ -5,7 +5,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"error\":\"LIMIT_EXCEEDED\",\"message\":\"This trade would go over the per-trade or daily USDC limit.\",\"retryable\":false}"
+        "text": "{\"error\":\"LIMIT_EXCEEDED\",\"message\":\"That would go over your 100 USDC daily limit as a Noob (40 XP): you have 15 USDC left today, so lower the amount or come back tomorrow. Earn XP to reach Winner at 69 XP for 420 USDC a day.\",\"retryable\":false}"
       }
     ]
   }

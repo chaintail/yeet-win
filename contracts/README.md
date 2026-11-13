@@ -11,7 +11,8 @@ card runtime (`packages/widget`) reads its error copy from it.
 | `$defs` | Shared pieces: `usdc`, `symbol`, `proposal_id`, `trade_id`, `request_id`, `leg_in`, `quote_leg`, `proposal`, `failure`, plus small helpers (`time`, addresses, `tx_hash`, `confirm`). |
 | `tools.<name>` | `priority` (P0/P1/P2), `title`, `description` (written for the model), `inputSchema`, `outputSchema` (the `structuredContent`), `resultMeta` (card-only result `_meta`), `annotations`, `scope`, `card`, `visible` (the model can see and call it), `widgetAccessible` (the card can call it), `errors` (codes it may return). |
 | `x-yeet-cards` | Card id to versioned template URI (`ui://yeet/<id>-v1.html`), title and description. |
-| `x-yeet-meta` | Result `_meta` keys: `yeet/confirm` carries the one-time confirm code. |
+| `x-yeet-meta` | Result `_meta` keys: `yeet/confirm` carries the one-time confirm code, `yeet/build` the server's card build (the yeet-win commit its cards were built from). |
+| `x-yeet-app` | Where the person manages the app in ChatGPT (`manage_url`), the label of the refresh link and the steps. The one place that page is named; cards and server guidance read it from here. |
 | `x-yeet-spin` | The daily spin's draw table, mirrored from the server: `base_xp` paid on every spin, the weighted `bonus_xp` values the draw picks from, and `streak_bonus_xp` added on streak milestones. The card draws one wheel slice per `base_xp + bonus_xp` value and lands on the slice the server's `xp_won` names. The server checks its own table against this block at boot with `assertSpinTable` from `@yeet/router`. |
 | `x-yeet-scopes` | What each OAuth scope allows. |
 | `x-yeet-errors` | One entry per failure code: a short `title` and one-sentence `message` for the card, and `retryable`. Its keys equal `$defs.failure.properties.error.enum`. |
@@ -19,7 +20,7 @@ card runtime (`packages/widget`) reads its error copy from it.
 ## Rules
 
 - **Who can trade.** Only the person's tap moves money. `execute_trade` is hidden from the model
-  (`visible: false`) and needs the `yeet:trade` scope plus a one-time code. `yeet_propose`, `yeet_quote` and
+  (`visible: false`) and needs the `yeet:prepare` scope (`yeet:trade` is its old name and is still accepted) plus a one-time code. `yeet_propose`, `yeet_quote` and
   `skeet_propose` return that code only in result `_meta["yeet/confirm"] = {code, expires_at}`. No output schema
   contains it, so it never reaches the model.
 - **Schema subset.** Schemas use only `$ref` (to `#/$defs/*`), `description`, `const`, `enum`, `oneOf`, `anyOf`,
@@ -32,6 +33,14 @@ card runtime (`packages/widget`) reads its error copy from it.
   shows an **Add funds** button that opens it through the host.
 - **Streak milestone.** `yeet_home.xp.next_streak_milestone` is the next streak length that pays a bonus and its
   fixed XP, or null. It is optional; the home card shows it in one line.
+
+- **Card build.** Every tool a card may call takes an optional `card_build` (`$defs.card_build`), set by the card
+  only. The server compares it with its own card build to notice a card from before a deploy.
+- **Entry.** `yeet_overview` is the first call ("How do I win?", "@yeet", a returning person). Its `suggestions` are
+  the next actions, most useful first.
+- **Boards.** `yeet_leaderboard` takes `board` and `window`; an answer names its `measure` in one sentence.
+
+Cards, views, states and what a card reports to the chat: [docs/CARDS.md](../docs/CARDS.md).
 
 ## Checks
 

@@ -1,0 +1,44 @@
+{
+  "tool": "yeet_overview",
+  "result": {
+    "structuredContent": {
+      "username": "Swift Falcon 07",
+      "usdc": "0",
+      "xp": 5,
+      "tier": "Noob",
+      "streak_days": 1,
+      "checkin_open": true,
+      "holdings_count": 0,
+      "top_winner": null,
+      "trading": "live",
+      "needs_card_sign_in": "unknown",
+      "suggestions": [
+        {
+          "id": "fund",
+          "label": "Fund my account",
+          "say": "Fund my account"
+        },
+        {
+          "id": "checkin",
+          "label": "Do your daily check-in",
+          "say": "Do my daily check-in"
+        },
+        {
+          "id": "discover",
+          "label": "Discover a new coin to yeet",
+          "say": "Help me find a new coin to yeet"
+        },
+        {
+          "id": "holdings",
+          "label": "Review your meme holdings",
+          "say": "Show my meme holdings"
+        },
+        {
+          "id": "others",
+          "label": "See what other people are yeeting",
+          "say": "What are other people yeeting?"
+        }
+      ]
+    }
+  }
+}

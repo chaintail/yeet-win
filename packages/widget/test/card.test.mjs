@@ -1,15 +1,16 @@
 // Card behaviour against a fake host on both bridges (plan acceptance C-1).
 // Run: npm test -w @yeet/widget   (builds dist/ first)
 import assert from 'node:assert/strict';
-import {readdirSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {fixture, fixtureDir, flush, mount, withExpiry} from './fake-host.mjs';
 import {contract, validate} from '../../../contracts/validate.mjs';
 
 const BRIDGES = ['apps', 'openai'];
 const VALID_MS = 110_000;
-const parts = (card) => card.$$('.row output.parts').map((o) => Number(o.textContent));
-const shares = (card) => card.$$('.row [data-role=share]').map((o) => o.textContent);
+const parts = (card) => card.$$('.row [data-role=parts]').map((o) => Number(o.textContent));
+// Each coin's share as Marlin's row shows it: the percent, then the dollars.
+const shares = (card) => card.$$('.row [data-role=share]').map((o) => `${o.textContent} · ${o.nextElementSibling.textContent}`);
 const primary = (card) => card.$('button[data-role=trade]');
 const toolCalls = (card) => card.calls.map((c) => c.name);
 
@@ -45,7 +46,8 @@ for (const bridge of BRIDGES) {
       assert.deepEqual(parts(card), [4, 4, 3]);
       assert.deepEqual(card.calls.at(-1), {name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', legs: [{symbol: 'WIF', parts: 4}, {symbol: 'BOME', parts: 4}, {symbol: 'PENGU', parts: 3}]}});
       // 20 USDC at 4:4:3 in micro-units: 7.272727 each for the 4s, 5.454545 for PENGU, the 1 left over to WIF.
-      assert.deepEqual(shares(card), ['36% · $7.27', '36% · $7.27', '27% · $5.45']);
+      // The percents add up to 100: the point left over goes to the largest remainder.
+      assert.deepEqual(shares(card), ['37% · $7.27', '36% · $7.27', '27% · $5.45']);
       // "−" on PENGU changes only PENGU.
       await card.click(card.$$('.row')[2].querySelector('button[aria-label^=Less]'));
       assert.deepEqual(parts(card), [4, 4, 2]);
@@ -76,11 +78,11 @@ for (const bridge of BRIDGES) {
       assert.equal(quotes().length, asked + 1);
       assert.deepEqual(card.calls.at(-1).args.legs, [{symbol: 'WIF', parts: 4}, {symbol: 'BOME', parts: 3}, {symbol: 'PENGU', parts: 0}]);
       const row = card.$$('.row')[2];
-      assert.ok(row.classList.contains('off'));
-      assert.equal(row.querySelector('[data-role=share]').textContent, '0% · not in this trade');
+      assert.ok(row.classList.contains('zero'));
+      assert.equal(shares(card)[2], '0% · $0.00');
       assert.equal(less(2).disabled, true, '"−" stops at 0');
       assert.equal(more(2).disabled, false, 'a coin at 0 can come back');
-      assert.match(card.$('.head').textContent, /2 coins/);
+      assert.match(card.$('.route').getAttribute('aria-label'), /2 coins/);
       // Every coin at 0: the card asks for at least one coin and sends nothing.
       for (const i of [0, 1]) while (!less(i).disabled) await card.click(less(i));
       assert.deepEqual(parts(card), [0, 0, 0]);
@@ -89,7 +91,7 @@ for (const bridge of BRIDGES) {
       // One coin back gets the whole amount.
       await card.click(more(1));
       assert.deepEqual(parts(card), [0, 1, 0]);
-      assert.deepEqual(shares(card), ['0% · not in this trade', '100% · $20.00', '0% · not in this trade']);
+      assert.deepEqual(shares(card), ['0% · $0.00', '100% · $20.00', '0% · $0.00']);
       assert.deepEqual(card.calls.at(-1).args.legs, [{symbol: 'WIF', parts: 0}, {symbol: 'BOME', parts: 1}, {symbol: 'PENGU', parts: 0}]);
       assert.ok(!toolCalls(card).includes('execute_trade'));
     } finally { await card.close(); }
@@ -121,9 +123,10 @@ for (const bridge of BRIDGES) {
     const noCode = structuredClone(fixture('basket').result); delete noCode._meta;
     let card = await mount('basket', {bridge, initial: noCode});
     try {
-      assert.equal(primary(card).textContent, 'YEET', 'the label is the word alone');
+      assert.equal(primary(card).textContent, 'YEET');
+      assert.equal(primary(card).dataset.phase, 'idle');
       assert.equal(primary(card).disabled, true);
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.ok(!toolCalls(card).includes('execute_trade'));
     } finally { await card.close(); }
 
@@ -167,7 +170,7 @@ for (const bridge of BRIDGES) {
     try {
       assert.ok(!card.html().includes(code), 'not in the page');
       assert.equal(primary(card).disabled, false);
-      await card.click(primary(card));
+      await card.hold(primary(card));
 
       const exec = card.outbound.filter(({via, msg}) => (via === 'postMessage' && msg.method === 'tools/call') || via === 'callTool');
       assert.equal(exec.length, 1);
@@ -182,7 +185,7 @@ for (const bridge of BRIDGES) {
       assert.deepEqual(card.calls.at(-1), {name: 'trade_status', args: {trade_id: 't_q8w2e6r4t1y9u3i7o5p0'}});
       assert.match(card.text(), /Swapping/);
       await card.fire(5000);
-      assert.match(card.text(), /Done/);
+      assert.match(card.text(), /YEETED\./);
       assert.match(card.text(), /You got/);
       assert.ok(!card.pendingDelays().includes(5000), 'polling stops once final');
 
@@ -196,7 +199,8 @@ for (const bridge of BRIDGES) {
       for (const s of card.states) assert.ok(!JSON.stringify(s).includes(code), 'not in widget state');
       assert.ok(card.states.length === 0 || card.states.at(-1).trade_id === 't_q8w2e6r4t1y9u3i7o5p0');
       assert.ok(!logs.some((l) => l.includes(code)), 'not logged');
-      assert.ok(!card.outbound.some(({via, msg}) => via === 'sendFollowUpMessage' || msg?.method === 'ui/message'), 'no chat messages');
+      // The card reports the finished trade to the chat (test/reports.test.mjs); the code is in none of it (checked above).
+      assert.ok(card.reports().said.every((t) => t.startsWith('YEET card: ') && !t.includes(code)));
     } finally {
       Object.assign(console, saved);
       await card.close();
@@ -208,11 +212,11 @@ for (const bridge of BRIDGES) {
     const requote = withExpiry(fixture('receipt-requote').result, VALID_MS);
     const card = await mount('basket', {bridge, initial: start, tools: {execute_trade: () => requote}});
     try {
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.ok(card.$('.basket'));
       assert.match(card.text(), /price moved/i);
       assert.equal(primary(card).disabled, false);
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.deepEqual(card.calls.at(-1).args, {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', revision: 2, confirm: requote._meta['yeet/confirm'].code});
     } finally { await card.close(); }
   });
@@ -264,12 +268,16 @@ test('an error card renders for every catalogue code', async () => {
       : await mount('portfolio', {bridge, initial: fixture('portfolio').result, tools: {skeet_propose: () => result}});
     try {
       if (bridge === 'openai') await card.click(card.$('button[aria-label="SKEET WIF"]'));
+      // Terms not accepted is a waiting line, never an error card (test/terms.test.mjs).
+      if (code === 'TERMS_REQUIRED') { assert.ok(card.$('[data-role=terms-required]'), bridge); assert.equal(card.$('.problem'), null); continue; }
       const box = card.$('.problem');
       assert.ok(box, `${bridge} ${code}`);
       assert.equal(box.dataset.code, code);
       const {title, message} = contract['x-yeet-errors'][code];
-      assert.equal(box.querySelector('h1').textContent, title);
-      assert.equal(box.querySelector('p').textContent, message);
+      assert.equal(box.querySelector('.yc-h .tt').textContent, title);
+      // LIMIT_EXCEEDED carries the server's own sentence (tier and numbers); every other code reads the catalogue.
+      const said = code === 'LIMIT_EXCEEDED' ? JSON.parse(result.content[0].text).message : message;
+      assert.equal(box.querySelector('p.msg').textContent, said);
     } finally { await card.close(); }
   }
 });
@@ -278,7 +286,7 @@ test('execute_trade refused: CONFIRMATION_REQUIRED shows its card with Refresh q
   const start = withExpiry(fixture('basket').result, VALID_MS);
   const card = await mount('basket', {bridge: 'apps', initial: start, tools: {execute_trade: () => fixture('error-CONFIRMATION_REQUIRED').result, yeet_quote: quoteHost(start)}});
   try {
-    await card.click(primary(card));
+    await card.hold(primary(card));
     assert.equal(card.$('.problem').dataset.code, 'CONFIRMATION_REQUIRED');
     const refresh = card.$$('button').find((b) => b.textContent === 'Refresh quote');
     await card.click(refresh);
@@ -292,7 +300,7 @@ test('portfolio: each holding has YEET more and SKEET, side by side; YEET more o
   bought.structuredContent.amount_usdc = '5'; bought.structuredContent.legs = [{...bought.structuredContent.legs[0], parts: 1}];
   const card = await mount('portfolio', {bridge: 'apps', initial: fixture('portfolio').result, tools: {yeet_propose: () => bought}});
   try {
-    const pairs = card.$$('.row .pair');
+    const pairs = card.$$('.prow .acts').filter((a) => a.childElementCount);
     assert.equal(pairs.length, 4, 'one pair per coin, none on the USDC row');
     for (const pair of pairs) assert.deepEqual([...pair.querySelectorAll('button')].map((b) => b.textContent), ['YEET more', 'SKEET']);
     await card.click(card.$('button[aria-label="YEET more WIF"]'));
@@ -302,55 +310,216 @@ test('portfolio: each holding has YEET more and SKEET, side by side; YEET more o
     assert.deepEqual({amount_usdc: call.args.amount_usdc, legs: call.args.legs}, {amount_usdc: '5', legs: [{symbol: 'WIF', parts: 1}]});
     assert.equal(primary(card).textContent, 'YEET');
     assert.equal(primary(card).disabled, false);
-    assert.ok(card.$('input[data-role=amount]'), 'the amount slider is on the basket');
+    assert.ok(card.$('input[data-role=amount]'), 'the amount field is on the basket');
     assert.ok(!toolCalls(card).includes('execute_trade'), 'YEET more never trades');
     // Back returns to the holdings.
     await card.click(card.$('button[data-role=back]'));
     assert.ok(card.$('.portfolio'));
-    assert.equal(card.$$('.row .pair').length, 4);
+    assert.equal(card.$$('.prow .acts').filter((a) => a.childElementCount).length, 4);
   } finally { await card.close(); }
 });
 
 for (const bridge of BRIDGES) {
-  test(`${bridge}: the amount slider runs from 3 USDC per coin to 25, repaints shares live, re-quotes on release, and the word YEET widens with it`, async () => {
+  test(`${bridge}: the amount chips and the amount field run from 3 USDC per coin to 25, repaint the dollars live and re-quote on a pick or when the field is left`, async () => {
     const start = withExpiry(fixture('basket').result, VALID_MS);
     const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: (args) => {
       const p = quoteHost(start)(args); if (args.amount_usdc) p.structuredContent.amount_usdc = args.amount_usdc; return p;
     }}});
-    const word = () => primary(card).querySelector('.lbl path').getAttribute('d');
     const move = async (el, value, type) => { el.value = value; el.dispatchEvent(new card.win.Event(type, {bubbles: true})); await flush(); };
+    const chips = () => card.$$('.amts button').map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
+    const field = () => card.$('input[data-role=amount]');
     try {
-      const range = card.$('input[data-role=amount]'), field = card.$('.amount input[type=number]');
-      assert.deepEqual([range.min, range.max, range.value, field.value], ['9', '25', '20', '20']);
-      const at20 = word();
-      // Dragging: the shares and the word follow, nothing is asked of the server, and the button waits.
-      await move(range, '25', 'input');
+      // 3 coins at 3 USDC each up to 25: three of Marlin's chips, the quoted 20 pressed, and the field for any other amount.
+      assert.deepEqual(chips(), [['$10', 'false'], ['$20', 'true'], ['$25', 'false']]);
+      assert.deepEqual([field().min, field().max, field().value], ['9', '25', '']);
+      // Typing: each coin's dollars, the total and what you get follow; nothing is asked of the server, and the button waits.
+      await move(field(), '25', 'input');
       assert.deepEqual(shares(card), ['40% · $10.00', '30% · $7.50', '30% · $7.50']);
       // The estimates follow the amount until the new quote comes back: each scaled by its new USDC over the quoted USDC.
-      assert.deepEqual(card.$$('.row .est').map((e) => e.textContent), ['≈ 5.5$9.74', '≈ 3,352$7.29', '≈ 234.01$7.30']);
-      assert.match(card.$('.totals').textContent, /Spend \$25\.00Get ≈ \$24\.33/);
-      assert.equal(field.value, '25');
-      assert.equal(card.calls.length, 0, 'no quote while the slider moves');
+      assert.deepEqual(card.$$('.kv .gets .num[data-k^="get:"]').map((e) => e.textContent), ['≈ 5.5 WIF', '≈ 3,352 BOME', '≈ 234.01 PENGU']);
+      assert.equal(card.$('.kv [data-role=min]').textContent, '—', 'the old minimum is not shown against a new amount');
+      assert.equal(card.$('[data-k=pay]').textContent, '25.00 USDC');
+      assert.equal(card.$('[data-k=total]').textContent, '$25.00');
+      assert.equal(card.calls.length, 0, 'no quote while typing');
       assert.equal(primary(card).disabled, true);
-      const at25 = word();
-      await move(range, '9', 'input');
-      const at9 = word();
-      const span = (d) => { const xs = d.match(/-?\d+(?:\.\d+)? /g).map(Number); return Math.max(...xs) - Math.min(...xs); };
-      assert.ok(span(at9) < span(at20) && span(at20) < span(at25), 'narrow at the low end, wide at the top');
-      // Letting go asks for one quote at the new amount; the parts are untouched.
-      await move(range, '12', 'input'); await move(card.$('input[data-role=amount]'), '12', 'change');
+      // Leaving the field asks for one quote at the new amount; the parts are untouched.
+      await move(field(), '12', 'input'); await move(field(), '12', 'change');
       assert.deepEqual(card.calls, [{name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', amount_usdc: '12'}}]);
       assert.deepEqual(validate(contract.tools.yeet_quote.inputSchema, card.calls[0].args), []);
       assert.deepEqual(shares(card), ['40% · $4.80', '30% · $3.60', '30% · $3.60']);
-      assert.equal(card.$('input[data-role=amount]').value, '12');
+      assert.equal(field().value, '12');
       assert.equal(primary(card).disabled, false, 'the new quote re-arms the button');
-      // A typed amount is held to the same range, and a stepped part rides along with it.
-      await move(card.$('.amount input[type=number]'), '40', 'change');
+      // A typed amount is held to the same range.
+      await move(field(), '40', 'change');
       assert.equal(card.calls.at(-1).args.amount_usdc, '25');
+      // A chip asks for its amount at once.
+      await card.click(card.$$('.amts button').find((b) => b.textContent === '$10'));
+      assert.equal(card.calls.at(-1).args.amount_usdc, '10');
+      assert.deepEqual(chips().find(([t]) => t === '$10'), ['$10', 'true']);
       assert.ok(!toolCalls(card).includes('execute_trade'), 'the amount never trades');
     } finally { await card.close(); }
   });
 }
+
+// ---- The owner's card rules ----------------------------------------------------------------
+const withLimits = (name, limits, amount) => {
+  const r = withExpiry(fixture(name).result, VALID_MS); r.structuredContent.limits = limits;
+  if (amount) r.structuredContent.amount_usdc = amount; return r;
+};
+const chipTexts = (card) => card.$$('.amts button').map((b) => b.textContent);
+
+test('the amount chips and the maximum follow the tier from the server, and never offer more than is left today', async () => {
+  const cases = [
+    // [limits, quoted amount, chips, field max]
+    [{tier: 'Noob', per_trade_usdc: '25', daily_limit_usdc: '100', left_today_usdc: '75'}, '20', ['$10', '$20', '$25'], '25'],
+    [{tier: 'Winner', per_trade_usdc: '100', daily_limit_usdc: '420', left_today_usdc: '320'}, '20', ['$25', '$50', '$100'], '100'],
+    [{tier: 'Winner', per_trade_usdc: '100', daily_limit_usdc: '420', left_today_usdc: '320'}, '75', ['$25', '$75', '$100'], '100'],
+    [{tier: 'VIP', per_trade_usdc: '500', daily_limit_usdc: '6767', left_today_usdc: '6000'}, '20', ['$50', '$100', '$500'], '500'],
+    // Less left today than the per-trade limit: the day's remainder is the ceiling.
+    [{tier: 'Winner', per_trade_usdc: '100', daily_limit_usdc: '420', left_today_usdc: '60'}, '20', ['$25', '$50'], '60'],
+    [{tier: 'VIP', per_trade_usdc: '500', daily_limit_usdc: '6767', left_today_usdc: '120.5'}, '20', ['$50', '$100'], '120.5'],
+    [{tier: 'Noob', per_trade_usdc: '25', daily_limit_usdc: '100', left_today_usdc: '12'}, '10', ['$10'], '12'],
+  ];
+  for (const [limits, amount, chips, max] of cases) {
+    const start = withLimits('basket', limits, amount);
+    const card = await mount('basket', {bridge: 'apps', initial: start, tools: {yeet_quote: (args) => {
+      const p = quoteHost(start)(args); if (args.amount_usdc) p.structuredContent.amount_usdc = args.amount_usdc; return p;
+    }}});
+    try {
+      assert.deepEqual(chipTexts(card), chips, JSON.stringify(limits));
+      const field = card.$('input[data-role=amount]');
+      assert.equal(field.max, max, JSON.stringify(limits));
+      // A typed amount above the ceiling is brought down to it.
+      field.value = '9999'; field.dispatchEvent(new card.win.Event('change', {bubbles: true})); await flush();
+      assert.equal(card.calls.at(-1).args.amount_usdc, max);
+    } finally { await card.close(); }
+  }
+});
+
+test('a basket says the numbers are an estimate and shows the minimum received; nothing says a price holds', async () => {
+  const src = readFileSync(new URL('../src/yeet-card.js', import.meta.url), 'utf8');
+  assert.ok(!/price holds|holds for|holdsFor|locked for|guaranteed/i.test(src), 'no held-price wording in the card source');
+  assert.ok(!/~\$\{[^}]*\} sec|\bsec\b`/.test(src), 'no estimate in seconds');
+  let card = await mount('basket', {bridge: 'apps', initial: withExpiry(fixture('basket').result, VALID_MS)});
+  try {
+    assert.equal(card.$('[data-role=estimate]').textContent, 'Estimate. The live price is taken when you YEET.');
+    assert.deepEqual(card.$$('.kv [data-role=min] .num').map((e) => e.textContent), ['4.35 WIF', '2,655 BOME', '185.33 PENGU']);
+    assert.match(card.text(), /At least/);
+    assert.match(card.text(), /Lands inUsually 2 to 3 minutes/);
+    assert.doesNotMatch(card.text(), /Price holds|\d+ ?sec\b|~\d/);
+    assert.equal(card.$('.lock'), null, 'no countdown');
+    assert.match(card.text(), /Meme coins can go to zero\./, 'the risk line is on a buy');
+  } finally { await card.close(); }
+  card = await mount('basket', {bridge: 'apps', initial: withExpiry(fixture('basket-skeet').result, VALID_MS)});
+  try {
+    assert.equal(card.$('[data-role=estimate]').textContent, 'Estimate. The live price is taken when you SKEET.');
+    assert.equal(card.$('.kv [data-role=min]').textContent, '$7.54');
+    assert.match(card.text(), /Lands inUsually 2 to 3 minutes/);
+    assert.doesNotMatch(card.text(), /Meme coins can go to zero/, 'the risk line is not on a SKEET basket');
+    assert.doesNotMatch(card.text(), /Price holds|\d+ ?sec\b/);
+  } finally { await card.close(); }
+  // A basket without minimums in the data shows no minimum row.
+  const bare = withExpiry(fixture('basket').result, VALID_MS); for (const l of bare.structuredContent.legs) delete l.min_out;
+  card = await mount('basket', {bridge: 'apps', initial: bare});
+  try { assert.equal(card.$('.kv [data-role=min]'), null); } finally { await card.close(); }
+});
+
+test('when the offer runs out the card asks once for a fresh one without a word; if none comes it says to ask again', async () => {
+  const start = withExpiry(fixture('basket').result, VALID_MS);
+  const expire = async (card, ahead = VALID_MS + 1000) => {
+    const realNow = Date.now; Date.now = () => realNow() + ahead;
+    try { await card.fire(card.pendingDelays().find((ms) => ms > 100_000)); await flush(); } finally { Date.now = realNow; }
+  };
+  // A fresh quote comes back: the card is live again, on the next revision.
+  let card = await mount('basket', {bridge: 'apps', initial: start, tools: {yeet_quote: quoteHost(start)}});
+  try {
+    await expire(card);
+    assert.deepEqual(card.calls, [{name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa'}}]);
+    assert.equal(primary(card).disabled, false, 'the fresh offer re-arms the button');
+    assert.doesNotMatch(card.text(), /Ask again/);
+    // The second time it does not ask by itself again.
+    await expire(card, 3 * VALID_MS);
+    assert.equal(card.calls.length, 1, 'one quiet refresh per basket');
+    assert.equal(primary(card).disabled, true);
+    assert.match(card.text(), /Ask again for a fresh basket\./);
+    assert.ok(card.$('button[data-role=refresh]'));
+  } finally { await card.close(); }
+  // No fresh quote: no alarm, just the line.
+  card = await mount('basket', {bridge: 'apps', initial: start});
+  try {
+    await expire(card);
+    assert.equal(primary(card).disabled, true);
+    assert.match(card.text(), /Ask again for a fresh basket\./);
+    assert.equal(card.$('.alert.problem'), null, 'a failed quiet refresh shows no error');
+  } finally { await card.close(); }
+});
+
+test('the daily wheel carries meme coins only: no SOL slice in any fixture or in the card\'s own list', async () => {
+  for (const f of readdirSync(fixtureDir).filter((n) => n.endsWith('.json'))) {
+    const walk = (v) => { if (v && typeof v === 'object') { if (Array.isArray(v.wheel)) assert.ok(v.wheel.every((w) => w.coin !== 'SOL' && w.coin !== 'USDC'), f); for (const k of Object.keys(v)) walk(v[k]); } };
+    walk(JSON.parse(readFileSync(new URL(f, fixtureDir), 'utf8')));
+  }
+  // A home block that names no wheel and no stamps falls back to the card's list.
+  const home = structuredClone(fixture('home').result); delete home.structuredContent.xp.wheel; delete home.structuredContent.xp.stamps;
+  const card = await mount('home', {bridge: 'apps', initial: home});
+  try { assert.deepEqual(card.$$('.wx-stage ol li').map((li) => li.textContent.split(' ')[0]), CATALOG); } finally { await card.close(); }
+});
+
+test('USDC on Base or on Solana: the cards name the network that pays and the one the result lands on', async () => {
+  // Home: both balances, the total on top.
+  const home = structuredClone(fixture('home').result);
+  home.structuredContent.funding = {base_usdc: '42.5', solana_usdc: '12.25', chosen: 'base'};
+  assert.deepEqual(validate(contract.tools.yeet_home.outputSchema, home.structuredContent), []);
+  let card = await mount('home', {bridge: 'apps', initial: home});
+  try {
+    assert.equal(card.$('[data-k=usdc]').textContent, '$54.75');
+    assert.equal(card.$('[data-k="usdc:base"]').textContent, '$42.50');
+    assert.equal(card.$('[data-k="usdc:solana"]').textContent, '$12.25');
+    assert.match(card.text(), /USDC on Base/); assert.match(card.text(), /USDC on Solana/);
+  } finally { await card.close(); }
+  // A balance that could not be read is a dash, never a zero.
+  home.structuredContent.funding = {base_usdc: null, solana_usdc: '12.25', chosen: 'solana'};
+  card = await mount('home', {bridge: 'apps', initial: home});
+  try {
+    assert.equal(card.$('[data-k="usdc:base"]').textContent, '—');
+    assert.equal(card.$('[data-k=usdc]').textContent, '$12.25');
+  } finally { await card.close(); }
+  // A basket paid from Solana says so on its route; without the field it stays as it was.
+  const routeLabel = (c) => c.$('.route').getAttribute('aria-label');
+  const buy = withExpiry(fixture('basket').result, VALID_MS);
+  buy.structuredContent.funding = {base_usdc: '2', solana_usdc: '80', chosen: 'solana'}; buy.structuredContent.lands_on = 'solana';
+  assert.deepEqual(validate(contract.tools.yeet_propose.outputSchema, buy.structuredContent), []);
+  card = await mount('basket', {bridge: 'apps', initial: buy});
+  try { assert.match(routeLabel(card), /^USDC on Solana, through NEAR Intents, to 3 coins on Solana$/); } finally { await card.close(); }
+  buy.structuredContent.funding.chosen = null;
+  card = await mount('basket', {bridge: 'apps', initial: buy});
+  try { assert.match(routeLabel(card), /^USDC on Base or Solana,/); } finally { await card.close(); }
+  card = await mount('basket', {bridge: 'apps', initial: withExpiry(fixture('basket').result, VALID_MS)});
+  try { assert.match(routeLabel(card), /^USDC on Base,/); } finally { await card.close(); }
+  // A SKEET that pays out on Solana.
+  const sale = withExpiry(fixture('basket-skeet').result, VALID_MS); sale.structuredContent.lands_on = 'solana';
+  assert.deepEqual(validate(contract.tools.skeet_propose.outputSchema, sale.structuredContent), []);
+  card = await mount('basket', {bridge: 'apps', initial: sale});
+  try { assert.match(routeLabel(card), /to USDC on Solana$/); } finally { await card.close(); }
+  // A trade paid from Solana: a refund goes back to the Solana wallet, in words.
+  const part = structuredClone(fixture('receipt-partial').result); part.structuredContent.funded_from = 'solana'; part.structuredContent.lands_on = 'solana';
+  assert.deepEqual(validate(contract.tools.trade_status.outputSchema, part.structuredContent), []);
+  card = await mount('receipt', {bridge: 'apps', initial: part});
+  try {
+    assert.deepEqual(card.$$('.legs .where').map((s) => s.textContent), ['Funds in your Solana wallet', 'Funds refunded to your Solana wallet']);
+    assert.match(routeLabel(card), /^USDC on Solana,/);
+  } finally { await card.close(); }
+});
+
+test('BALANCE_LOW shows the server\'s sentence with both balances, and Add funds', async () => {
+  const message = 'Not enough USDC for this $20.00 basket: you have $4.00 USDC on Base and $7.50 USDC on Solana. One network has to cover the whole basket. Add funds, or lower the amount.';
+  const refusal = {isError: true, content: [{type: 'text', text: JSON.stringify({error: 'BALANCE_LOW', message, retryable: false, fund_url: 'https://chatgpt.yeet.win/fund'})}]};
+  const card = await mount('basket', {bridge: 'apps', initial: refusal});
+  try {
+    assert.match(card.text(), /you have \$4\.00 USDC on Base and \$7\.50 USDC on Solana/);
+    assert.match(card.text(), /Add funds/);
+  } finally { await card.close(); }
+});
 
 test('the share picture carries the logo, the coins and yeet.win, and never an address or a balance', async () => {
   for (const [view, name] of [['portfolio', 'portfolio'], ['receipt', 'receipt-success']]) {
@@ -386,14 +555,17 @@ test('the share picture carries the logo, the coins and yeet.win, and never an a
 test('a running trade shows the wire from USDC through NEAR Intents to the wallet; a finished one stops it', async () => {
   const running = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-settling').result});
   try { assert.equal(running.$('.route').dataset.state, 'run'); assert.match(running.$('.route').textContent, /USDCBase.*NEARIntents.*Solana/); } finally { await running.close(); }
+  const partial = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-partial').result});
+  try { assert.equal(partial.$('.route').dataset.state, 'done'); } finally { await partial.close(); }
+  // A finished trade is Marlin's YEETED card: the word, the coins and the XP, no wire.
   const done = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-success').result});
-  try { assert.equal(done.$('.route').dataset.state, 'done'); } finally { await done.close(); }
+  try { assert.equal(done.$('.route'), null); assert.equal(done.$('.done-h').textContent, 'YEETED.'); } finally { await done.close(); }
 });
 
 test('portfolio: SKEET quotes skeet_propose at 100% and shows a SKEET basket', async () => {
   const card = await mount('portfolio', {bridge: 'apps', initial: fixture('portfolio').result, tools: {skeet_propose: () => withExpiry(fixture('basket-skeet').result, VALID_MS)}});
   try {
-    const rows = card.$$('.row');
+    const rows = card.$$('.prow');
     assert.equal(rows.length, 5, 'USDC plus four coins');
     assert.equal(card.$$('button[aria-label^="SKEET "]').length, 4);
     await card.click(card.$('button[aria-label="SKEET WIF"]'));
@@ -403,93 +575,131 @@ test('portfolio: SKEET quotes skeet_propose at 100% and shows a SKEET basket', a
     assert.ok(call.args.request_id.length >= 1 && call.args.request_id.length <= 64);
     assert.equal(primary(card).textContent, 'SKEET');
     assert.equal(primary(card).disabled, false);
-    assert.equal(card.$$('.stepper').length, 0, 'a SKEET has no parts');
+    assert.equal(card.$$('.stp').length, 0, 'a SKEET has no parts');
   } finally { await card.close(); }
 });
 
 const SPIN = contract['x-yeet-spin'];
-const hub = (card) => card.$('.wheel-hub');
-const wheelState = (card) => card.$('.wheel-stage')?.dataset.state;
-/** The slice label under the pointer at 12 o'clock, from the rotor's angle and the screen-reader list. */
-function sliceUnderPointer(card) {
-  const deg = Number(card.$('.wheel-rotor').style.transform.match(/rotate\(([-\d.]+)deg\)/)[1]);
-  const labels = card.$$('.wheel-stage ol li').map((li) => li.textContent);
-  return labels[Math.floor((((-deg % 360) + 360) % 360) / (360 / labels.length))];
+const hub = (card) => card.$('.wx-hub');
+const wheelState = (card) => card.$('.wx')?.dataset.state;
+const phase = (card) => card.$('.wx')?.dataset.phase;
+const coins = (card) => card.$$('.wx-stage ol li').map((li) => li.textContent.split(' ')[0]);
+/** The coin under the pointer at 9 o'clock, from the rotor's angle and the screen-reader list. */
+function coinUnderPointer(card) {
+  const deg = Number(card.$('.wx-rotor').style.transform.match(/rotate\(([-\d.]+)deg\)/)[1]);
+  const list = coins(card);
+  return list[Math.floor((((-deg % 360) + 360) % 360) / (360 / list.length))];
 }
+const future = (r) => { r.structuredContent.next_spin_at = new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z'); return r; };
+/** Runs the landing: the spin, the hold, the snap; then the flying XP and the count-up (timers fire, frames run). */
+async function land(card) {
+  await card.frames(9000);
+  for (const ms of [...new Set(card.pendingDelays())].filter((d) => d >= 1500 && d <= 4000).sort((a, b) => a - b)) { await card.fire(ms); await card.frames(700); }
+}
+const CATALOG = ['WIF', 'BOME', 'TRUMP', 'PENGU', 'MELANIA', 'SPX', 'TURBO', 'LOUD', 'NEARKAT'];
 
-test('home: readiness, XP, streak and the wheel ready to spin', async () => {
+test('home: the wheel card is ready: a coin on every slice, total XP top left, streak with day 3 and day 7, nothing spun on open', async () => {
   const card = await mount('home', {bridge: 'openai', initial: fixture('home').result, tools: {daily_spin: () => fixture('spin').result}});
   try {
     assert.match(card.text(), /Ready to YEET/);
     assert.match(card.text(), /\$42\.50/);
-    assert.match(card.text(), /1,240 XP/);
-    assert.match(card.text(), /4-day streak/);
-    // One square per day up to the next streak bonus: four done, today's waiting, the bonus on day 7.
-    assert.deepEqual(card.$$('.days .dd').map((d) => d.className.replace('dd', '').trim() || '-'), ['on', 'on', 'on', 'on', 'today', '-', 'goal']);
-    assert.equal(card.$$('.days .dd').at(-1).textContent, '+25');
-    assert.equal(wheelState(card), 'ready');
+    assert.equal(phase(card), 'ready');
     assert.equal(hub(card).disabled, false);
+    assert.equal(card.$('.wx-hub-m').textContent, 'SPIN');
     assert.equal(card.calls.length, 0, 'opening never spins');
-    // One slice per base + bonus value in the contract, each labelled with its XP.
-    const labels = card.$$('.wheel-stage ol li').map((li) => li.textContent);
-    assert.deepEqual(labels.slice().sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1))), SPIN.bonus_xp.map((b) => `+${SPIN.base_xp + b} XP`));
+    assert.deepEqual(coins(card), CATALOG, 'one slice per coin, catalog order');
+    assert.equal(card.$('.wx-total-n').textContent, '1,240');
+    assert.match(card.$('.wx-chip').textContent, /4-day streak/);
+    // The 7-day block: four done, today waiting, days 3 and 7 add a spin.
+    assert.deepEqual(card.$$('.wx-day').map((d) => d.className.replace('wx-day', '').trim() || '-'), ['on', 'on', 'on ms', 'on', 'today', '-', 'ms']);
+    assert.equal(card.$('.wx-next').textContent, 'Day 7: extra spin + 25 XP');
+    assert.match(card.text(), /Tap the wheel to spin\./);
   } finally { await card.close(); }
   const fresh = await mount('home', {bridge: 'apps', initial: fixture('home-new').result});
-  try { assert.match(fresh.text(), /Add USDC on Base/); assert.ok(!fresh.$('.xpbox')); assert.ok(!fresh.$('.wheel-stage')); } finally { await fresh.close(); }
+  try { assert.match(fresh.text(), /Add USDC/); assert.doesNotMatch(fresh.text(), /Add USDC on Base/); assert.ok(!fresh.$('.wx')); } finally { await fresh.close(); }
 });
 
 for (const bridge of BRIDGES) {
-  test(`${bridge}: the wheel starts on the tap, the server draws, and it lands on the slice that names the award`, async () => {
+  test(`${bridge}: a tap on the hub spins at once, the server draws, the wheel lands on the coin it names, the XP and a stamp arrive`, async () => {
     let answer; const drawn = new Promise((r) => { answer = r; });
-    const drawnResult = fixture('spin').result; drawnResult.structuredContent.next_spin_at = new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
+    const drawnResult = future(fixture('spin').result);
     const card = await mount('home', {bridge, initial: fixture('home').result, tools: {daily_spin: () => drawn}});
     try {
       await card.click(hub(card));
       assert.deepEqual(card.calls, [{name: 'daily_spin', args: {}}]);
-      await card.frames(200);
+      await card.frames(160);
       assert.equal(wheelState(card), 'windup', 'moving before the server answers');
-      await card.frames(600);
+      await card.frames(400);
       assert.equal(wheelState(card), 'free');
+      assert.equal(hub(card).disabled, true);
       answer(drawnResult); await card.frames(32);
       assert.equal(wheelState(card), 'spin');
-      assert.doesNotMatch(card.text(), /1,257 XP/, 'no result before the wheel stops');
-      await card.frames(16000);
-      assert.equal(wheelState(card), 'won');
-      assert.equal(sliceUnderPointer(card), '+17 XP');
-      assert.ok(card.$('.wheel-stage').style.getPropertyValue('--win'), 'slice colour lit');
-      assert.equal(card.$('.wheel-hub-main').textContent, '+17');
-      assert.match(card.text(), /1,257 XP/);
-      assert.match(card.text(), /5-day streak/);
-      assert.equal(hub(card).disabled, true, 'one spin a day');
+      assert.doesNotMatch(card.text(), /WIF stamp/, 'no result before the wheel stops');
+      // Every slice now shows what it pays: base XP plus its bonus value.
+      assert.deepEqual(card.$$('.wx-stage ol li').map((li) => li.textContent), drawnResult.structuredContent.wheel.map((w) => `${w.coin} +${SPIN.base_xp + w.xp} XP`));
+      await land(card);
+      assert.equal(wheelState(card), 'landed');
+      assert.equal(coinUnderPointer(card), 'WIF');
+      assert.ok(card.$('.wx').classList.contains('won'), 'the landed slice is lit');
+      assert.equal(card.$('.wx-hub-m').textContent, '+17');
+      assert.match(card.$('.wx-rail').textContent, /WIF stamp3 of 7/);
+      assert.equal(card.$$('.wx-rail .wx-slot.on').length, 3);
+      assert.equal(card.$$('.wx-rail .wx-slot.fresh').length, 1);
+      assert.equal(card.$('.wx-total-n').textContent, '1,257');
+      assert.match(card.$('.wx-chip').textContent, /5-day streak/);
+      assert.match(card.text(), /Next spin in \d+m|Next spin in \d+h \d+m/);
+      assert.equal(hub(card).disabled, true, 'no spins left today');
       await card.click(hub(card));
       assert.equal(card.calls.length, 1);
-      if (bridge === 'openai') assert.deepEqual(card.states.at(-1).spin, drawnResult.structuredContent);
+      if (bridge === 'openai') assert.equal(card.states.at(-1).spin.stamp.coin, 'WIF');
     } finally { await card.close(); }
   });
 }
 
-test('a streak milestone lands on the base slice and says the streak bonus is in it', async () => {
-  const card = await mount('home', {bridge: 'apps', initial: fixture('home').result, tools: {daily_spin: () => fixture('spin-streak').result}});
+test('a streak milestone grants an extra spin today; the extra spin lands on its own coin and a 7th stamp completes the set', async () => {
+  const home = fixture('home').result; Object.assign(home.structuredContent.xp, {streak_days: 6});
+  const card = await mount('home', {bridge: 'apps', initial: home, tools: {daily_spin: (() => { const q = [fixture('spin-streak').result, fixture('spin-extra').result]; return () => future(q.shift()); })()}});
   try {
     await card.click(hub(card));
-    await card.frames(17000);
-    assert.equal(wheelState(card), 'won');
-    assert.equal(sliceUnderPointer(card), `+${37 - SPIN.streak_bonus_xp} XP`);
-    assert.equal(card.$('.wheel-hub-main').textContent, '+37');
-    assert.match(card.text(), /Includes a 25 XP streak bonus/);
+    await land(card);
+    assert.equal(coinUnderPointer(card), 'PENGU');
+    assert.equal(phase(card), 'extra');
+    assert.equal(hub(card).disabled, false, 'the extra spin is ready');
+    assert.equal(card.$('.wx-hub-s').textContent, 'AGAIN');
+    assert.match(card.text(), /Day 7 streak: 1 extra spin today/);
+    assert.equal(card.$('.wx-total-n').textContent, '1,277', '5 base + 7 slice + 25 streak');
+    assert.equal(card.$('.wx-next').textContent, 'Day 10: extra spin + 25 XP');
+    await card.click(hub(card));
+    assert.equal(card.calls.length, 2);
+    await land(card);
+    assert.equal(coinUnderPointer(card), 'BOME');
+    assert.equal(phase(card), 'spent');
+    assert.equal(card.$('.wx-hub-m').textContent, '+59', '29 from the slice and 30 for the set');
+    assert.match(card.$('.wx-rail').textContent, /BOME stamp7 of 7/);
+    assert.match(card.text(), /BOME set complete: \+30 XP/);
+    assert.equal(card.$('.wx-total-n').textContent, '1,336');
+    assert.equal(hub(card).disabled, true);
   } finally { await card.close(); }
 });
 
-test('a streak milestone with its own draw lands on the daily draw slice and shows the whole streak part apart', async () => {
-  // 5 base + 9 daily draw + 25 streak bonus + 12 streak draw = 51: no slice is +51, +45 or +26; the wheel shows +14.
-  const card = await mount('home', {bridge: 'apps', initial: fixture('home').result, tools: {daily_spin: () => fixture('spin-streak-draw').result}});
+test('stamps: every coin\'s card of 7, sets counted, the newest stamp marked', async () => {
+  const card = await mount('home', {bridge: 'apps', initial: fixture('home').result, tools: {daily_spin: () => future(fixture('spin').result)}});
   try {
-    await card.click(hub(card));
-    await card.frames(17000);
-    assert.equal(wheelState(card), 'won');
-    assert.equal(sliceUnderPointer(card), `+${SPIN.base_xp + 9} XP`);
-    assert.equal(card.$('.wheel-hub-main').textContent, '+51');
-    assert.match(card.text(), /Includes a 37 XP streak bonus/);
+    await card.click(hub(card)); await land(card);
+    assert.equal(card.$('[data-role=stamps]').textContent, 'Stamps · 1 set');
+    await card.click(card.$('[data-role=stamps]'));
+    assert.equal(card.$('.wx-book').hidden, false);
+    assert.equal(card.$('.wx-stage').hidden, true);
+    const rows = card.$$('.wx-book-r');
+    assert.deepEqual(rows.map((r) => r.querySelector('b').textContent), CATALOG);
+    const row = (coin) => rows[CATALOG.indexOf(coin)];
+    assert.equal(row('WIF').querySelector('.wx-book-n span').textContent, '3/7');
+    assert.ok(row('WIF').classList.contains('newest'));
+    assert.equal(row('SPX').querySelector('.wx-book-n span').textContent, '2/7 · card 2');
+    assert.equal(row('SPX').querySelector('.wx-sets').textContent, '1×');
+    assert.equal(row('TRUMP').querySelector('.wx-book-n span').textContent, 'not yet');
+    await card.click(card.$('[data-role=stamps]'));
+    assert.equal(card.$('.wx-stage').hidden, false);
   } finally { await card.close(); }
 });
 
@@ -502,8 +712,8 @@ for (const bridge of BRIDGES) {
       assert.equal(wheelState(card), 'free');
       assert.ok(card.pendingDelays().includes(20000), 'the call carries a 20 s deadline');
       await card.fire(20000);
-      await card.frames(5000);
-      assert.equal(wheelState(card), 'ready');
+      await card.frames(6000);
+      assert.equal(wheelState(card), 'idle');
       assert.match(card.text(), new RegExp(contract['x-yeet-errors'].TEMPORARILY_UNAVAILABLE.title));
       assert.equal(hub(card).disabled, false);
     } finally { await card.close(); }
@@ -514,43 +724,76 @@ test('a failed draw coasts the wheel to a stop, shows the error and lets the per
   const card = await mount('home', {bridge: 'apps', initial: fixture('home').result});
   try {
     await card.click(hub(card));
-    await card.frames(5000);
+    await card.frames(6000);
     assert.deepEqual(card.calls, [{name: 'daily_spin', args: {}}]);
-    assert.equal(wheelState(card), 'ready');
+    assert.equal(wheelState(card), 'idle');
     assert.match(card.text(), new RegExp(contract['x-yeet-errors'].TEMPORARILY_UNAVAILABLE.title));
     assert.equal(hub(card).disabled, false);
-    assert.equal(card.$('.wheel-hub-main').textContent, 'SPIN');
+    assert.equal(card.$('.wx-hub-m').textContent, 'SPIN');
   } finally { await card.close(); }
 });
 
-test('a reopened card shows today\'s spin at rest: from widget state without a call, else from the server', async () => {
-  const today = {...fixture('spin').result.structuredContent, next_spin_at: new Date(Date.now() + 3600e3).toISOString()};
+test('already spun: a reopened card shows today\'s spin at rest, from widget state without a call, else from the server', async () => {
+  const today = future(fixture('spin').result).structuredContent;
   const saved = await mount('home', {bridge: 'openai', initial: fixture('home-spun').result, widgetState: {version: 1, view: 'home', spin: today}});
   try {
     await saved.frames(32);
-    assert.equal(wheelState(saved), 'won');
-    assert.equal(sliceUnderPointer(saved), '+17 XP');
-    assert.equal(saved.$('.wheel-hub-main').textContent, '+17');
+    assert.equal(wheelState(saved), 'landed');
+    assert.equal(coinUnderPointer(saved), 'WIF');
+    assert.equal(saved.$('.wx-hub-m').textContent, '+17');
     assert.equal(saved.calls.length, 0);
     assert.equal(hub(saved).disabled, true);
+    assert.match(saved.text(), /Next spin in/);
   } finally { await saved.close(); }
-  const reopened = await mount('home', {bridge: 'apps', initial: fixture('home-spun').result, tools: {daily_spin: () => fixture('spin').result}});
+  const reopened = await mount('home', {bridge: 'apps', initial: fixture('home-spun').result, tools: {daily_spin: () => future(fixture('spin').result)}});
   try {
     await reopened.frames(32);
-    assert.deepEqual(reopened.calls, [{name: 'daily_spin', args: {}}]);
-    assert.equal(wheelState(reopened), 'won', 'no spin, straight to the result');
-    assert.equal(sliceUnderPointer(reopened), '+17 XP');
+    assert.deepEqual(reopened.calls, [{name: 'daily_spin', args: {}}], 'no spins left, so the call only reads the day\'s spin back');
+    assert.equal(wheelState(reopened), 'landed', 'no spin, straight to the result');
+    assert.equal(coinUnderPointer(reopened), 'WIF');
   } finally { await reopened.close(); }
+  // With a spin left, opening never calls daily_spin (it would use the spin).
+  const left = await mount('home', {bridge: 'apps', initial: fixture('home').result});
+  try { await left.frames(32); assert.equal(left.calls.length, 0); } finally { await left.close(); }
+});
+
+test('the lucky wheel: five hot coins, a spin picks one, the offer opens a 5 USDC YEET quote for it', async () => {
+  const lucky = (slice) => ({structuredContent: {lucky: {lucky_id: 'l_7k2m9q4x8v1b', wheel: ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT'].map((coin) => ({coin})), slice, amount_usdc: '5', claimed: false}}});
+  const card = await mount('lucky', {bridge: 'openai', initial: lucky(null), tools: {lucky_spin: () => lucky(2), yeet_propose: () => withExpiry(fixture('basket').result, VALID_MS)}});
+  try {
+    assert.equal(phase(card), 'lucky-ready');
+    assert.deepEqual(coins(card), ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT']);
+    assert.match(card.text(), /Today’s 5 hottest coins: WIF, BOME, PENGU, TRUMP, NEARKAT\./);
+    assert.equal(card.$('.wx-total').hidden, true, 'the lucky wheel shows coins, not the XP total');
+    assert.ok(!card.$('[data-role=lucky-yeet]'), 'no offer before the spin');
+    await card.click(hub(card));
+    assert.deepEqual(card.calls, [{name: 'lucky_spin', args: {lucky_id: 'l_7k2m9q4x8v1b'}}]);
+    await land(card);
+    assert.equal(phase(card), 'lucky-landed');
+    assert.equal(coinUnderPointer(card), 'PENGU');
+    const offer = card.$('[data-role=lucky-yeet]');
+    assert.equal(offer.textContent, 'YEET $5 into PENGU');
+    assert.match(card.text(), /YEET \$5 into PENGU and get a bonus spin: more XP and another stamp\./);
+    assert.match(card.text(), /Meme coins can go to zero\./);
+    await card.hold(offer);
+    const call = card.calls.at(-1);
+    assert.equal(call.name, 'yeet_propose');
+    assert.deepEqual({...call.args, request_id: undefined}, {request_id: undefined, amount_usdc: '5', legs: [{symbol: 'PENGU', parts: 1}], lucky_id: 'l_7k2m9q4x8v1b'});
+    assert.ok(card.$('.basket'), 'the trade itself is the basket card\'s tap');
+    assert.ok(!card.calls.some((c) => c.name === 'execute_trade'));
+  } finally { await card.close(); }
 });
 
 test('leaderboard: ranks, shared ranks and my place', async () => {
   const card = await mount('leaderboard', {bridge: 'apps', initial: fixture('leaderboard').result});
   try {
-    assert.deepEqual(card.$$('ol.lb .rk').map((r) => r.textContent), ['1', '2', '2', '4', '5', '6']);
-    assert.deepEqual(card.$$('ol.lb .lr.top').length, 3, 'ranks 1 to 3 are marked, a shared rank included');
-    assert.equal(card.$('ol.lb .pts').textContent, '4,820 XP');
-    const me = card.$('.lr.me');
-    assert.deepEqual([me.querySelector('.rk').textContent, me.querySelector('.nm').textContent, me.querySelector('.pts').textContent], ['6', 'You', '1,290 XP']);
+    // The ranks, then my place as the last row of the same list (Marlin's board).
+    assert.deepEqual(card.$$('ol.lb li:not(.me) .rk').map((r) => r.textContent), ['1', '2', '2', '4', '5', '6']);
+    assert.equal(card.$('ol.lb .xp').textContent, '4,820');
+    assert.equal(card.$('.yc-h .meta').textContent, 'XP');
+    const me = card.$('ol.lb li.me');
+    assert.equal(me, card.$$('ol.lb li').at(-1));
+    assert.deepEqual([me.querySelector('.rk').textContent, me.querySelector('.hn').textContent, me.querySelector('.xp').textContent], ['6', 'you', '1,290']);
   } finally { await card.close(); }
 });
 
@@ -562,7 +805,7 @@ test('a reloaded card with a saved trade goes back to the receipt instead of the
     assert.ok(card.$('.receipt'));
     await card.fire(0);
     assert.deepEqual(card.calls, [{name: 'trade_status', args: {trade_id: 't_q8w2e6r4t1y9u3i7o5p0'}}]);
-    assert.match(card.text(), /Done/);
+    assert.match(card.text(), /YEETED\./);
   } finally { await card.close(); }
 });
 
@@ -572,20 +815,6 @@ test('without a tool bridge the card says so and never enables the button', asyn
     assert.equal(primary(card).disabled, true);
     assert.match(card.text(), /Open this card in the chat to trade/);
   } finally { await card.close(); }
-});
-
-test('home: the next streak milestone shows in one line, and only while it is ahead', async () => {
-  const card = await mount('home', {bridge: 'apps', initial: fixture('home').result});
-  try {
-    assert.equal(card.$$('.streak.next').length, 1);
-    assert.equal(card.$('.streak.next').textContent, 'Day 7: +25 XP streak bonus');
-  } finally { await card.close(); }
-  const behind = fixture('home').result; behind.structuredContent.xp.next_streak_milestone = {days: 4, xp: 25};
-  const none = fixture('home').result; none.structuredContent.xp.next_streak_milestone = null;
-  for (const initial of [behind, none, fixture('home-spun').result]) {
-    const c = await mount('home', {bridge: 'apps', initial});
-    try { assert.ok(!c.$('.streak.next')); } finally { await c.close(); }
-  }
 });
 
 test('needs funds: Add funds opens fund_url through the host on both bridges', async () => {
@@ -675,7 +904,7 @@ for (const bridge of BRIDGES) {
   test(`${bridge}: a quote with a coin the card does not list puts it on the card, in place of a coin at 0 parts`, async () => {
     const start = withExpiry(fixture('basket-five').result, VALID_MS);
     const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
-    const syms = () => card.$$('.row .sym').map((n) => n.textContent);
+    const syms = () => card.$$('.row .tk').map((n) => n.textContent);
     try {
       const listed = syms();
       assert.equal(listed.length, 5);
@@ -697,25 +926,47 @@ for (const bridge of BRIDGES) {
     } finally { await card.close(); }
   });
 
-  test(`${bridge}: the word YEET is followed by the bolt, SKEET by its own mark, and the SKEET head carries no bolt`, async () => {
+  test(`${bridge}: a YEET button carries the bolt, a SKEET button its target, and a SKEET basket carries no bolt`, async () => {
+    const mark = (b) => b.querySelector('svg.ic use')?.getAttribute('href');
     let card = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS)});
     try {
-      assert.ok(primary(card).querySelector('.lbl .wm-in.bolt'), 'bolt after YEET on the button');
-      assert.ok(card.$('.head .yw .wm.bolt'), 'bolt after YEET in the heading');
+      assert.equal(mark(primary(card)), '#i-bolt', 'bolt after YEET on the button');
       assert.equal(primary(card).textContent, 'YEET');
     } finally { await card.close(); }
     card = await mount('basket', {bridge, initial: withExpiry(fixture('basket-skeet').result, VALID_MS)});
     try {
-      assert.ok(primary(card).querySelector('.lbl .wm-in.skeet'), 'the SKEET mark on the button');
-      assert.equal(card.$('.head .mark'), null, 'no bolt in front of SKEET');
-      assert.ok(card.$('.head .yw .wm.skeet'));
-      assert.equal(card.$('.card .bolt'), null, 'no bolt anywhere on a SKEET basket');
+      assert.equal(mark(primary(card)), '#i-target', 'the SKEET mark on the button');
+      assert.equal(card.$('.basket use[href="#i-bolt"]'), null, 'no bolt anywhere on a SKEET basket');
     } finally { await card.close(); }
     card = await mount('portfolio', {bridge, initial: fixture('portfolio').result});
     try {
-      const buttons = card.$$('.row .pair button');
+      const buttons = card.$$('.prow .acts button');
       assert.ok(buttons.length > 0);
-      for (const b of buttons) assert.ok(b.querySelector(b.textContent.startsWith('YEET') ? '.wm.bolt' : '.wm.skeet'), b.textContent);
+      for (const b of buttons) assert.equal(mark(b), b.textContent.startsWith('YEET') ? '#i-bolt' : '#i-target', b.textContent);
     } finally { await card.close(); }
+  });
+
+  test(`${bridge}: the trade button runs idle, then preparing, then the receipt; with no answer it says so and stays shut`, async () => {
+    const start = withExpiry(fixture('basket').result, VALID_MS);
+    let answer; const answered = new Promise((r) => { answer = r; });
+    const card = await mount('basket', {bridge, initial: start, tools: {execute_trade: () => answered}});
+    try {
+      assert.equal(primary(card).dataset.phase, 'idle');
+      await card.hold(primary(card));
+      assert.equal(primary(card).dataset.phase, 'preparing');
+      assert.equal(primary(card).textContent, 'Getting it ready…');
+      assert.equal(primary(card).disabled, true);
+      answer(fixture('receipt-submitted').result); await flush();
+      assert.ok(card.$('.receipt'));
+    } finally { await card.close(); }
+    const lost = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => new Promise(() => {})}});
+    try {
+      await lost.hold(primary(lost));
+      assert.ok(lost.pendingDelays().includes(30000), 'the trade call carries a 30 s deadline');
+      await lost.fire(30000);
+      assert.equal(primary(lost).dataset.phase, 'failed');
+      assert.equal(primary(lost).disabled, true);
+      assert.match(lost.text(), /No answer yet\. Ask in the chat for your trade status/);
+    } finally { await lost.close(); }
   });
 }

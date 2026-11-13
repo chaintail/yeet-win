@@ -8,7 +8,8 @@
 | Tool contract | `contracts/yeet-tools.json` | The one source of truth for tools, scopes, cards and errors; `contracts/validate.mjs` checks the schema subset |
 | Cards | `packages/widget` | Basket, receipt, home, portfolio, leaderboard; each a single HTML file styled from `brand/`, text rendered with `textContent` only, no network access |
 | Landing | `apps/landing` | Static page for yeet.win |
-| Connector host, sign-in, wallet custody | private repo | Issues the confirm code, enforces limits, signs and sends the USDC transfer; consumes this repo at a pinned commit |
+| Connector host, sign-in | private repo | Issues the confirm code, enforces limits, hands the card its sign requests, relays the signed transfer; consumes this repo at a pinned commit |
+| Wallet | the person's Privy embedded wallet | Signs each transfer inside the card (`packages/widget/signer`); YEET's fee payer co-signs and pays the Solana network fee, a gas wallet tops up Base |
 | NEAR Intents 1Click | external | Quotes, deposit addresses, solver execution, status |
 
 ## Data flow
@@ -17,14 +18,15 @@
 assistant ──yeet_propose──> connector ──buildYeetPlan (dry)──> 1Click POST /quote (one per leg, parallel)
                                │
           card <── structuredContent (proposal) + _meta["yeet/confirm"] (code, expires_at)
-                               │ person taps
+                               │ person confirms
 card ──execute_trade {proposal_id, revision, confirm}──> connector
-connector ──live quote──> deposit address per leg ──USDC transfer on Base──> 1Click
-1Click solvers ──swap──> Solana wallet
+connector ──live quote──> deposit address per leg, one sign request per leg ──> card
+card ──wallet signs each leg──> submit_trade_signature ──> connector ──transfer──> 1Click deposit address
+1Click solvers ──swap, one per coin──> person's wallet
 card ──trade_status every 5 s──> connector ──GET /status per leg──> receipt
 ```
 
-The router in this repo is the planning and tracking half. The step that signs and sends USDC is in the private repo; the router never holds keys.
+The router in this repo is the planning and tracking half. The person's wallet signs in the card, and the connector in the private repo relays the signed transfer; the router never holds keys.
 
 ## Tool contract
 
@@ -37,11 +39,14 @@ The router in this repo is the planning and tracking half. The step that signs a
 | `yeet_propose` | yes | yes | `yeet:write` | proposal (basket card); code in `_meta` only |
 | `yeet_quote` | yes | yes | `yeet:write` | new revision of a proposal; code in `_meta` only |
 | `skeet_propose` | yes | yes | `yeet:write` | sell proposal (basket card); code in `_meta` only |
-| `execute_trade` | no | yes, with the code | `yeet:trade` | `trade_id`, `status` (`submitted` or `requote_required`), `legs`, `requote` |
+| `execute_trade` | no | yes, with the code | `yeet:prepare` | `trade_id`, `status` (`submitted` or `requote_required`), `legs`, `requote` |
 | `trade_status` | yes | yes | `yeet:read` | `status`, per-leg 1Click status, `received`, `xp_award` |
 | `yeet_portfolio` | yes | yes | `yeet:read` | `solana`, `base`, `total_usd`, `priced_at` |
 | `yeet_leaderboard` | yes | yes | `yeet:read` | `rows`, `me` |
 | `daily_spin` | no | yes | `yeet:write` | `xp_won`, `streak_days`, `next_spin_at` |
+| `submit_trade_signature` | no | yes | `yeet:prepare` | takes the transfer the wallet signed for one coin of a trade; YEET checks it, adds the network fee and sends it |
+| `lucky_wheel` | yes | yes | `yeet:read` | today's lucky wheel: five hot coins; a YEET into the coin it lands on earns a bonus daily spin |
+| `lucky_spin` | no | yes | `yeet:write` | spins today's lucky wheel; one spin per wheel, a repeat returns the same coin |
 
 Errors (`x-yeet-errors`, each with `title`, `message`, `retryable`): `INVALID_ARGUMENT`, `COIN_NOT_SUPPORTED`, `PARTS_EMPTY`, `AMOUNT_TOO_SMALL`, `COST_TOO_HIGH`, `LIMIT_EXCEEDED`, `BALANCE_LOW`, `WALLET_NOT_READY`, `CONFIRMATION_REQUIRED`, `REQUOTE_REQUIRED`, `TRADING_PAUSED`, `REAUTH_REQUIRED`, `TEMPORARILY_UNAVAILABLE`. The card renders an error card for every code (`card.test.mjs`).
 

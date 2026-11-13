@@ -1,0 +1,15 @@
+{
+  "tool": "yeet_fund",
+  "result": {
+    "structuredContent": {
+      "usdc": "3.2",
+      "presets": [
+        "10",
+        "25",
+        "50",
+        "100"
+      ],
+      "fund_url": "https://chatgpt.yeet.win/fund"
+    }
+  }
+}

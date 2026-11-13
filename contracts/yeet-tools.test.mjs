@@ -7,14 +7,14 @@ import {contract, deref, lint, validate} from './validate.mjs';
 const tools = contract.tools;
 const errors = contract['x-yeet-errors'];
 const cards = contract['x-yeet-cards'];
-const SCOPES = ['yeet:read', 'yeet:write', 'yeet:trade'];
+const SCOPES = ['yeet:read', 'yeet:write', 'yeet:prepare'];
 
-test('tool list: P0 and P1 are 8 tools, everything is 11', () => {
+test('tool list: P0 and P1 are 16 tools, everything is 22', () => {
   assert.deepEqual(Object.keys(tools), [
-    'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'trade_status',
-    'yeet_portfolio', 'skeet_propose', 'yeet_leaderboard', 'daily_spin', 'yeet_set_username',
+    'yeet_overview', 'yeet_unlock', 'yeet_terms', 'yeet_accept_terms', 'yeet_referral', 'apply_referral', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
+    'yeet_portfolio', 'yeet_fund', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
   ]);
-  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 8);
+  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 16);
 });
 
 test('every $ref resolves and only the supported schema keywords are used', () => {
@@ -50,9 +50,14 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
   }
   // Only the person's tap runs money: the trade tool is hidden from the model and needs the trade scope.
   assert.equal(tools.execute_trade.visible, false);
-  assert.equal(tools.execute_trade.scope, 'yeet:trade');
+  assert.equal(tools.execute_trade.scope, 'yeet:prepare');
   assert.equal(tools.execute_trade.annotations.destructiveHint, true);
-  assert.deepEqual(Object.values(tools).filter((t) => t.scope === 'yeet:trade').length, 1);
+  // The person's own wallet signs every transfer: execute_trade answers sign requests, submit_trade_signature takes the
+  // signed bytes. Both are card-only trade tools.
+  assert.deepEqual(Object.values(tools).filter((t) => t.scope === 'yeet:prepare').map((t) => t.title), [tools.execute_trade.title, tools.submit_trade_signature.title]);
+  assert.equal(tools.submit_trade_signature.visible, false);
+  assert.equal(tools.submit_trade_signature.widgetAccessible, true);
+  assert.deepEqual(deref(tools.submit_trade_signature.inputSchema).required, ['trade_id', 'leg', 'attempt_id', 'signed']);
   assert.deepEqual(deref(tools.execute_trade.inputSchema).required, ['proposal_id', 'revision', 'confirm']);
   // The confirm code is never part of what the model reads.
   for (const [name, t] of Object.entries(tools)) assert.ok(!JSON.stringify(t.outputSchema).includes('confirm'), `${name}: output carries no code`);
@@ -69,12 +74,12 @@ test('cards: versioned ui://yeet URIs, one per view', () => {
   }
 });
 
-test('error catalogue equals the failure enum; each entry has a title, one sentence and retryable', () => {
+test('error catalogue equals the failure enum; each entry has a title, one or two short sentences and retryable', () => {
   assert.deepEqual(Object.keys(errors), contract.$defs.failure.properties.error.enum);
   for (const [code, e] of Object.entries(errors)) {
     assert.deepEqual(Object.keys(e), ['title', 'message', 'retryable'], code);
     assert.ok(e.title.length >= 3 && e.title.length <= 32, `${code}: title`);
-    assert.match(e.message, /^[A-Z][^.!?]*\.$/, `${code}: one sentence`);
+    assert.match(e.message, /^[A-Z][^.!?]*\.( [A-Z][^.!?]*\.)?$/, `${code}: one or two sentences`);
     assert.equal(typeof e.retryable, 'boolean');
     assert.deepEqual(validate(contract.$defs.failure, {error: code, message: e.message, retryable: e.retryable}), []);
   }
@@ -94,6 +99,73 @@ test('shared pieces match the plan', () => {
   assert.ok(ok('leg_in', {symbol: 'WIF', parts: 10}) && ok('leg_in', {symbol: 'WIF', parts: 0}) && ok('leg_in', {symbol: 'WIF', parts: 99}));
   assert.ok(!ok('leg_in', {symbol: 'WIF', parts: 100}) && !ok('leg_in', {symbol: 'WIF', parts: -1}) && !ok('leg_in', {symbol: 'WIF', parts: 1.5}) && !ok('leg_in', {symbol: 'WIF', parts: 3, x: 1}));
   assert.ok(ok('time', '2026-11-12T13:30:00Z') && !ok('time', '2026-11-12 13:30'));
+});
+
+test('sign_request: one Solana transaction may pay up to 5 legs (`legs`, `leg_summaries`); a legacy request stays valid', () => {
+  const sr = {$ref: '#/$defs/sign_request'};
+  const h = (s) => s.repeat(64);
+  const sum = (leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: `Dep${leg}1ClickAddr111111111111111111111111111111`});
+  const legacy = {trade_id: 't_abcdefghij0123456789', leg: 0, attempt_id: h('a'), kind: 'solana_tx', chain: 'sol', wallet: '7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe',
+    payload: {transaction_base64: 'AQID', last_valid_block_height: '312000000'}, payload_sha256: h('b'), expires_at: '2026-11-13T12:01:00Z',
+    summary: {side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: 'Dep01ClickAddr111111111111111111111111111111'}};
+  assert.deepEqual(validate(sr, legacy), []);
+  const five = {...legacy, legs: [0, 1, 2, 3, 4], leg_summaries: [0, 1, 2, 3, 4].map(sum)};
+  assert.deepEqual(validate(sr, five), []);
+  assert.deepEqual(validate(sr, {...legacy, legs: [0], leg_summaries: [sum(0)]}), []);
+  assert.deepEqual(validate(contract.tools.execute_trade.outputSchema, {trade_id: legacy.trade_id, proposal_id: 'p_abcdefghij0123456789', direction: 'yeet', status: 'awaiting_signature',
+    legs: ['WIF', 'BOME', 'PENGU', 'SPX', 'TRUMP'].map((symbol) => ({symbol, deposit_address: 'Dep01ClickAddr111111111111111111111111111111', tx_hash: null, explorer_url: null, status: 'awaiting_signature'})),
+    sign_requests: [five]}), []);
+  const bad = (v) => validate(sr, v).length > 0;
+  assert.ok(bad({...five, legs: [0, 1, 2, 3, 4, 4]}), 'six items');
+  assert.ok(bad({...five, legs: [0, 0]}), 'duplicate leg');
+  assert.ok(bad({...five, legs: [0, 5]}), 'leg out of range');
+  assert.ok(bad({...five, legs: []}), 'empty');
+  assert.ok(bad({...five, leg_summaries: [{...sum(0), extra: 1}]}), 'strict summary');
+  assert.ok(bad({...five, leg_summaries: [{...sum(0), amount_raw: '01'}]}), 'amount pattern');
+  assert.ok(bad({...five, leg_summaries: [{...sum(0), side: 'hold'}]}), 'side enum');
+  assert.ok(!contract.$defs.sign_request.required.includes('legs') && !contract.$defs.sign_request.required.includes('leg_summaries'), 'optional: legacy requests never carry them');
+  assert.match(deref(tools.submit_trade_signature.inputSchema).properties.leg.description, /legs\[0\]/);
+});
+
+test('sign_request evm_7702: one Calibur batch per Base basket, the authorization only while not delegated', () => {
+  const sr = {$ref: '#/$defs/sign_request'};
+  const h = (s) => s.repeat(64);
+  const wallet = '0x8dC686928241E69D693A7a7A7a7270429e3c6c50', usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+  const calibur = '0x000000005c84F8Fd50b21CAC312528A64437030e';
+  const dep = (leg) => `0x${String(leg + 1).repeat(40)}`;
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const sum = (leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: dep(leg)});
+  const f = (list) => list.map(([name, type]) => ({name, type}));
+  const typed = (legs) => ({
+    domain: {name: 'Calibur', version: '1.0.0', chainId: 8453, verifyingContract: wallet, salt: `0x${'0'.repeat(24)}${calibur.slice(2).toLowerCase()}`},
+    types: {EIP712Domain: f([['name', 'string'], ['version', 'string'], ['chainId', 'uint256'], ['verifyingContract', 'address'], ['salt', 'bytes32']]),
+      SignedBatchedCall: f([['batchedCall', 'BatchedCall'], ['nonce', 'uint256'], ['keyHash', 'bytes32'], ['executor', 'address'], ['deadline', 'uint256']]),
+      BatchedCall: f([['calls', 'Call[]'], ['revertOnFailure', 'bool']]), Call: f([['to', 'address'], ['value', 'uint256'], ['data', 'bytes']])},
+    primary_type: 'SignedBatchedCall',
+    message: {batchedCall: {calls: legs.map((l) => ({to: usdc, value: '0', data: `0xa9059cbb${word(dep(l))}${word(3000000)}`})), revertOnFailure: true},
+      nonce: (2n ** 100n).toString(), keyHash: `0x${'0'.repeat(64)}`, executor: '0x9f3e1b6d2c4a5e7f8091a2b3c4d5e6f708192a3b', deadline: '1794571380'},
+  });
+  const req = (legs, authorization) => ({trade_id: 't_abcdefghij0123456789', leg: legs[0], attempt_id: h('a'), kind: 'evm_7702', chain: 'base', wallet,
+    payload: {type: 'calibur_batch', typed_data: typed(legs), authorization}, payload_sha256: h('b'), expires_at: '2026-11-13T12:01:00Z',
+    summary: (({leg, ...s}) => s)(sum(legs[0])), legs, leg_summaries: legs.map(sum)});
+  const first = req([0, 1], {contract: calibur, chain_id: 8453, nonce: 0});
+  assert.deepEqual(validate(sr, first), []);
+  assert.deepEqual(validate(sr, req([0, 1, 2, 3, 4], null)), []);
+  const bad = (mut) => { const r = structuredClone(first); mut(r); return validate(sr, r).length > 0; };
+  assert.ok(bad((r) => { r.payload.authorization.chain_id = 1; }), 'authorization on another chain');
+  assert.ok(bad((r) => { r.payload.authorization.nonce = -1; }), 'negative nonce');
+  assert.ok(bad((r) => { r.payload.authorization.extra = 1; }), 'strict authorization');
+  assert.ok(bad((r) => { r.payload.typed_data.primary_type = 'BatchedCall'; }), 'primary type');
+  assert.ok(bad((r) => { r.payload.typed_data.message.batchedCall.calls[0].data += '00'; }), 'transfer calldata only');
+  assert.ok(bad((r) => { r.payload.typed_data.message.batchedCall.calls = Array(6).fill(r.payload.typed_data.message.batchedCall.calls[0]); }), 'six calls');
+  assert.ok(bad((r) => { r.payload.typed_data.message.extra = 1; }), 'strict message');
+  assert.ok(bad((r) => { delete r.payload.typed_data.domain; }), 'domain required');
+  assert.ok(bad((r) => { r.payload.type = 'eip1559'; }), 'payload type');
+  assert.ok(bad((r) => { r.kind = 'evm_batch'; }), 'kind enum');
+  const signed = deref(tools.submit_trade_signature.inputSchema).properties.signed;
+  for (const s of [`0x${'ab'.repeat(65)}`, `0x${'ab'.repeat(130)}`, 'unsupported']) assert.deepEqual(validate(signed, s), []);
+  assert.match(signed.description, /evm_7702/);
+  assert.match(contract.$defs.sign_request.properties.legs.description, /Base 7702 batch/);
 });
 
 test('text gate: no internal or staging words anywhere in the contract', () => {

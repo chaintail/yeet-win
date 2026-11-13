@@ -41,7 +41,13 @@
       },
       "quoted_at": "2026-11-12T13:30:00Z",
       "warnings": [],
-      "next": "Tap ⚡ YEET in the card"
+      "next": "⚡ YEET is ready in the card.",
+      "limits": {
+        "tier": "Noob",
+        "per_trade_usdc": "25",
+        "daily_limit_usdc": "100",
+        "left_today_usdc": "75"
+      }
     },
     "_meta": {
       "yeet/confirm": {

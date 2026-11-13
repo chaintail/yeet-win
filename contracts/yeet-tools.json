@@ -227,13 +227,26 @@
         },
         "next": {
           "enum": [
-            "Tap ⚡ YEET in the card",
-            "Tap SKEET in the card"
+            "⚡ YEET is ready in the card.",
+            "⚡ SKEET is ready in the card."
           ]
         },
         "min_leg_usdc": {
           "$ref": "#/$defs/usdc",
           "description": "Minimum USDC each coin in a YEET basket must get (the card warns before a coin goes under it)."
+        },
+        "limits": {
+          "$ref": "#/$defs/limits"
+        },
+        "funding": {
+          "$ref": "#/$defs/funding"
+        },
+        "lands_on": {
+          "$ref": "#/$defs/network",
+          "description": "The network the result lands on: coins on Solana for a YEET; for a SKEET the network the USDC is paid out on."
+        },
+        "guidance": {
+          "$ref": "#/$defs/guidance"
         }
       },
       "required": [
@@ -268,13 +281,15 @@
             "REAUTH_REQUIRED",
             "TEMPORARILY_UNAVAILABLE",
             "USERNAME_TAKEN",
-            "USERNAME_NOT_ALLOWED"
+            "USERNAME_NOT_ALLOWED",
+            "TERMS_REQUIRED"
           ]
         },
         "message": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 500
+          "maxLength": 500,
+          "description": "With BALANCE_LOW on a trade it names the person’s USDC on Base and on Solana."
         },
         "retryable": {
           "type": "boolean"
@@ -282,6 +297,22 @@
         "fund_url": {
           "$ref": "#/$defs/https_url",
           "description": "With BALANCE_LOW: where the person adds USDC. The card shows an Add funds button that opens it."
+        },
+        "guidance": {
+          "$ref": "#/$defs/guidance"
+        },
+        "terms": {
+          "$ref": "#/$defs/terms",
+          "description": "With TERMS_REQUIRED: the current terms and where the person accepts them."
+        },
+        "missing": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,40}$"
+          },
+          "description": "With TERMS_REQUIRED from yeet_accept_terms: required statements that were not confirmed."
         }
       },
       "required": [
@@ -296,15 +327,1630 @@
       "properties": {},
       "required": [],
       "additionalProperties": false
+    },
+    "attempt_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "One sign attempt of one or more legs of a trade."
+    },
+    "send_status": {
+      "enum": [
+        "awaiting_signature",
+        "signing",
+        "awaiting_gas",
+        "sent",
+        "failed",
+        "not_sent"
+      ],
+      "description": "awaiting_signature: the person has not signed yet; signing: signed and on its way; awaiting_gas: signed, network fee on its way; sent: on chain; failed and not_sent: nothing moved."
+    },
+    "solana_tx_payload": {
+      "type": "object",
+      "properties": {
+        "transaction_base64": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1644
+        },
+        "last_valid_block_height": {
+          "type": "string",
+          "pattern": "^[0-9]{1,20}$"
+        }
+      },
+      "required": [
+        "transaction_base64",
+        "last_valid_block_height"
+      ],
+      "additionalProperties": false,
+      "description": "A Solana transaction for the person to sign as its second signer. YEET pays the network fee as the first signer."
+    },
+    "evm_tx_payload": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "eip1559"
+        },
+        "chainId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{40}$"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,77})$"
+        },
+        "data": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{0,1024}$"
+        },
+        "nonce": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gas": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,77})$"
+        },
+        "maxFeePerGas": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,77})$"
+        },
+        "maxPriorityFeePerGas": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,77})$"
+        }
+      },
+      "required": [
+        "type",
+        "chainId",
+        "to",
+        "value",
+        "data",
+        "nonce",
+        "gas",
+        "maxFeePerGas",
+        "maxPriorityFeePerGas"
+      ],
+      "additionalProperties": false,
+      "description": "An EIP-1559 transaction for the person to sign (sign only, never send). Integers above 2^53 are decimal strings."
+    },
+    "evm_7702_payload": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "calibur_batch"
+        },
+        "typed_data": {
+          "type": "object",
+          "properties": {
+            "domain": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "Calibur"
+                },
+                "version": {
+                  "const": "1.0.0"
+                },
+                "chainId": {
+                  "const": 8453
+                },
+                "verifyingContract": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                "salt": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{64}$"
+                }
+              },
+              "required": [
+                "name",
+                "version",
+                "chainId",
+                "verifyingContract",
+                "salt"
+              ],
+              "additionalProperties": false,
+              "description": "The Calibur EIP-712 domain of the person's own wallet (verifyingContract is the wallet)."
+            },
+            "types": {
+              "type": "object",
+              "properties": {
+                "EIP712Domain": {
+                  "type": "array",
+                  "minItems": 5,
+                  "maxItems": 5,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "name"
+                          },
+                          "type": {
+                            "const": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "version"
+                          },
+                          "type": {
+                            "const": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "chainId"
+                          },
+                          "type": {
+                            "const": "uint256"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "verifyingContract"
+                          },
+                          "type": {
+                            "const": "address"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "salt"
+                          },
+                          "type": {
+                            "const": "bytes32"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "SignedBatchedCall": {
+                  "type": "array",
+                  "minItems": 5,
+                  "maxItems": 5,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "batchedCall"
+                          },
+                          "type": {
+                            "const": "BatchedCall"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "nonce"
+                          },
+                          "type": {
+                            "const": "uint256"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "keyHash"
+                          },
+                          "type": {
+                            "const": "bytes32"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "executor"
+                          },
+                          "type": {
+                            "const": "address"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "deadline"
+                          },
+                          "type": {
+                            "const": "uint256"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "BatchedCall": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "calls"
+                          },
+                          "type": {
+                            "const": "Call[]"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "revertOnFailure"
+                          },
+                          "type": {
+                            "const": "bool"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "Call": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "to"
+                          },
+                          "type": {
+                            "const": "address"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "value"
+                          },
+                          "type": {
+                            "const": "uint256"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "const": "data"
+                          },
+                          "type": {
+                            "const": "bytes"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "EIP712Domain",
+                "SignedBatchedCall",
+                "BatchedCall",
+                "Call"
+              ],
+              "additionalProperties": false
+            },
+            "primary_type": {
+              "const": "SignedBatchedCall"
+            },
+            "message": {
+              "type": "object",
+              "properties": {
+                "batchedCall": {
+                  "type": "object",
+                  "properties": {
+                    "calls": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 5,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "to": {
+                            "type": "string",
+                            "pattern": "^0x[0-9a-fA-F]{40}$"
+                          },
+                          "value": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9][0-9]{0,77})$"
+                          },
+                          "data": {
+                            "type": "string",
+                            "pattern": "^0x[0-9a-fA-F]{136}$"
+                          }
+                        },
+                        "required": [
+                          "to",
+                          "value",
+                          "data"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "One USDC transfer per leg, in leg order."
+                    },
+                    "revertOnFailure": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "calls",
+                    "revertOnFailure"
+                  ],
+                  "additionalProperties": false
+                },
+                "nonce": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,77})$"
+                },
+                "keyHash": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{64}$"
+                },
+                "executor": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$",
+                  "description": "YEET's gas wallet: the only sender that can run this batch."
+                },
+                "deadline": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "description": "Unix seconds; the batch cannot run after it."
+                }
+              },
+              "required": [
+                "batchedCall",
+                "nonce",
+                "keyHash",
+                "executor",
+                "deadline"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "domain",
+            "types",
+            "primary_type",
+            "message"
+          ],
+          "additionalProperties": false,
+          "description": "Passed to the wallet's eth_signTypedData_v4 unchanged."
+        },
+        "authorization": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "contract": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                "chain_id": {
+                  "const": 8453
+                },
+                "nonce": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "contract",
+                "chain_id",
+                "nonce"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Set only while the wallet is not yet delegated to Calibur: the one-time EIP-7702 authorization to sign."
+        }
+      },
+      "required": [
+        "type",
+        "typed_data",
+        "authorization"
+      ],
+      "additionalProperties": false,
+      "description": "A Base basket as one Calibur batch (EIP-7702): the person signs the batch, plus the authorization when one is set. YEET's gas wallet sends it and pays the fee."
+    },
+    "sign_request": {
+      "type": "object",
+      "properties": {
+        "trade_id": {
+          "$ref": "#/$defs/trade_id"
+        },
+        "leg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "attempt_id": {
+          "$ref": "#/$defs/attempt_id"
+        },
+        "kind": {
+          "enum": [
+            "solana_tx",
+            "evm_tx",
+            "evm_7702"
+          ]
+        },
+        "chain": {
+          "enum": [
+            "sol",
+            "base"
+          ]
+        },
+        "wallet": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 44,
+          "description": "The address that must sign."
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/solana_tx_payload"
+            },
+            {
+              "$ref": "#/$defs/evm_tx_payload"
+            },
+            {
+              "$ref": "#/$defs/evm_7702_payload"
+            }
+          ]
+        },
+        "payload_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "side": {
+              "enum": [
+                "buy",
+                "sell"
+              ]
+            },
+            "asset": {
+              "$ref": "#/$defs/symbol"
+            },
+            "amount_raw": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,77})$"
+            },
+            "decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "side",
+            "asset",
+            "amount_raw",
+            "decimals",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        "legs": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "description": "Every leg this one transaction pays (Solana transaction or Base 7702 batch); legs[0] is leg."
+        },
+        "leg_summaries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "properties": {
+              "leg": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ]
+              },
+              "asset": {
+                "$ref": "#/$defs/symbol"
+              },
+              "amount_raw": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,77})$"
+              },
+              "decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 18
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "leg",
+              "side",
+              "asset",
+              "amount_raw",
+              "decimals",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "trade_id",
+        "leg",
+        "attempt_id",
+        "kind",
+        "chain",
+        "wallet",
+        "payload",
+        "payload_sha256",
+        "expires_at",
+        "summary"
+      ],
+      "additionalProperties": false,
+      "description": "What the person's own wallet signs for one or more legs of a trade (one signature). Sign it with the wallet named in `wallet`, sign only, never broadcast."
+    },
+    "sign_requests": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sign_request"
+      },
+      "minItems": 0,
+      "maxItems": 5
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "enum": [
+            "Noob",
+            "Winner",
+            "VIP"
+          ],
+          "description": "The person's XP tier."
+        },
+        "per_trade_usdc": {
+          "$ref": "#/$defs/usdc"
+        },
+        "daily_limit_usdc": {
+          "$ref": "#/$defs/usdc"
+        },
+        "left_today_usdc": {
+          "$ref": "#/$defs/usdc"
+        }
+      },
+      "required": [
+        "tier",
+        "per_trade_usdc",
+        "daily_limit_usdc",
+        "left_today_usdc"
+      ],
+      "additionalProperties": false,
+      "description": "BUY caps of the person's XP tier, per trade and per UTC day. Sells are never capped."
+    },
+    "spin_reason": {
+      "enum": [
+        "streak_milestone",
+        "trade_bonus"
+      ],
+      "description": "Why an extra spin was granted."
+    },
+    "wheel_slice": {
+      "type": "object",
+      "description": "One wheel slice: a tradable coin and the bonus XP value shown on it (base_xp is paid on top).",
+      "properties": {
+        "coin": {
+          "$ref": "#/$defs/symbol"
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "coin",
+        "xp"
+      ],
+      "additionalProperties": false
+    },
+    "lucky_id": {
+      "type": "string",
+      "pattern": "^l_[a-z0-9]{8,40}$",
+      "description": "Id of one lucky wheel (one per account and UTC day)."
+    },
+    "lucky": {
+      "type": "object",
+      "description": "The lucky wheel: the server’s hottest coins today; YEET amount_usdc into the landed coin for one bonus daily spin and a stamp of that coin.",
+      "properties": {
+        "lucky_id": {
+          "$ref": "#/$defs/lucky_id"
+        },
+        "wheel": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "coin": {
+                "$ref": "#/$defs/symbol"
+              }
+            },
+            "required": [
+              "coin"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2,
+          "maxItems": 8
+        },
+        "slice": {
+          "description": "Index into wheel where the spin landed; null before the spin.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "amount_usdc": {
+          "$ref": "#/$defs/usdc"
+        },
+        "claimed": {
+          "type": "boolean",
+          "description": "True once a settled YEET of at least amount_usdc into the landed coin granted the bonus spin."
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "lucky_id",
+        "wheel",
+        "slice",
+        "amount_usdc",
+        "claimed",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "stamp_count": {
+      "type": "object",
+      "description": "Stamps of one coin: the card being filled now is floor(count/7)+1 with progress count % 7.",
+      "properties": {
+        "coin": {
+          "$ref": "#/$defs/symbol"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slots": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "card": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "progress": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "coin",
+        "count",
+        "slots",
+        "card",
+        "progress",
+        "complete"
+      ],
+      "additionalProperties": false
+    },
+    "guidance": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Text for the assistant about this result; the card does not read it."
+    },
+    "network": {
+      "enum": [
+        "base",
+        "solana"
+      ],
+      "description": "A network one of the person’s two YEET wallets is on."
+    },
+    "funding": {
+      "type": "object",
+      "description": "The person’s USDC on each network and the network that pays a YEET. USDC on Base or on Solana can pay; one network pays the whole basket (never split). A null balance could not be read just now.",
+      "properties": {
+        "base_usdc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/usdc"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "solana_usdc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/usdc"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chosen": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/network"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The network whose USDC pays: the one that covers the amount, the larger balance when both do. null when neither covers it."
+        }
+      },
+      "required": [
+        "base_usdc",
+        "solana_usdc",
+        "chosen"
+      ],
+      "additionalProperties": false
+    },
+    "xp_summary": {
+      "description": "XP, streak, stamps and the daily wheel of one person.",
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "streak_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "spin_available": {
+          "type": "boolean"
+        },
+        "next_streak_milestone": {
+          "description": "The next streak length that pays a streak bonus and its fixed XP (the bonus draw comes on top); null when none is left.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "xp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              },
+              "required": [
+                "days",
+                "xp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wheel": {
+          "description": "The slices the next daily_spin returns today, before the spin (the landing slice is not marked).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wheel_slice"
+          },
+          "minItems": 1,
+          "maxItems": 26
+        },
+        "spins_available": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "extra_spin_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/spin_reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stamps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stamp_count"
+          },
+          "maxItems": 64
+        },
+        "sets_completed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "total",
+        "streak_days",
+        "spin_available"
+      ],
+      "additionalProperties": false
+    },
+    "signed_usd": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]{0,8})(\\.[0-9]{1,2})?$",
+      "description": "US dollars as a decimal string, negative for a loss."
+    },
+    "card_build": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$",
+      "description": "Set by the card only: the build of the card that makes this call."
+    },
+    "terms_statement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,40}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What the person agrees to, in one sentence."
+        },
+        "url": {
+          "$ref": "#/$defs/https_url",
+          "description": "The document or section this statement refers to."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "false: the person may leave it out (product emails)."
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "url",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "terms": {
+      "type": "object",
+      "description": "The YEET terms the person accepts once per version, and where they stand.",
+      "properties": {
+        "accepted": {
+          "type": "boolean",
+          "description": "true: the person accepted this version."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The current version. A new version is asked again."
+        },
+        "accepted_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statements": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/terms_statement"
+          }
+        },
+        "terms_url": {
+          "$ref": "#/$defs/https_url"
+        },
+        "privacy_url": {
+          "$ref": "#/$defs/https_url"
+        },
+        "mode": {
+          "enum": [
+            "chat",
+            "page"
+          ],
+          "description": "chat: the assistant shows the statements and records the acceptance with yeet_accept_terms. page: the person accepts on page_url."
+        },
+        "page_url": {
+          "$ref": "#/$defs/https_url",
+          "description": "The YEET page with the same statements as checkboxes. It records the same acceptance."
+        }
+      },
+      "required": [
+        "accepted",
+        "version",
+        "statements",
+        "terms_url",
+        "privacy_url",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "referral": {
+      "type": "object",
+      "description": "The win code: asked once, after the terms and before the first trade.",
+      "properties": {
+        "status": {
+          "enum": [
+            "open",
+            "applied",
+            "skipped"
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{1,16}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The code that was applied, else null."
+        },
+        "default_code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{1,16}$",
+          "description": "What the input starts with."
+        },
+        "guidance": {
+          "$ref": "#/$defs/guidance"
+        }
+      },
+      "required": [
+        "status",
+        "code",
+        "default_code"
+      ],
+      "additionalProperties": false
+    },
+    "overview": {
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "The name the person goes by on YEET."
+        },
+        "usdc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/usdc"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "All the USDC the person can YEET with, as one number. null: it could not be read just now."
+        },
+        "xp": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tier": {
+          "enum": [
+            "Noob",
+            "Winner",
+            "VIP"
+          ]
+        },
+        "streak_days": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checkin_open": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "true while today’s daily check-in (the wheel) still has a spin left."
+        },
+        "holdings_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How many different meme coins the person holds."
+        },
+        "top_winner": {
+          "description": "The held coin that is up the most against the person’s own average YEET price, or null.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "symbol": {
+                  "$ref": "#/$defs/symbol"
+                },
+                "pct": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "since": {
+                  "const": "buy"
+                }
+              },
+              "required": [
+                "symbol",
+                "pct",
+                "since"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trading": {
+          "enum": [
+            "live",
+            "paused"
+          ]
+        },
+        "needs_card_sign_in": {
+          "const": "unknown",
+          "description": "The server cannot see whether this device is signed in. The card checks, shows the sign-in when needed and reports back."
+        },
+        "suggestions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "Next actions, most useful first.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "enum": [
+                  "terms",
+                  "referral",
+                  "checkin",
+                  "holdings",
+                  "discover",
+                  "fund",
+                  "others"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              },
+              "say": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "What the person would say to pick it."
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "say"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "app_refresh": {
+          "type": "object",
+          "description": "Present when the person’s YEET app in ChatGPT is out of date: where they refresh it and how.",
+          "properties": {
+            "url": {
+              "$ref": "#/$defs/https_url"
+            },
+            "steps": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "url",
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        "guidance": {
+          "$ref": "#/$defs/guidance"
+        },
+        "terms": {
+          "$ref": "#/$defs/terms"
+        },
+        "referral_open": {
+          "type": "boolean",
+          "description": "true: the win code was never asked."
+        }
+      },
+      "required": [
+        "username",
+        "usdc",
+        "xp",
+        "tier",
+        "streak_days",
+        "checkin_open",
+        "holdings_count",
+        "top_winner",
+        "trading",
+        "needs_card_sign_in",
+        "suggestions"
+      ],
+      "additionalProperties": false
     }
   },
   "tools": {
+    "yeet_overview": {
+      "priority": "P0",
+      "title": "YEET overview",
+      "description": "Shows the welcome card with the person's USDC, XP, tier, streak, daily check-in state and next actions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$ref": "#/$defs/overview"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": null,
+      "visible": true,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "WALLET_NOT_READY"
+      ]
+    },
+    "yeet_unlock": {
+      "priority": "P0",
+      "title": "Unlock your wallet",
+      "description": "Shows the one-time step that trusts this device for trading.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$ref": "#/$defs/overview"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": "overview",
+      "visible": true,
+      "widgetAccessible": true,
+      "errors": [
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "WALLET_NOT_READY",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "yeet_terms": {
+      "priority": "P0",
+      "title": "YEET terms",
+      "description": "Returns the current YEET terms statements with their links and whether the person accepted this version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "$ref": "#/$defs/terms"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": null,
+      "visible": true,
+      "widgetAccessible": false,
+      "errors": [
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE"
+      ]
+    },
+    "yeet_accept_terms": {
+      "priority": "P0",
+      "title": "Accept the YEET terms",
+      "description": "Records the person's acceptance of the current YEET terms version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "terms.version as shown to the person."
+          },
+          "confirmed": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,40}$"
+            },
+            "description": "Ids of the statements the person confirmed."
+          }
+        },
+        "required": [
+          "version",
+          "confirmed"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "$ref": "#/$defs/terms"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/overview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The overview, so the conversation continues. null: it could not be read just now."
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "terms",
+          "overview"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:write",
+      "card": null,
+      "visible": true,
+      "widgetAccessible": false,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "yeet_referral": {
+      "priority": "P1",
+      "title": "Win code",
+      "description": "Shows the win code card: one input that starts with WIN, Apply and Skip.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$ref": "#/$defs/referral"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": "referral",
+      "visible": true,
+      "widgetAccessible": true,
+      "errors": [
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "apply_referral": {
+      "priority": "P1",
+      "title": "Apply win code",
+      "description": "Card only: apply the win code the person typed, or record that they skipped it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "pattern": "^[A-Za-z0-9]{1,16}$",
+            "description": "The code to apply. Leave out with skip."
+          },
+          "skip": {
+            "type": "boolean",
+            "description": "true: the person skipped the code."
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$ref": "#/$defs/referral"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:write",
+      "card": "referral",
+      "visible": false,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ]
+    },
     "yeet_home": {
       "priority": "P0",
       "title": "YEET home",
       "description": "Shows whether the person's YEET account is ready to trade, their USDC and their XP.",
       "inputSchema": {
-        "$ref": "#/$defs/empty"
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -354,6 +2000,9 @@
             ],
             "additionalProperties": false
           },
+          "funding": {
+            "$ref": "#/$defs/funding"
+          },
           "ready": {
             "enum": [
               "ready",
@@ -364,58 +2013,12 @@
           },
           "fund_url": {
             "$ref": "#/$defs/https_url",
-            "description": "Where the person adds USDC on Base. The card opens it from its Add funds button while ready is needs_funds."
+            "description": "Where the person adds USDC: a transfer on Base or on Solana, or by card. The card opens it from its Add funds button while ready is needs_funds."
           },
           "xp": {
             "anyOf": [
               {
-                "type": "object",
-                "properties": {
-                  "total": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "streak_days": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "spin_available": {
-                    "type": "boolean"
-                  },
-                  "next_streak_milestone": {
-                    "description": "The next streak length that pays a streak bonus and its fixed XP (the bonus draw comes on top); null when none is left.",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "days": {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          "xp": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 1000
-                          }
-                        },
-                        "required": [
-                          "days",
-                          "xp"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "total",
-                  "streak_days",
-                  "spin_available"
-                ],
-                "additionalProperties": false
+                "$ref": "#/$defs/xp_summary"
               },
               {
                 "type": "null"
@@ -448,6 +2051,12 @@
             },
             "minItems": 0,
             "maxItems": 3
+          },
+          "limits": {
+            "$ref": "#/$defs/limits"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -471,7 +2080,8 @@
       "errors": [
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
-        "TEMPORARILY_UNAVAILABLE"
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
       ]
     },
     "yeet_coins": {
@@ -550,6 +2160,9 @@
               "default_usdc"
             ],
             "additionalProperties": false
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -571,7 +2184,8 @@
       "errors": [
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
-        "TEMPORARILY_UNAVAILABLE"
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
       ]
     },
     "yeet_propose": {
@@ -600,6 +2214,13 @@
             "minimum": 50,
             "maximum": 300,
             "description": "Optional slippage in basis points."
+          },
+          "lucky_id": {
+            "$ref": "#/$defs/lucky_id",
+            "description": "Optional: the lucky wheel this YEET is for. Set it when proposing the coin the lucky wheel landed on."
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
           }
         },
         "required": [
@@ -638,7 +2259,8 @@
         "LIMIT_EXCEEDED",
         "BALANCE_LOW",
         "WALLET_NOT_READY",
-        "TRADING_PAUSED"
+        "TRADING_PAUSED",
+        "TERMS_REQUIRED"
       ]
     },
     "yeet_quote": {
@@ -661,6 +2283,9 @@
           },
           "amount_usdc": {
             "$ref": "#/$defs/usdc"
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
           }
         },
         "required": [
@@ -697,13 +2322,14 @@
         "LIMIT_EXCEEDED",
         "BALANCE_LOW",
         "WALLET_NOT_READY",
-        "TRADING_PAUSED"
+        "TRADING_PAUSED",
+        "TERMS_REQUIRED"
       ]
     },
     "execute_trade": {
       "priority": "P0",
       "title": "Run a confirmed trade",
-      "description": "Runs a quoted basket after the person taps the button in the card. Only the card can call this; it needs the one-time code the card holds.",
+      "description": "Starts a quoted basket from the card. Only the card can call this; it needs the one-time code the card holds. Answers one transfer request per coin, which the person’s own wallet approves in the card.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -716,6 +2342,9 @@
           },
           "confirm": {
             "$ref": "#/$defs/confirm"
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
           }
         },
         "required": [
@@ -739,6 +2368,7 @@
           },
           "status": {
             "enum": [
+              "awaiting_signature",
               "submitted",
               "requote_required"
             ]
@@ -777,11 +2407,7 @@
                   ]
                 },
                 "status": {
-                  "enum": [
-                    "sent",
-                    "failed",
-                    "not_sent"
-                  ]
+                  "$ref": "#/$defs/send_status"
                 }
               },
               "required": [
@@ -796,8 +2422,22 @@
             "minItems": 0,
             "maxItems": 5
           },
+          "funded_from": {
+            "$ref": "#/$defs/network",
+            "description": "The network of the wallet that pays this trade: USDC on that network for a YEET, the coins on Solana for a SKEET."
+          },
+          "lands_on": {
+            "$ref": "#/$defs/network",
+            "description": "The network the result lands on: coins on Solana for a YEET; for a SKEET the network the USDC is paid out on."
+          },
           "requote": {
             "$ref": "#/$defs/proposal"
+          },
+          "sign_requests": {
+            "$ref": "#/$defs/sign_requests"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -820,7 +2460,7 @@
         "idempotentHint": true,
         "openWorldHint": true
       },
-      "scope": "yeet:trade",
+      "scope": "yeet:prepare",
       "card": "receipt",
       "visible": false,
       "widgetAccessible": true,
@@ -834,7 +2474,141 @@
         "LIMIT_EXCEEDED",
         "BALANCE_LOW",
         "WALLET_NOT_READY",
-        "TRADING_PAUSED"
+        "TRADING_PAUSED",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "submit_trade_signature": {
+      "priority": "P0",
+      "title": "Send a trade transfer",
+      "description": "Takes the transfer the person’s own wallet approved for one coin of a trade. Only the card calls this, once per request; YEET checks it, adds the network fee and sends it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "trade_id": {
+            "$ref": "#/$defs/trade_id"
+          },
+          "leg": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "The sign request's leg (legs[0])."
+          },
+          "attempt_id": {
+            "$ref": "#/$defs/attempt_id"
+          },
+          "signed": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "base64 (Solana), 0x02 hex (Base evm_tx), 0x + 65-byte batch signature [+ 65-byte authorization signature] (Base evm_7702), or `unsupported`."
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [
+          "trade_id",
+          "leg",
+          "attempt_id",
+          "signed"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "trade_id": {
+            "$ref": "#/$defs/trade_id"
+          },
+          "status": {
+            "enum": [
+              "signing",
+              "submitted",
+              "settling",
+              "success",
+              "partial",
+              "refunded",
+              "failed"
+            ]
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "leg": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "symbol": {
+                  "$ref": "#/$defs/symbol"
+                },
+                "send_status": {
+                  "$ref": "#/$defs/send_status"
+                },
+                "tx_hash": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/tx_hash"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "leg",
+                "symbol",
+                "send_status",
+                "tx_hash"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 5
+          },
+          "funded_from": {
+            "$ref": "#/$defs/network",
+            "description": "The network of the wallet that pays this trade: USDC on that network for a YEET, the coins on Solana for a SKEET."
+          },
+          "lands_on": {
+            "$ref": "#/$defs/network",
+            "description": "The network the result lands on: coins on Solana for a YEET; for a SKEET the network the USDC is paid out on."
+          },
+          "sign_requests": {
+            "$ref": "#/$defs/sign_requests"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "trade_id",
+          "status",
+          "legs"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "scope": "yeet:prepare",
+      "card": "receipt",
+      "visible": false,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "LIMIT_EXCEEDED",
+        "TRADING_PAUSED",
+        "TERMS_REQUIRED"
       ]
     },
     "trade_status": {
@@ -846,6 +2620,9 @@
         "properties": {
           "trade_id": {
             "$ref": "#/$defs/trade_id"
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
           }
         },
         "required": [
@@ -944,6 +2721,14 @@
             "minItems": 1,
             "maxItems": 5
           },
+          "funded_from": {
+            "$ref": "#/$defs/network",
+            "description": "The network of the wallet that pays this trade: USDC on that network for a YEET, the coins on Solana for a SKEET."
+          },
+          "lands_on": {
+            "$ref": "#/$defs/network",
+            "description": "The network the result lands on: coins on Solana for a YEET; for a SKEET the network the USDC is paid out on."
+          },
           "received": {
             "type": "array",
             "items": {
@@ -992,6 +2777,9 @@
                 "type": "null"
               }
             ]
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -1018,7 +2806,8 @@
       "errors": [
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
-        "TEMPORARILY_UNAVAILABLE"
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
       ]
     },
     "yeet_portfolio": {
@@ -1026,7 +2815,14 @@
       "title": "YEET portfolio",
       "description": "Shows the coins and USDC the person holds on YEET, with values.",
       "inputSchema": {
-        "$ref": "#/$defs/empty"
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -1111,6 +2907,9 @@
           },
           "priced_at": {
             "$ref": "#/$defs/time"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -1134,7 +2933,78 @@
       "errors": [
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
-        "TEMPORARILY_UNAVAILABLE"
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "yeet_fund": {
+      "priority": "P0",
+      "title": "Fund your YEET account",
+      "description": "Shows the Add funds card, on the crypto or card view when method is given, otherwise with both choices.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "usdc": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/usdc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All the USDC the person can YEET with, as one number. null: it could not be read just now."
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/usdc"
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "uniqueItems": true,
+            "description": "Amounts the funding page offers, in USDC."
+          },
+          "fund_url": {
+            "$ref": "#/$defs/https_url",
+            "description": "The YEET funding page. The card opens it; with ?amount= it starts on that preset."
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "usdc",
+          "presets"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": "fund",
+      "visible": true,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "WALLET_NOT_READY",
+        "TERMS_REQUIRED"
       ]
     },
     "skeet_propose": {
@@ -1169,6 +3039,9 @@
             },
             "minItems": 1,
             "maxItems": 5
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
           }
         },
         "required": [
@@ -1204,7 +3077,8 @@
         "COST_TOO_HIGH",
         "BALANCE_LOW",
         "WALLET_NOT_READY",
-        "TRADING_PAUSED"
+        "TRADING_PAUSED",
+        "TERMS_REQUIRED"
       ]
     },
     "yeet_leaderboard": {
@@ -1217,8 +3091,24 @@
           "board": {
             "enum": [
               "xp",
-              "week"
-            ]
+              "week",
+              "winners",
+              "best_trade",
+              "losers",
+              "coins"
+            ],
+            "description": "Default xp. week is xp over 7d."
+          },
+          "window": {
+            "enum": [
+              "today",
+              "7d",
+              "all"
+            ],
+            "description": "today is the current UTC day. Default: all for xp, today for the others."
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
           }
         },
         "required": [],
@@ -1251,12 +3141,27 @@
                 "xp": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "usd": {
+                  "$ref": "#/$defs/signed_usd"
+                },
+                "pct": {
+                  "type": "number",
+                  "minimum": -100,
+                  "maximum": 1000000
+                },
+                "symbol": {
+                  "$ref": "#/$defs/symbol"
+                },
+                "people": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "coins board: how many people yeeted this coin."
                 }
               },
               "required": [
                 "rank",
-                "name",
-                "xp"
+                "name"
               ],
               "additionalProperties": false
             },
@@ -1280,6 +3185,17 @@
               "xp": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "usd": {
+                "$ref": "#/$defs/signed_usd"
+              },
+              "pct": {
+                "type": "number",
+                "minimum": -100,
+                "maximum": 1000000
+              },
+              "symbol": {
+                "$ref": "#/$defs/symbol"
               }
             },
             "required": [
@@ -1287,6 +3203,39 @@
               "xp"
             ],
             "additionalProperties": false
+          },
+          "board": {
+            "enum": [
+              "xp",
+              "winners",
+              "best_trade",
+              "losers",
+              "coins"
+            ]
+          },
+          "window": {
+            "enum": [
+              "today",
+              "7d",
+              "all"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "xp",
+              "usd",
+              "pct"
+            ],
+            "description": "Which row field ranks this board."
+          },
+          "measure": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "description": "How this board is measured, in one sentence. The card prints it under the rows."
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -1308,7 +3257,54 @@
       "errors": [
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
-        "TEMPORARILY_UNAVAILABLE"
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "yeet_checkin": {
+      "priority": "P2",
+      "title": "Daily check-in",
+      "description": "Shows the daily check-in card: the wheel, the streak and the stamps.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "checkin": {
+            "$ref": "#/$defs/xp_summary"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "checkin"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": "wheel",
+      "visible": true,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
       ]
     },
     "daily_spin": {
@@ -1316,7 +3312,14 @@
       "title": "Daily XP spin",
       "description": "Card only: uses the next available daily or bonus spin and awards its XP and stamp.",
       "inputSchema": {
-        "$ref": "#/$defs/empty"
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -1346,6 +3349,112 @@
           },
           "next_spin_at": {
             "$ref": "#/$defs/time"
+          },
+          "wheel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/wheel_slice"
+            },
+            "minItems": 2,
+            "maxItems": 26,
+            "description": "One slice per coin, catalog order; every slice shows a different value."
+          },
+          "slice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25,
+            "description": "Index into wheel where the spin lands; wheel[slice].xp equals draw_xp."
+          },
+          "stamp": {
+            "type": "object",
+            "description": "The stamp this spin added.",
+            "properties": {
+              "coin": {
+                "$ref": "#/$defs/symbol"
+              },
+              "count_after": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "slots": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              },
+              "card": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "filled": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              },
+              "set_completed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "coin",
+              "count_after",
+              "slots",
+              "card",
+              "filled",
+              "set_completed"
+            ],
+            "additionalProperties": false
+          },
+          "set_bonus_xp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "XP paid for completing a set with this stamp; not part of xp_won, included in total."
+          },
+          "stamps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/stamp_count"
+            },
+            "maxItems": 64
+          },
+          "sets_completed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "spin_kind": {
+            "enum": [
+              "daily",
+              "extra"
+            ]
+          },
+          "spin_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/spin_reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spins_available": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20,
+            "description": "Spins left today after this one."
+          },
+          "extra_spin_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/spin_reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -1365,13 +3474,14 @@
         "openWorldHint": false
       },
       "scope": "yeet:write",
-      "card": "home",
+      "card": "wheel",
       "visible": false,
       "widgetAccessible": true,
       "errors": [
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
-        "TEMPORARILY_UNAVAILABLE"
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
       ]
     },
     "yeet_set_username": {
@@ -1400,6 +3510,9 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 16
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
           }
         },
         "required": [
@@ -1422,11 +3535,114 @@
         "REAUTH_REQUIRED",
         "TEMPORARILY_UNAVAILABLE",
         "USERNAME_TAKEN",
-        "USERNAME_NOT_ALLOWED"
+        "USERNAME_NOT_ALLOWED",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "lucky_wheel": {
+      "priority": "P2",
+      "title": "Lucky wheel",
+      "description": "Shows today's lucky wheel card: up to five randomly picked coins and the YEET offer for the coin it lands on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "lucky": {
+            "$ref": "#/$defs/lucky"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "lucky"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": "lucky",
+      "visible": true,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ]
+    },
+    "lucky_spin": {
+      "priority": "P2",
+      "title": "Spin the lucky wheel",
+      "description": "Pick the lucky wheel’s coin. Only the card calls this; one draw per wheel, and a repeat returns the same coin.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lucky_id": {
+            "$ref": "#/$defs/lucky_id"
+          },
+          "card_build": {
+            "$ref": "#/$defs/card_build"
+          }
+        },
+        "required": [
+          "lucky_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "lucky": {
+            "$ref": "#/$defs/lucky"
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "lucky"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:write",
+      "card": "lucky",
+      "visible": false,
+      "widgetAccessible": true,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
       ]
     }
   },
   "x-yeet-cards": {
+    "overview": {
+      "uri": "ui://yeet/overview-v1.html",
+      "title": "Unlock your wallet",
+      "description": "The one-time step that unlocks the person’s wallet on this device: a 6-digit code to the account’s email. On a device that is already unlocked it is one line."
+    },
     "home": {
       "uri": "ui://yeet/home-v1.html",
       "title": "YEET home",
@@ -1451,11 +3667,38 @@
       "uri": "ui://yeet/leaderboard-v1.html",
       "title": "YEET leaderboard",
       "description": "XP ranks and your place on the board."
+    },
+    "wheel": {
+      "uri": "ui://yeet/wheel-v1.html",
+      "title": "Daily check-in",
+      "description": "The daily check-in: one wheel spin a day for XP and a coin stamp, the streak and the stamp cards."
+    },
+    "lucky": {
+      "uri": "ui://yeet/lucky-v1.html",
+      "title": "Lucky wheel",
+      "description": "A trading offer: five hot coins, the wheel picks one, and a YEET of the offered amount into it."
+    },
+    "fund": {
+      "uri": "ui://yeet/fund-v1.html",
+      "title": "Add funds",
+      "description": "The person’s USDC as one number, amount presets and one button that opens the YEET funding page."
+    },
+    "referral": {
+      "uri": "ui://yeet/referral-v1.html",
+      "title": "Win code",
+      "description": "One input for a win code, starting with WIN, with Apply and Skip."
     }
   },
   "x-yeet-meta": {
     "confirm": "yeet/confirm",
-    "card": "yeet/card"
+    "card": "yeet/card",
+    "build": "yeet/build",
+    "account": "yeet/account"
+  },
+  "x-yeet-app": {
+    "manage_url": "https://chatgpt.com/plugins",
+    "refresh_label": "Refresh YEET in ChatGPT",
+    "refresh_steps": "open YEET there, select Refresh, then start a new chat"
   },
   "x-yeet-spin": {
     "base_xp": 5,
@@ -1477,9 +3720,12 @@
     ]
   },
   "x-yeet-scopes": {
-    "yeet:read": "See wallets, coins, trades and XP.",
-    "yeet:write": "Create quotes and spin.",
-    "yeet:trade": "Send USDC or coins from the YEET wallet, only after a tap in the card."
+    "yeet:read": "See your YEET balance, coins, trades and XP.",
+    "yeet:write": "Get quotes, spin the daily wheel and record what you confirm in the chat.",
+    "yeet:prepare": "Prepare trades for you to confirm yourself."
+  },
+  "x-yeet-scope-aliases": {
+    "yeet:trade": "yeet:prepare"
   },
   "x-yeet-errors": {
     "INVALID_ARGUMENT": {
@@ -1523,8 +3769,8 @@
       "retryable": false
     },
     "CONFIRMATION_REQUIRED": {
-      "title": "Tap to confirm",
-      "message": "Trades only run from your tap in the card, so refresh the quote and tap again.",
+      "title": "Quote expired",
+      "message": "That quote is old. Refresh it and try again.",
       "retryable": true
     },
     "REQUOTE_REQUIRED": {
@@ -1555,6 +3801,11 @@
     "USERNAME_NOT_ALLOWED": {
       "title": "Username reserved",
       "message": "That username is reserved, so pick another one.",
+      "retryable": false
+    },
+    "TERMS_REQUIRED": {
+      "title": "Accept the YEET terms",
+      "message": "Accept the YEET terms in the chat to continue.",
       "retryable": false
     }
   }

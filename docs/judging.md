@@ -6,11 +6,10 @@ This maps the hackathon rules and each track YEET entered to the code that answe
 
 | Rule | Answer | Where |
 |---|---|---|
-| README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "Verify in 60 seconds" | `README.md` |
-| Reproducible | `npm test` (3 suites), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` | `package.json` scripts |
-| Build window and pre-existing work (Q-001 to Q-005) | Every commit is dated 2026-11-12. The one file group lifted from earlier work (the prize wheel engine) is named with its commit. Libraries and AI-written code are listed. | README, "What is new and what is reused" |
+| README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "Verify it yourself" (`npm run verify`) | `README.md` |
+| Reproducible | `npm run verify`, `npm test` (3 suites), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` | `package.json` scripts |
+| Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`. The one file group that started from earlier Folio work (the prize wheel engine) and the connector's origin are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc. | `LICENSE` |
-| Video and X post (Q-012) | Not yet published | README, "Status" |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; HACKATHON.md Q-006 says 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
 
 ## Unstoppable DeFi (`defi`)
@@ -23,9 +22,9 @@ Track: "Build exchanges, perps, lending, vaults and trading agents that settle a
 | 1Click for quotes, deposits and status | `GET /tokens`, `POST /quote`, `POST /deposit/submit`, `GET /status`, all zod-validated | `packages/router/src/oneclick.ts` |
 | Handle REFUNDED and FAILED, show them in the UI | Receipt state machine, card status per coin, refund reason, partial baskets | `packages/router/src/receipt.ts`, `packages/widget/src/yeet-card.js` (`renderReceipt`), fixtures `receipt-partial.json` |
 | Show where the funds sit at every step | Each receipt leg on the card says where its funds are now (still in your wallet, at the 1Click deposit address, being swapped on NEAR Intents, in your wallet, refunded) | `FUNDS_AT` in `yeet-card.js`; test "every receipt leg says where its funds are" in `card.test.mjs` |
-| History of executed trades with explorer links | Receipts keep origin, NEAR and destination tx hashes; `replay` prints explorer links. No real trade has been executed yet, so there is no real receipt. | `receipt.ts`, `cli.ts` (`replay`), `examples/receipt/` |
+| History of executed trades with explorer links | Receipts keep origin, NEAR and destination tx hashes; `replay` prints explorer links. The first settled trade (5 USDC into 31.358427 WIF on Solana, 2026-11-13) has its tx hashes in `docs/receipts/first-settled-trade-20261113.json`. | `receipt.ts`, `cli.ts` (`replay`), `docs/receipts/`, `examples/receipt/` |
 | Dry-run mode with real quotes and no funds | `npm run quote` | `cli.ts`, `plan.ts` |
-| No custodian, nobody to switch it off | Partial. The YEET server signs from Privy wallets under a policy and has a kill switch. The router runs the same swaps from any wallet with no YEET server. | `docs/safety.md` sections 5 and 6 |
+| No custodian, nobody to switch it off | The person's own wallet signs every transfer in the card; YEET holds no signer on it. The connector has a kill switch, and the router runs the same swaps from any wallet with no YEET connector. | `docs/safety.md` sections 5 and 6, `docs/CARD-SIGNING.md` |
 
 ## Agent Economy (`agents`)
 
@@ -34,7 +33,7 @@ Track: "Build agents that earn, spend, negotiate, hire other agents and pay for 
 | Criterion | Answer | Where |
 |---|---|---|
 | "Start by explaining how the agent will hold its keys and what it can't do without me" | The assistant prices and proposes; it cannot spend. The trade tool is hidden from it and needs a code only the card holds. | `docs/safety.md`, `contracts/yeet-tools.json`, `contracts/yeet-tools.test.mjs` |
-| "Everything it spends stays inside my budget" | Server caps per trade and per day; the person taps every trade | `docs/safety.md` section 4 |
+| "Everything it spends stays inside my budget" | XP-tier caps per trade and per day (25 / 100, 100 / 420, 500 / 6,767 USDC); the person's wallet signs every trade | `docs/safety.md` section 4 |
 | "A receipt for every task" | One receipt per trade with per-leg status, amounts and tx hashes | `receipt.ts` |
 | Payments in USDC through NEAR Intents | USDC on Base into 1Click | `plan.ts` |
 | An agent that earns, negotiates, hires or pays for APIs | Not built. YEET's assistant proposes and quotes; it has no wallet of its own and does no agent-to-agent commerce. | |
@@ -57,10 +56,10 @@ Track: "Something we haven't seen ... new ways for money, intelligence and owner
 |---|---|---|
 | The new idea | An assistant that can price and propose a cross-chain trade but cannot execute it: the execute tool is missing from the model's tool list and needs a one-time code that only the card in the chat holds. Execution then settles through NEAR Intents into the person's own wallet. | `docs/safety.md`, `contracts/yeet-tools.json`, `packages/widget/src/yeet-card.js` |
 | Chain abstraction | One USDC balance on Base buys Solana coins with no bridge step and no SOL for gas, one 1Click swap per coin | `docs/near-intents.md` |
-| It runs | `npm test`, `npm run quote`, `npm run cards` | README, "Verify in 60 seconds" |
+| It runs | `npm run verify` (tests, build, card sizes, live server, on-chain receipt), `npm run quote`, `npm run cards` | README, "Verify it yourself" |
 
 ## What a judge cannot check from this repo
 
-- The private server (sign-in, signer, confirm-code issuer, limits). `docs/safety.md` describes it; the code is not public.
+- The private connector (sign-in, confirm-code issuer, limits, fee payer). `docs/safety.md` describes it; the code is not public.
 - Whether the live connector really runs the commit it reports. The live pin can be read at [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) (`yeet_win_commit`, with the trading state and limits); the server's build is not public.
-- A settled trade. None has been executed yet; see the README "Status" section.
+- Anything beyond the one settled trade in `docs/receipts/`; check its two hashes on a Solana explorer.

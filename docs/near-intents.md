@@ -2,7 +2,7 @@
 
 Every YEET and SKEET trade is a set of NEAR Intents swaps requested through the 1Click API. YEET runs no contract of its own. This page lists each 1Click call, the code that makes it, and what happens on NEAR between the deposit and the delivery.
 
-Base URL: `https://1click.chaindefuser.com/v0` (`DEFAULT_BASE_URL`, `packages/router/src/oneclick.ts`). A partner JWT is read from `ONECLICK_JWT` when set and sent in the `x-api-key` header; every quote in this repo so far ran without one. Without one, the [1Click quickstart](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) says 1Click adds "the extra 0.25% unauthenticated fee", and the CLI prints `+25 bps 1Click fee` on every plan quoted without a key.
+Base URL: `https://1click.chaindefuser.com/v0` (`DEFAULT_BASE_URL`, `packages/router/src/oneclick.ts`). A partner JWT is read from `ONECLICK_JWT` when set and sent in the `x-api-key` header; the quotes run by the commands below use none. Without one, the [1Click quickstart](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) says 1Click adds "the extra 0.25% unauthenticated fee", and the CLI prints `+25 bps 1Click fee` on every plan quoted without a key.
 
 ## The calls
 
@@ -10,7 +10,7 @@ Base URL: `https://1click.chaindefuser.com/v0` (`DEFAULT_BASE_URL`, `packages/ro
 |---|---|---|---|---|
 | 1 | `GET /tokens` | `OneClickClient.getTokens` | `scripts/refresh-catalog.ts` (`compareCatalog`), `test/live.test.ts` | Catalogue refresh and drift check. The asset ids and decimals in `src/catalog.json` are copied from this list. |
 | 2 | `POST /quote` | `OneClickClient.quote` | `quoteLegs` in `src/plan.ts`, called by `buildYeetPlan` and `buildSkeetPlan` | Once per coin, in parallel. `dry: true` prices the leg; `dry: false` also returns the leg's deposit address. |
-| 3 | `POST /deposit/submit` | `OneClickClient.submitDeposit` | the private server, after it sends the USDC transfer | Tells 1Click the deposit tx hash so the swap starts without waiting for 1Click to notice the deposit. Optional for 1Click. |
+| 3 | `POST /deposit/submit` | `OneClickClient.submitDeposit` | the private connector, after it relays the wallet-signed transfer | Tells 1Click the deposit tx hash so the swap starts without waiting for 1Click to notice the deposit. Optional for 1Click. |
 | 4 | `GET /status?depositAddress=` | `OneClickClient.status` | `trackPlan` and `replay` in `src/receipt.ts`; `yeet-router status` | Polled per leg until `SUCCESS`, `REFUNDED`, `FAILED` or `INCOMPLETE_DEPOSIT`. |
 
 All paths are relative to `packages/router`. Every response is parsed with zod (`TokenSchema`, `QuoteResponseSchema`, `StatusSchema` in `oneclick.ts`) before any field is used. A 5xx, network error or timeout is retried once; a 4xx is not. `OneClickError` keeps the HTTP status and the `correlationId` 1Click returns, and the receipt keeps every `correlationId` seen for a leg.
@@ -37,7 +37,7 @@ The plan id is a sha256 of the canonical request without timestamps (`planId`), 
 
 ## What happens on NEAR
 
-1. The person's USDC is sent on Base to the leg's deposit address (one transfer per coin).
+1. The person's USDC is sent from their own wallet, which signed the transfer, to the leg's deposit address (one transfer per coin).
 2. 1Click credits the deposit inside NEAR Intents as the bridged NEP-141 asset (`…omft.near`, `…omdep.near`) on the `intents.near` verifier contract.
 3. Solvers compete to fill the intent; the swap settles on NEAR.
 4. The coin is withdrawn to the person's Solana wallet. If the intent cannot fill at `minAmountOut` before the deadline, the USDC is refunded to the Base address.

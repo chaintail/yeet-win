@@ -13,9 +13,86 @@
       },
       "ready": "ready",
       "xp": {
-        "total": 1240,
-        "streak_days": 4,
-        "spin_available": false
+        "total": 1257,
+        "streak_days": 5,
+        "spin_available": false,
+        "spins_available": 0,
+        "extra_spin_reason": null,
+        "stamps": [
+          {
+            "coin": "WIF",
+            "count": 3,
+            "slots": 7,
+            "card": 1,
+            "progress": 3,
+            "complete": false
+          },
+          {
+            "coin": "BOME",
+            "count": 6,
+            "slots": 7,
+            "card": 1,
+            "progress": 6,
+            "complete": false
+          },
+          {
+            "coin": "TRUMP",
+            "count": 0,
+            "slots": 7,
+            "card": 1,
+            "progress": 0,
+            "complete": false
+          },
+          {
+            "coin": "PENGU",
+            "count": 5,
+            "slots": 7,
+            "card": 1,
+            "progress": 5,
+            "complete": false
+          },
+          {
+            "coin": "MELANIA",
+            "count": 1,
+            "slots": 7,
+            "card": 1,
+            "progress": 1,
+            "complete": false
+          },
+          {
+            "coin": "SPX",
+            "count": 9,
+            "slots": 7,
+            "card": 2,
+            "progress": 2,
+            "complete": true
+          },
+          {
+            "coin": "TURBO",
+            "count": 0,
+            "slots": 7,
+            "card": 1,
+            "progress": 0,
+            "complete": false
+          },
+          {
+            "coin": "LOUD",
+            "count": 3,
+            "slots": 7,
+            "card": 1,
+            "progress": 3,
+            "complete": false
+          },
+          {
+            "coin": "NEARKAT",
+            "count": 1,
+            "slots": 7,
+            "card": 1,
+            "progress": 1,
+            "complete": false
+          }
+        ],
+        "sets_completed": 1
       },
       "recent_wins": [
         {

@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_home",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"TERMS_REQUIRED\",\"message\":\"Accept the YEET terms in the chat to continue.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

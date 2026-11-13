@@ -1,0 +1,35 @@
+{
+  "tool": "yeet_leaderboard",
+  "result": {
+    "structuredContent": {
+      "rows": [
+        {
+          "rank": 1,
+          "name": "skeetqueen",
+          "pct": 212.4,
+          "symbol": "PENGU"
+        },
+        {
+          "rank": 2,
+          "name": "moonmaxi",
+          "pct": 64,
+          "symbol": "WIF"
+        },
+        {
+          "rank": 3,
+          "name": "wifhat.sol",
+          "pct": 8.2,
+          "symbol": "BOME"
+        }
+      ],
+      "me": {
+        "rank": null,
+        "xp": 1290
+      },
+      "board": "best_trade",
+      "window": "7d",
+      "unit": "pct",
+      "measure": "Biggest percent win on one SKEET in the last 7 days: USDC received against the average YEET cost of the coins sold."
+    }
+  }
+}

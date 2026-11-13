@@ -1,0 +1,15 @@
+{
+  "wallet-request.mjs": {
+    "from": "the YEET connector (private repo)",
+    "commit": "640dd3e",
+    "sha256": "1e3ec6967f6ae9a0adbcbd7729c30e6b33199358e10490e657bc6d7386bcc3b3",
+    "rule": "verbatim; build.mjs drops the comment lines and the export keywords when it stamps it into the card",
+    "comment_change": "three comment lines after 640dd3e: the ledger route reference points at docs/near-intents.md and no local path is named; the code and the built cards are unchanged, and the connector copy takes the same change"
+  },
+  "qr.mjs": {
+    "from": "the YEET connector (private repo), the funding page's QR code",
+    "commit": "0cf3c80",
+    "sha256": "74758b48c268186f92adb29c7a8483ba69c0c44a5f3f9f25874f5fea6f8d1c2c",
+    "rule": "verbatim; index.mjs drops the comment lines and the export keywords when it stamps it into the fund card"
+  }
+}
