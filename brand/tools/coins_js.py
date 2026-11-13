@@ -2,7 +2,7 @@
 """Write apps/landing/coins.js: the tradable coins' 64 px logos as data URIs, for the wheel's coin rain.
 
 usage: coins_js.py <coins/64 dir> <out.js>
-Source: ~/code/yeet-asset-lab/assets/coins/64 (missing coins are skipped).
+Source: a folder of 64 px coin logos, given as the first argument (missing coins are skipped).
 """
 import base64
 import json

@@ -1,6 +1,6 @@
 // The hand-off to the YEET page for an account with no emailed code (it connected with Google or Apple): the machine
 // (src/trade-signing.js) on a virtual clock, then the trade card against a fake host. The page itself is the
-// connector's (yeet-ai connector/as/sign-page.mjs and its tests); here the card only opens it and follows trade_status.
+// connector's (the private connector repo, with its own tests); here the card only opens it and follows trade_status.
 //   open                      one tap on the YEET button (it carries a lock and says where the trade finishes),
 //                             execute_trade, the page opens; the press and hold is on the page
 //   polling                   trade_status every 3 s while the trade is `signing`
