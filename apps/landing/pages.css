@@ -70,9 +70,9 @@ footer.doc-foot .credit a:hover { color: var(--yellow); }
 .doc .kidding { margin: -14px 0 22px; color: var(--yellow); font-weight: 750; font-size: var(--text-small); }
 html.ha-done .doc .kidding { animation: kidIn .7s var(--ease-out) .15s both; }
 @keyframes kidIn { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(.96); } }
-html.ha-on body::after { content: ""; position: fixed; inset: 0; z-index: 89; background: var(--ink-950); }
+html.ha-on body::after { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: 89; background: var(--ink-950); }
 html.ha-on .scroller { overflow: hidden; }
-.ha { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--ink-950) radial-gradient(80% 70% at 100% 20%, rgba(36, 48, 255, .85), rgba(36, 48, 255, .3) 50%, rgba(36, 48, 255, 0) 100%) no-repeat; text-align: center; }
+.ha { position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--ink-950) radial-gradient(80% 70% at 100% 20%, rgba(36, 48, 255, .85), rgba(36, 48, 255, .3) 50%, rgba(36, 48, 255, 0) 100%) no-repeat; text-align: center; }
 .ha.ha-hit .ha-skip { opacity: 0; }
 .ha-in { width: 100%; max-width: 40rem; display: flex; flex-direction: column; align-items: center; }
 .ha-line { margin: 0; font: italic 900 clamp(1.9rem, 8.4vw, 3.4rem)/1.02 var(--font-display); letter-spacing: -.03em; color: #fff; width: 100%; animation: haIn .5s var(--ease-out) both; }

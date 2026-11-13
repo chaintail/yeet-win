@@ -103,10 +103,10 @@
 main { position: relative; z-index: 1; }
 
 /* ---------- hero: the question, YEET and SKEET, and a quiet one-line tagline centred under the pair. It fills the first screen. ---------- */
-.scene.ask { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(18px, 3.4vh, 34px); padding: 72px var(--edge) calc(var(--peek) + 40px); }
-.display.hero { white-space: nowrap; font-size: min(calc(var(--text-hero) * .84), 14vh, 23vw); font-size: min(calc(var(--text-hero) * .84), 14svh, 23vw); }
+.scene.ask { min-height: 100vh; min-height: 100lvh; min-height: calc(var(--lvh, 1lvh) * 100); display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(18px, 3.4vh, 34px); gap: clamp(18px, calc(var(--lvh, 1lvh) * 3.4), 34px); padding: 72px var(--edge) calc(var(--peek) + 40px); }
+.display.hero { white-space: nowrap; font-size: min(calc(var(--text-hero) * .84), 14vh, 23vw); font-size: min(calc(var(--text-hero) * .84), calc(var(--lvh, 1lvh) * 14), 23vw); }
 .scene.ask .pair, .scene.ask .tagline { max-width: 480px; }
-.tagline { margin: calc(clamp(18px, 3.4vh, 34px) * -.4) 0 0; color: rgba(255, 255, 255, .64); font-size: clamp(13.5px, calc(9px + 1.15vw), 16px); font-weight: 400; line-height: 1.4; letter-spacing: .01em; text-align: center; }
+.tagline { margin: calc(clamp(18px, 3.4vh, 34px) * -.4) 0 0; margin: calc(clamp(18px, calc(var(--lvh, 1lvh) * 3.4), 34px) * -.4) 0 0; color: rgba(255, 255, 255, .64); font-size: clamp(13.5px, calc(9px + 1.15vw), 16px); font-weight: 400; line-height: 1.4; letter-spacing: .01em; text-align: center; }
 .btn .lbl + .ico { width: .8em; height: .8em; margin-left: -.1em; }
 .btn.skeet .ico { width: .72em; height: .72em; }
 /* "win?" twinkles now and then */
@@ -157,8 +157,6 @@ main { position: relative; z-index: 1; }
 .how .days .dd i { background: var(--surface-light); border-color: var(--line-light); color: var(--ink); }
 .how .days .dd.on i { background: var(--yellow); border-color: var(--yellow); }
 .how .days .dd.today i { background: transparent; border-color: var(--yellow-deep); }
-.streak p { margin: 0; color: var(--muted-light); font-size: var(--text-small); line-height: 1.45; }
-.streak .win-line { color: var(--text-light); font-weight: 750; font-size: var(--text-body); }
 
 /* (d) what YEET is: a call-out card */
 .callout { position: relative; align-self: stretch; max-width: 560px; display: grid; gap: 16px; padding: 24px 20px; border-radius: var(--r-tile); color: #fff; overflow: hidden; background: radial-gradient(120% 90% at 100% 0%, rgba(36, 48, 255, .9), rgba(36, 48, 255, 0) 60%), var(--ink); box-shadow: 0 30px 60px -30px rgba(15, 18, 64, .7); --el: rgba(255, 224, 58, .9); }
@@ -178,7 +176,7 @@ main { position: relative; z-index: 1; }
 
 /* ---------- the blue sheet: the three steps; at least one screen tall, the footer on its floor ---------- */
 .scene.go { --cv: rgba(255, 255, 255, .9); z-index: 3; background: radial-gradient(110% 70% at 100% 0%, var(--blue-lift), rgba(74, 85, 255, 0) 70%), var(--blue); color: #fff; }
-.go-in { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: flex-start; gap: 26px; padding: calc(var(--peek) + 22px) var(--edge) calc(18px + env(safe-area-inset-bottom)); }
+.go-in { min-height: 100vh; min-height: 100lvh; min-height: calc(var(--lvh, 1lvh) * 100); display: flex; flex-direction: column; align-items: flex-start; gap: 26px; padding: calc(var(--peek) + 22px) var(--edge) calc(18px + env(safe-area-inset-bottom)); }
 .go .display { color: #fff; max-width: 15em; outline: none; }
 .steps-h { font-size: min(var(--text-h2), 9vw); }
 .steps3 { list-style: none; margin: -6px 0 0; padding: 0; display: grid; gap: 14px; align-self: stretch; max-width: 520px; }
@@ -230,7 +228,7 @@ main { position: relative; z-index: 1; }
 @keyframes ctaGlow { 0%, 70%, 100% { opacity: 0; } 82% { opacity: 1; } }
 
 /* ---------- the add-to-ChatGPT modal: one fixed size from the first frame ---------- */
-.modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
+.modal { position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: 60; display: grid; place-items: center; padding: 16px; }
 .modal[hidden] { display: none; }
 .modal-bg { position: absolute; inset: 0; background: rgba(6, 7, 28, .62); opacity: 0; transition: opacity .2s ease; }
 .modal-card { position: relative; width: min(440px, 100%); display: grid; gap: 16px; padding: 24px 20px 20px; border-radius: 26px; background: var(--paper); color: var(--text-light); box-shadow: 0 30px 80px -20px rgba(6, 7, 28, .7); opacity: 0; transform: translate3d(0, 24px, 0); transition: opacity .2s ease, transform .35s var(--ease-out); outline: none; }
@@ -258,7 +256,7 @@ html.hit main, html.hit .top { animation: hit .16s steps(4, end); }
 html.gone, html.gone body { background: #fff !important; }
 html.gone body > :not(#shatter):not(.poor) { display: none !important; }
 .poor-back { pointer-events: auto; color: #2B33FF; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; opacity: 0; animation: poorIn .8s ease-out 2.4s forwards; }
-.poor { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; margin: 0; padding: 24px; color: #8C8C96; font: 500 15px/1.4 var(--font-body); text-align: center; pointer-events: none; opacity: 0; animation: poorIn 1.2s ease-out 1s forwards; }
+.poor { position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; margin: 0; padding: 24px; color: #8C8C96; font: 500 15px/1.4 var(--font-body); text-align: center; pointer-events: none; opacity: 0; animation: poorIn 1.2s ease-out 1s forwards; }
 @keyframes poorIn { to { opacity: 1; } }
 html.gone.soft body { animation: none; }
 
@@ -285,7 +283,7 @@ html.gone.soft body { animation: none; }
   .top { top: 24px; }
   .lockup { font-size: 36px; }
   .climb { right: max(2vw, calc((100vw - 1500px) / 2)); top: 46%; width: min(50vw, 760px); transform: translateY(-50%); }
-  .scene.ask { justify-content: center; padding-top: 80px; padding-bottom: calc(var(--peek) + 4vh); }
+  .scene.ask { justify-content: center; padding-top: 80px; padding-bottom: calc(var(--peek) + 4vh); padding-bottom: calc(var(--peek) + var(--lvh, 1lvh) * 4); }
   .scene.ask .pair { max-width: 580px; gap: 16px; }
   .scene.ask .tagline { max-width: 580px; }
   .scene.ask .btn.big { height: 84px; font-size: 1.9rem; border-radius: 26px; }

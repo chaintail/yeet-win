@@ -2,7 +2,7 @@
    yeet-brand-marlin/index.html (values and keyframes copied as written; tokens prefixed --m- so they never
    collide with the hero's Kestrel tokens). Marlin's slanted buttons, header and icon are not used. */
 /* Tilt Warp, only the letters of "yeet" (SIL Open Font License), served from this site */
-@font-face { font-family: "Tilt Warp"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/tilt-warp-yeet.woff2?v=11") format("woff2"); unicode-range: U+65, U+74, U+79; }
+@font-face { font-family: "Tilt Warp"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/tilt-warp-yeet.woff2?v=12") format("woff2"); unicode-range: U+65, U+74, U+79; }
 :root {
   --m-ultra: #3D2BFF; --m-ultra-deep: #2A18D9; --m-bolt: #FFE23D; --m-skeet: #FF6BB5; --m-fizz: #3EF0B8; --m-ember: #FF8A3D;
   --m-ink: #140B47; --m-ink-2: #2B2266; --m-cloud: #F3F1FF; --m-mist: #DCD8FA; --m-white: #FFFFFF;
@@ -60,24 +60,34 @@
 
 /* the steps as tiles: the big yeet sits at the foot of each card */
 .steps3 { gap: 16px; }
-.st.tile { display: flex; grid-template-columns: none; padding: 24px 22px 22px; min-height: 280px; justify-content: flex-start; gap: 14px; box-shadow: 0 24px 44px -26px rgba(20, 11, 71, .55); }
+/* the number sits in the top-left corner with the title beside it as a small light label (Marlin's "on sky" label);
+   the card's one control is centred in the space between that row and the big yeet */
+.st.tile { display: flex; grid-template-columns: none; padding: 14px 20px 18px 14px; min-height: 0; justify-content: flex-start; gap: 12px; box-shadow: 0 24px 44px -26px rgba(20, 11, 71, .55); }
 .st.tile.on-ultra, .st.tile.on-ink { color: var(--m-white); }
-.tile-top { display: flex; align-items: center; gap: 10px; }
-.tile-top small { font-size: 15px; font-weight: 700; opacity: .9; }
-.st.tile .n { width: 30px; height: 30px; font-size: 14px; background: rgba(255, 255, 255, .18); color: inherit; }
+.tile-top { display: flex; align-items: center; gap: 9px; }
+.tile-top small { font-size: 14px; font-weight: 500; opacity: .75; letter-spacing: .01em; }
+.st.tile .n { width: 28px; height: 28px; font-size: 13px; background: rgba(255, 255, 255, .18); color: inherit; }
 .st.tile[data-step="2"] .n { background: rgba(20, 11, 71, .12); }
-.st.tile .st-s { margin: 0; color: inherit; opacity: .82; font-size: 15px; }
-.st.tile .wm { font-size: 84px; margin-top: auto; padding-top: 8px; }
-.st.tile .urlchip { max-width: 100%; }
+.st.tile > .urlchip, .st.tile > .btn.act { margin: auto 0 auto 6px; }
+.st.tile .wm { font-size: 84px; margin: 0 0 0 6px; }
+.st.tile .urlchip { max-width: calc(100% - 6px); }
 .btn.act.ink { background: var(--m-ink); color: var(--m-white); --gl: rgba(20, 11, 71, .5); }
 .st.done .n { background: var(--m-fizz); color: var(--m-ink); }
 
-/* ---------- streak (Marlin) inside an ink card, tucked against the wheel ---------- */
-.spin-card { position: relative; z-index: 1; display: grid; gap: 14px; max-width: 420px; padding: 22px 20px; border-radius: 28px; margin-top: calc(var(--wz) * -.14); box-shadow: 0 26px 50px -28px rgba(20, 11, 71, .7); }
-.spin-card p { margin: 0; color: #BDB6EA; font-size: 15px; line-height: 1.45; }
-.spin-card .win-line { color: var(--m-white); font-weight: 750; font-size: 17px; }
-.streak { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 420px; }
-.day { aspect-ratio: 1/1.2; border-radius: 14px; background: var(--m-ink-2); display: grid; place-items: center; align-content: center; gap: 2px; font-size: 12px; font-weight: 700; color: #BDB6EA; transform: skewX(var(--lean)); }
+/* ---------- streak (Marlin): a short ink card that sits on top of the wheel's bottom edge, its lines under it ---------- */
+/* the chat row (and the wheel in it) is one layer; the streak block is the layer above it */
+.chat-row { position: relative; z-index: 1; }
+.streak-block { position: relative; z-index: 2; align-self: stretch; max-width: 420px; display: grid; gap: 8px; margin-top: calc(var(--wz) * -.22); }
+.spin-card { display: grid; gap: 8px; padding: 12px 14px 14px; border-radius: 22px; box-shadow: 0 26px 50px -28px rgba(20, 11, 71, .7), 0 2px 0 rgba(20, 11, 71, .06); }
+.sc-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; line-height: 1.2; }
+.sc-head small { font-size: 13px; font-weight: 500; color: #BDB6EA; letter-spacing: .01em; }
+.sc-head .sc-run { display: inline-flex; align-items: center; gap: 4px; color: var(--m-bolt); font-weight: 650; }
+.sc-run svg { width: 13px; height: 13px; color: var(--m-ember); }
+.streak-block .streak-t { margin: 0; color: var(--m-ink-2); font-size: 15px; line-height: 1.45; }
+.streak-block .streak-t:first-of-type { margin-top: 8px; }
+.streak-block .win-line { color: var(--m-ink); font-weight: 750; font-size: 17px; }
+.streak { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; max-width: 420px; }
+.day { aspect-ratio: 1/1; border-radius: 12px; background: var(--m-ink-2); display: grid; place-items: center; align-content: center; gap: 2px; font-size: 12px; font-weight: 700; color: #BDB6EA; transform: skewX(var(--lean)); }
 .day > * { transform: skewX(8deg); }
 .day.hot { background: var(--m-ember); color: var(--m-ink); }
 .day.today { background: var(--m-bolt); color: var(--m-ink); box-shadow: 0 0 0 3px var(--m-white); }
@@ -95,8 +105,6 @@
 .day.today svg { animation: charge 3s infinite; }
 @keyframes todayGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes flicker { 0%, 100% { transform: var(--bt, translateZ(0)) scaleY(1); } 25% { transform: var(--bt, translateZ(0)) scaleY(1.14) skewX(-5deg); } 50% { transform: var(--bt, translateZ(0)) scaleY(.94) skewX(3deg); } 75% { transform: var(--bt, translateZ(0)) scaleY(1.08) skewX(-2deg); } }
-.result { min-height: 64px; font-family: var(--font-display); font-style: italic; font-weight: 900; font-size: clamp(30px, 4vw, 44px); color: var(--m-fizz); line-height: 1; }
-.result small { display: block; font-family: var(--font-body); font-style: normal; font-weight: 600; font-size: 16px; color: #BDB6EA; margin-top: 8px; }
 
 /* ---------- call-out card on sky ---------- */
 .callout.on-ultra { background: radial-gradient(120% 90% at 100% 0%, rgba(110, 92, 255, .9), rgba(61, 43, 255, 0) 60%), var(--m-ultra); }
@@ -111,10 +119,11 @@
 @keyframes spTw { 0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 5% { transform: scale(1) rotate(calc(var(--r, 90deg) / 2)); opacity: 1; } 14% { transform: scale(0) rotate(var(--r, 90deg)); opacity: 0; } }
 
 @media (min-width: 700px) {
-  .spin-card { margin-top: 0; }
+  /* wide screens: the block moves under the wheel (right column) so the card covers its bottom edge */
+  .how-in > .streak-block { align-self: flex-end; width: 420px; max-width: 420px; margin-top: calc(var(--wz) * -.04); }
   .steps3 { grid-template-columns: repeat(3, 1fr); max-width: none; }
   .go-in > .steps3 { max-width: 1100px; }
-  .st.tile { min-height: 340px; }
+  .st.tile { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .js [data-r], .js h2.split .wd, .js h2.split .yw, .js .split-p .wd { opacity: 1 !important; transform: none !important; }

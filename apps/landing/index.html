@@ -22,13 +22,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
-<link rel="preload" href="fonts/tilt-warp-yeet.woff2?v=11" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="tokens.css?v=11">
-<link rel="stylesheet" href="ui.css?v=11">
-<link rel="stylesheet" href="wheel.css?v=11">
-<link rel="stylesheet" href="styles.css?v=11">
-<link rel="stylesheet" href="marlin.css?v=11">
-<script>document.documentElement.className = "js";</script>
+<link rel="preload" href="fonts/tilt-warp-yeet.woff2?v=12" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css?v=12">
+<link rel="stylesheet" href="ui.css?v=12">
+<link rel="stylesheet" href="wheel.css?v=12">
+<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="marlin.css?v=12">
+<script>document.documentElement.className = "js";
+/* --lvh: 1% of the large viewport, measured once and again only when the width changes, so a browser toolbar (or an in-app WebView resizing its height) never changes a height on the page */
+(function () { var r = document.documentElement, w = -1; function lock() { if (innerWidth === w) return; w = innerWidth; var p = document.createElement("div"); p.style.cssText = "position:absolute;top:0;left:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none"; r.appendChild(p); r.style.setProperty("--lvh", p.offsetHeight / 100 + "px"); r.removeChild(p); } lock(); addEventListener("resize", lock); })();</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -122,7 +124,9 @@
       </div>
     </div>
 
+    <div class="streak-block">
     <div class="spin-card on-ink mr" data-sp="#FFE23D,#FF8A3D" data-rate=".35">
+      <div class="sc-head"><small>This week</small><small class="sc-run"><svg aria-hidden="true"><use href="#i-flame"/></svg>4-day streak</small></div>
       <div class="streak" aria-label="Streak this week">
         <div class="day hot"><svg><use href="#i-flame"/></svg><span>M</span></div>
         <div class="day hot"><svg><use href="#i-flame"/></svg><span>T</span></div>
@@ -132,9 +136,9 @@
         <div class="day"><span>S</span></div>
         <div class="day"><span>S</span></div>
       </div>
-      <div class="result" id="spinResult" aria-live="off" data-sp="#3EF0B8,#FFE23D" data-rate="0"><small>Day 4 streak: every spin today pays ×1.4</small></div>
-      <p class="mr-t">Spin the wheel once a day for XP. Build your streak.</p>
-      <p class="mr-t win-line">The longer your streak, the more you win.</p>
+    </div>
+    <p class="streak-t mr mr-t">Spin the wheel once a day for XP. Build your streak to keep winning.</p>
+    <p class="streak-t win-line mr mr-t">The longer your streak, the more you win!</p>
     </div>
 
     <div class="callout on-ultra mr" data-sp="#FFE23D,#FFFFFF" data-rate=".4">
@@ -167,7 +171,6 @@
     <ol class="steps3" id="steps" aria-labelledby="steps-h">
       <li class="tile on-ultra st" data-step="1" data-sp="#FFE23D,#FFFFFF" data-rate=".3">
         <div class="tile-top"><span class="n" aria-hidden="true">1</span><small>Copy the link</small></div>
-        <span class="st-s">ChatGPT needs this link to add YEET.</span>
         <button class="urlchip glow" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
           <span class="url">chatgpt.yeet.win</span>
           <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
@@ -191,7 +194,7 @@
 <p class="status sr" id="status" role="status" aria-live="polite"></p>
     <footer class="foot">
       <nav aria-label="More"><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-      <p class="credit">Built by the team behind <a href="https://tryfolio.io" target="_blank" rel="noopener">Folio</a>, on Folio's trading technology.</p>
+      <p class="credit">&copy; 2026 Chaintail Labs Inc. Powered by <a href="https://tryfolio.io" target="_blank" rel="noopener">Folio</a>'s execution layer.</p>
     </footer>
    </div>
   </section>
@@ -217,12 +220,12 @@
   </div>
 </div>
 
-<script src="type-data.js?v=11"></script>
-<script src="ui.js?v=11"></script>
-<script src="wheel.js?v=11"></script>
-<script src="coins.js?v=11"></script>
-<script src="shatter.js?v=11"></script>
-<script src="app.js?v=11"></script>
-<script src="marlin.js?v=11"></script>
+<script src="type-data.js?v=12"></script>
+<script src="ui.js?v=12"></script>
+<script src="wheel.js?v=12"></script>
+<script src="coins.js?v=12"></script>
+<script src="shatter.js?v=12"></script>
+<script src="app.js?v=12"></script>
+<script src="marlin.js?v=12"></script>
 </body>
 </html>

@@ -111,7 +111,7 @@ a { color: inherit; }
 .tw { position: absolute; left: var(--x); top: var(--y); width: var(--s, 10px); height: var(--s, 10px); opacity: 0; animation: twinkle var(--t, 4s) ease-in-out var(--dl, 0s) infinite; }
 .tw::before, .spk::before { content: ""; position: absolute; inset: 0; background: var(--c, #fff); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
 @keyframes twinkle { 0%, 64%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 76% { opacity: 1; transform: scale(1) rotate(45deg); } 88% { opacity: .4; transform: scale(.55) rotate(80deg); } }
-.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+.fx-layer { position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; pointer-events: none; z-index: 45; overflow: hidden; }
 .spk { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); filter: drop-shadow(0 0 3px var(--g, rgba(255, 224, 58, .9))); animation: spk var(--t, .9s) cubic-bezier(.2, .7, .3, 1) forwards; }
 @keyframes spk { 0% { transform: translate3d(var(--x), var(--y), 0) scale(0) rotate(0); opacity: 0; } 25% { opacity: 1; transform: translate3d(var(--x), var(--y), 0) scale(1) rotate(50deg); } 100% { transform: translate3d(calc(var(--x) + var(--dx, 0px)), calc(var(--y) + var(--dy, 0px)), 0) scale(0) rotate(150deg); opacity: 0; } }
 .ring { position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--c); animation: ring .6s cubic-bezier(.2, .7, .3, 1) forwards; }

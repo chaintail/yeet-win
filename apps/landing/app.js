@@ -36,7 +36,7 @@
         idle: RM || freezeAt !== null ? 0 : 16500,
         labels: "level",
         hubLabel: "XP",
-        onStopped: function (slice) { coinRain(); countXP(XP[slice]); }
+        onStopped: function () { coinRain(); }
       });
     } catch (e) { wheel = null; /* the page reads the same without its background */ }
   }
@@ -61,20 +61,6 @@
       ], { duration: UI.rnd(1700, 2400), delay: i * 28, easing: "cubic-bezier(.2,.7,.4,1)", fill: "both" });
       anim.onfinish = (function (el) { return function () { el.remove(); rainLive--; }; })(img);
     }
-  }
-  // ---------- the XP count: the number winds up, rises and lands (Marlin's spin result) ----------
-  function countXP(base) {
-    var res = $("#spinResult");
-    if (!res || !base) return;
-    var total = Math.round(base * 1.4);
-    res.innerHTML = '<span data-xp>+0</span> XP<small>' + base + ' XP × 1.4 streak bonus.</small>';
-    res.getAnimations && res.getAnimations().forEach(function (a) { a.cancel(); });
-    if (!RM) {
-      res.animate([{ opacity: 0, transform: "translate3d(-16px,26px,0) skewX(-10deg) scale(.7)" }, { opacity: 1, transform: "scale(1.08)", offset: .6 }, { opacity: 1, transform: "none" }], { duration: 700, easing: "cubic-bezier(.2,.9,.15,1.25)" });
-      var xp = res.querySelector("[data-xp]"), t0 = performance.now();
-      (function step(now) { var k = Math.min(1, (now - t0) / 800); xp.textContent = "+" + Math.round(total * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0);
-      for (var j = 0; j < 10; j++) setTimeout(function () { window.__yeetSparkle && window.__yeetSparkle(res); }, j * 90);
-    } else res.querySelector("[data-xp]").textContent = "+" + total;
   }
   function spinWheel() {
     if (!wheel || RM) return;
