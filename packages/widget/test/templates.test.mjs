@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {dist, fixture, fixtureDir} from './fake-host.mjs';
 import {contract, validate} from '../../../contracts/validate.mjs';
-import {CARDS, VIEWS, cardHtml, toolMeta} from '../index.mjs';
+import {CARDS, VIEWS, cardHtml, landingWheel, toolMeta} from '../index.mjs';
 
 const runtime = readFileSync(new URL('../src/yeet-card.js', import.meta.url), 'utf8');
 const templates = JSON.parse(readFileSync(new URL('templates.json', dist), 'utf8'));
@@ -31,6 +31,15 @@ for (const [uri, file] of Object.entries(templates)) {
     assert.ok(!/console\./.test(html), 'no logging');
   });
 }
+
+test('the landing page carries the same wheel, built from the same source', () => {
+  for (const [file, text] of Object.entries(landingWheel())) {
+    assert.equal(readFileSync(new URL(`../../../apps/landing/${file}`, import.meta.url), 'utf8'), text, `apps/landing/${file} is up to date`);
+    assert.deepEqual(text.match(BANNED) ?? [], [], `${file}: banned words`);
+  }
+  const page = readFileSync(new URL('../../../apps/landing/index.html', import.meta.url), 'utf8');
+  assert.ok(page.indexOf('src="wheel.js"') < page.indexOf('src="app.js"'), 'the engine loads before the page script');
+});
 
 test('rendering uses textContent only', () => {
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\.srcdoc/.test(runtime));

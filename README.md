@@ -6,6 +6,14 @@ Meme-coin trading inside ChatGPT. Ask for a basket ("20 USDC into WIF and BOME, 
 
 *The in-chat cards rendered from `packages/widget/fixtures`. The figures on them (amounts, USD values, XP) come from the card test fixtures, not from live trades.*
 
+### Daily spin
+
+| Ready | Spinning | Won |
+|---|---|---|
+| ![The wheel ready to spin](docs/screens/wheel-ready.png) | ![The wheel spinning](docs/screens/wheel-mid-spin.png) | ![The wheel landed on +17 XP](docs/screens/wheel-won.png) |
+
+The home card carries a prize wheel (`packages/widget/src/wheel.js`): a tap or a swipe starts it at once, the card calls `daily_spin`, and the wheel lands on the slice that names the XP the server awarded. The client never picks the result. Its slices come from `x-yeet-spin` in the contract. The landing page mounts the same engine, muted, as its background.
+
 ## How a trade works
 
 ```
@@ -61,7 +69,7 @@ The router validates every 1Click response with zod, retries once on 5xx, networ
 |---|---|
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`), the `yeet-router` CLI (`src/cli.ts`), catalogue refresh (`scripts/refresh-catalog.ts`) |
 | `contracts/yeet-tools.json` | Tool contract: schemas, scopes, cards, error catalogue. See `contracts/README.md` |
-| `packages/widget` | The in-chat cards: one self-contained HTML file each, built by `build.mjs`, previews by `scripts/render-fixtures.mjs` |
+| `packages/widget` | The in-chat cards: one self-contained HTML file each, built by `build.mjs` (which also writes `apps/landing/wheel.js` and `wheel.css`), previews by `scripts/render-fixtures.mjs`, wheel screenshots by `scripts/capture-wheel.mjs` |
 | `apps/landing` | The yeet.win page (static HTML, CSS, JS) |
 | `docs/architecture.md` | Components, data flow, state machine, receipt, failure cases |
 

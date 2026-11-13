@@ -12,17 +12,11 @@
 <meta name="theme-color" content="#0b0814">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0814'/%3E%3Cpath d='M18.5 3 7 18h7.5L12 29l13-16h-7.8z' fill='%23ffe14d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="wheel.css">
 </head>
 <body>
 <div class="bg" aria-hidden="true">
-  <div class="wheel-wrap">
-    <svg class="wheel" viewBox="-100 -100 200 200" focusable="false">
-      <g id="segs"></g>
-      <circle r="97" fill="none" stroke="#ffe14d" stroke-width="3"/>
-      <circle r="17" fill="#0b0814" stroke="#ffe14d" stroke-width="3"/>
-      <path d="M2.4-11-6 1.5h5.2L-2.6 11 6.4-1.6H1z" fill="#ffe14d"/>
-    </svg>
-  </div>
+  <div class="bg-wheel" id="bg-wheel"></div>
 </div>
 
 <main>
@@ -93,6 +87,7 @@
   <p>Meme coins are volatile. You tap every trade yourself. <a href="https://github.com/chaintail/yeet-win">GitHub</a></p>
 </footer>
 
+<script src="wheel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -165,7 +165,7 @@ function sparkles(ctx,slice,rimIn,SLICE_DEG){
   ctx.quadraticCurveTo(x,y,x+s*2,y);ctx.quadraticCurveTo(x,y,x,y+s*2);ctx.quadraticCurveTo(x,y,x-s*2,y);ctx.quadraticCurveTo(x,y,x,y-s*2);ctx.fill();
  }
 }
-function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier){
+function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels){
  const n=slices.length,rimIn=0.915*Rw;
  ctx.save();ctx.translate(Rw,Rw);
  // gold rim
@@ -198,13 +198,15 @@ function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier){
  // labels
  for(let s=0;s<n;s+=1){
   const c=slices[s];
-  ctx.save();ctx.rotate(rad(s*SLICE_DEG+SLICE_DEG/2-90));ctx.textAlign='right';ctx.textBaseline='middle';
+  // flipLabels: the text reads hub-to-rim, upright on the wheel's left half (where a page cut-off shows it).
+  ctx.save();ctx.rotate(rad(s*SLICE_DEG+SLICE_DEG/2-90+(flipLabels?180:0)));ctx.textAlign=flipLabels?'left':'right';ctx.textBaseline='middle';
+  const lx=flipLabels?-Rw*0.865:Rw*0.865;
   const text=String(c.label);let fs=Rw*0.098;
   ctx.font=`800 ${fs}px ${FONT}`;const w=ctx.measureText(text).width;const maxW=Rw*0.54;
   if(w>maxW){fs*=maxW/w;ctx.font=`800 ${fs}px ${FONT}`}
   ctx.shadowColor=c.tier===topTier?'rgba(255,255,255,.55)':'rgba(0,0,0,.45)';ctx.shadowBlur=Rw*0.012;ctx.shadowOffsetY=Rw*0.004;
-  ctx.fillStyle=c.ink;ctx.fillText(text,Rw*0.865,c.sub?-Rw*0.022:0);
-  if(c.sub){ctx.font=`700 ${Rw*0.044}px ${FONT}`;ctx.globalAlpha=0.9;ctx.fillText(String(c.sub),Rw*0.865,Rw*0.068)}
+  ctx.fillStyle=c.ink;ctx.fillText(text,lx,c.sub?-Rw*0.022:0);
+  if(c.sub){ctx.font=`700 ${Rw*0.044}px ${FONT}`;ctx.globalAlpha=0.9;ctx.fillText(String(c.sub),lx,Rw*0.068)}
   ctx.restore();
  }
  // pegs on the rim, one per line
@@ -278,6 +280,7 @@ function finishWin(tier,effects){
  *  slices   [{label, sub?, color, deep, ink, tier}], tier 0..5 sizes the fanfare and confetti; any count from 2.
  *  restSlice / won   where it rests when it opens, and whether that slice is lit as an earlier win.
  *  sound    false: never makes a sound.  ambient  false: no rays, darkening, flash or confetti outside the wheel.
+ *  flipLabels  labels read upright on the left half instead of the right.
  *  idle     ms between decorative spins to random slices (landing page background); 0: none.
  *  canSpin() / onSpin(v0, windup) / onStopped(slice)   the hub and a swipe call onSpin; the caller then calls start.
  * Returns {stage, start(v0, windup), land(slice), abort(), setHub(main, sub), setEnabled(on), sound, state(), destroy()}.
@@ -291,6 +294,7 @@ function createWheel(container,opts){
  const perf=window.performance;const raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window);
  const built=buildStage(slices,{hubLabel:opts.hubLabel??'SPIN',ambient});
  const stage=built.stage;container.append(stage);
+ if(opts.idle>0){built.hub.tabIndex=-1;built.hub.setAttribute('aria-hidden','true')}
  stage.style.setProperty('--slice-deg',`${SLICE_DEG}deg`);
  const q=sel=>stage.querySelector(sel);
  const wrap=q('.wheel-wrap'),rotor=q('.wheel-rotor'),sharp=q('.wheel-sharp'),blurred=q('.wheel-blur'),spot=q('.wheel-spot'),wedge=q('.wheel-wedge');
@@ -331,7 +335,7 @@ function createWheel(container,opts){
   const dpr=Math.min(window.devicePixelRatio||1,2);const px=Math.round(Rw*2*dpr);
   sharp.width=sharp.height=px;blurred.width=blurred.height=px;
   const c1=sharp.getContext?.('2d'),c2=blurred.getContext?.('2d');if(!c1||!c2)return;
-  c1.setTransform(dpr,0,0,dpr,0,0);drawWheel(c1,Rw,slices,SLICE_DEG,topTier);
+  c1.setTransform(dpr,0,0,dpr,0,0);drawWheel(c1,Rw,slices,SLICE_DEG,topTier,!!opts.flipLabels);
   // Rotational motion blur, baked once: rotated copies averaged.
   const n=18,span=16;c2.clearRect(0,0,px,px);
   for(let j=0;j<n;j+=1){c2.save();c2.globalAlpha=1/(j+1);c2.translate(px/2,px/2);c2.rotate(rad((j/(n-1)-0.5)*span));c2.drawImage(sharp,-px/2,-px/2);c2.restore()}

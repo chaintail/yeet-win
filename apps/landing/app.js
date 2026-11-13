@@ -1,42 +1,32 @@
 (function () {
   "use strict";
 
-  // ----- decorative wheel segments -----
+  // ----- background wheel: the in-chat XP wheel, muted, spinning itself every few seconds -----
   var labels = ["WIF", "XP", "BOME", "2X", "PENGU", "XP", "TURBO", "⚡", "SPX", "XP", "LOUD", "WIN"];
-  var colors = ["#ffe14d", "#ff3d8b", "#3ee8ff", "#7b4dff", "#9dff4f", "#ff8a2e"];
-  var segs = document.getElementById("segs");
-  if (segs) {
-    var NS = "http://www.w3.org/2000/svg";
-    var n = labels.length, r = 95, step = (Math.PI * 2) / n;
-    for (var i = 0; i < n; i++) {
-      var a0 = i * step - Math.PI / 2, a1 = a0 + step;
-      var p = document.createElementNS(NS, "path");
-      p.setAttribute("d",
-        "M0 0L" + (r * Math.cos(a0)).toFixed(2) + " " + (r * Math.sin(a0)).toFixed(2) +
-        "A" + r + " " + r + " 0 0 1 " + (r * Math.cos(a1)).toFixed(2) + " " + (r * Math.sin(a1)).toFixed(2) + "Z");
-      p.setAttribute("fill", colors[i % colors.length]);
-      p.setAttribute("stroke", "#0b0814");
-      p.setAttribute("stroke-width", "1.5");
-      segs.appendChild(p);
-
-      var mid = (a0 + a1) / 2, deg = mid * 180 / Math.PI;
-      var g = document.createElementNS(NS, "g");
-      g.setAttribute("transform", "rotate(" + deg.toFixed(2) + ") translate(62 0)");
-      var t = document.createElementNS(NS, "text");
-      t.setAttribute("class", "seg-label");
-      t.setAttribute("x", "0");
-      t.setAttribute("y", "0");
-      t.style.setProperty("--d", (-deg).toFixed(2) + "deg");
-      t.setAttribute("text-anchor", "middle");
-      t.setAttribute("dominant-baseline", "central");
-      t.setAttribute("font-size", labels[i].length > 3 ? "10" : "13");
-      t.setAttribute("font-weight", "900");
-      t.setAttribute("font-family", "system-ui, sans-serif");
-      t.setAttribute("fill", "#0b0814");
-      t.textContent = labels[i];
-      g.appendChild(t);
-      segs.appendChild(g);
-    }
+  var colors = [
+    { color: "#ffe14d", deep: "#a87a05", ink: "#0b0814" },
+    { color: "#ff3d8b", deep: "#8a0f4f", ink: "#0b0814" },
+    { color: "#3ee8ff", deep: "#0a6378", ink: "#0b0814" },
+    { color: "#7b4dff", deep: "#2f1785", ink: "#ffffff" },
+    { color: "#9dff4f", deep: "#2f6b08", ink: "#0b0814" },
+    { color: "#ff8a2e", deep: "#9a3a06", ink: "#0b0814" }
+  ];
+  var holder = document.getElementById("bg-wheel");
+  if (holder && window.YeetWheel) {
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+      window.YeetWheel.createWheel(holder, {
+        slices: labels.map(function (label, i) {
+          var c = colors[i % colors.length];
+          return { label: label, color: c.color, deep: c.deep, ink: c.ink, tier: label === "WIN" ? 5 : 0 };
+        }),
+        sound: false,
+        ambient: false,
+        idle: still ? 0 : 9000,
+        flipLabels: true,
+        hubLabel: "⚡"
+      });
+    } catch (e) { /* the page reads the same without its background */ }
   }
 
   // ----- clipboard -----
