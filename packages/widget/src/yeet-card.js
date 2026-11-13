@@ -753,7 +753,7 @@ function renderError(d,proposal_id){
 }
 // ---- Render: every card enters with an animation, changed parts tick, and what leaves fades out ------------------
 const clockS=()=>(((window.performance?.now?.()??0)/1000)%3600).toFixed(2);
-const STARS=[[72,7,9,5.2,-1.4,'#FFFFFF'],[90,13,6,4.4,-3.1,'#FFE03A'],[58,3,5,6.1,-.6,'#FFFFFF'],[96,34,7,5.6,-4.2,'#FFFFFF']];
+const STARS=[[64,22,9,5.2,-1.4,'#FFFFFF'],[72,64,6,4.4,-3.1,'#FFE03A'],[56,10,5,6.1,-.6,'#FFFFFF'],[68,84,7,5.6,-4.2,'#FFFFFF']];
 /** Adds the card's trim (stars, the light on the top edge) and numbers its parts for the staggered entrance. */
 function dress(card){
  const stars=el('div','stars');stars.setAttribute('aria-hidden','true');

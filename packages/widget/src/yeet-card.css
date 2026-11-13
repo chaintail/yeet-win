@@ -22,7 +22,7 @@ button{-webkit-tap-highlight-color:transparent}
 .card>.edge-line{position:absolute;inset:-1px -1px auto -1px;height:var(--r-card);border-radius:var(--r-card) var(--r-card) 0 0;overflow:hidden;pointer-events:none}
 .edge-line::before{content:"";position:absolute;left:0;top:0;height:1.5px;width:40%;background:linear-gradient(90deg,transparent,var(--el,rgba(255,224,58,.85)),transparent);animation:edge var(--dur-edge) linear infinite;animation-delay:calc(var(--clk,0)*-1s)}
 @keyframes edge{0%{transform:translateX(-100%)}55%,100%{transform:translateX(260%)}}
-.card>.stars{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.card>.stars{position:absolute;inset:0 0 auto 0;height:3.25rem;pointer-events:none;overflow:hidden;border-radius:var(--r-card) var(--r-card) 0 0}
 .tw{position:absolute;left:var(--x);top:var(--y);width:var(--s,10px);height:var(--s,10px);opacity:0;animation:twinkle var(--t,4s) ease-in-out infinite;animation-delay:calc(var(--clk,0)*-1s + var(--dl,0s))}
 .tw::before{content:"";position:absolute;inset:0;background:var(--c,#fff);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
 @keyframes twinkle{0%,64%,100%{opacity:0;transform:scale(.2) rotate(0)}76%{opacity:.9;transform:scale(1) rotate(45deg)}88%{opacity:.35;transform:scale(.55) rotate(80deg)}}
@@ -281,7 +281,7 @@ button{-webkit-tap-highlight-color:transparent}
 }
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
- .tw{opacity:.6;transform:scale(.8) rotate(45deg)}
+ .card>.stars{display:none}
  .edge-line::before,.fx-sheen,.lb .lr.me::after{display:none}
 }
 /* The wheel keeps fixed-position layers: its box only fades, it never moves or blurs. */
