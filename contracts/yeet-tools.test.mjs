@@ -101,6 +101,32 @@ test('shared pieces match the plan', () => {
   assert.ok(ok('time', '2026-11-12T13:30:00Z') && !ok('time', '2026-11-12 13:30'));
 });
 
+test('sign_request: one Solana transaction may pay up to 5 legs (`legs`, `leg_summaries`); a legacy request stays valid', () => {
+  const sr = {$ref: '#/$defs/sign_request'};
+  const h = (s) => s.repeat(64);
+  const sum = (leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: `Dep${leg}1ClickAddr111111111111111111111111111111`});
+  const legacy = {trade_id: 't_abcdefghij0123456789', leg: 0, attempt_id: h('a'), kind: 'solana_tx', chain: 'sol', wallet: '7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe',
+    payload: {transaction_base64: 'AQID', last_valid_block_height: '312000000'}, payload_sha256: h('b'), expires_at: '2026-11-13T12:01:00Z',
+    summary: {side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: 'Dep01ClickAddr111111111111111111111111111111'}};
+  assert.deepEqual(validate(sr, legacy), []);
+  const five = {...legacy, legs: [0, 1, 2, 3, 4], leg_summaries: [0, 1, 2, 3, 4].map(sum)};
+  assert.deepEqual(validate(sr, five), []);
+  assert.deepEqual(validate(sr, {...legacy, legs: [0], leg_summaries: [sum(0)]}), []);
+  assert.deepEqual(validate(contract.tools.execute_trade.outputSchema, {trade_id: legacy.trade_id, proposal_id: 'p_abcdefghij0123456789', direction: 'yeet', status: 'awaiting_signature',
+    legs: ['WIF', 'BOME', 'PENGU', 'SPX', 'TRUMP'].map((symbol) => ({symbol, deposit_address: 'Dep01ClickAddr111111111111111111111111111111', tx_hash: null, explorer_url: null, status: 'awaiting_signature'})),
+    sign_requests: [five]}), []);
+  const bad = (v) => validate(sr, v).length > 0;
+  assert.ok(bad({...five, legs: [0, 1, 2, 3, 4, 4]}), 'six items');
+  assert.ok(bad({...five, legs: [0, 0]}), 'duplicate leg');
+  assert.ok(bad({...five, legs: [0, 5]}), 'leg out of range');
+  assert.ok(bad({...five, legs: []}), 'empty');
+  assert.ok(bad({...five, leg_summaries: [{...sum(0), extra: 1}]}), 'strict summary');
+  assert.ok(bad({...five, leg_summaries: [{...sum(0), amount_raw: '01'}]}), 'amount pattern');
+  assert.ok(bad({...five, leg_summaries: [{...sum(0), side: 'hold'}]}), 'side enum');
+  assert.ok(!contract.$defs.sign_request.required.includes('legs') && !contract.$defs.sign_request.required.includes('leg_summaries'), 'optional: Base requests never carry them');
+  assert.match(deref(tools.submit_trade_signature.inputSchema).properties.leg.description, /legs\[0\]/);
+});
+
 test('text gate: no internal or staging words anywhere in the contract', () => {
   const text = JSON.stringify(contract);
   assert.ok(!/\b(mcp|folio|demo|mock|sample|placeholder)\b/i.test(text), text.match(/\b(mcp|folio|demo|mock|sample|placeholder)\b/i)?.[0]);

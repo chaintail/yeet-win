@@ -23,6 +23,12 @@ function solRequest(leg, n, expiresAt) {
     payload: {transaction_base64: SOL_TX, last_valid_block_height: '312000000'}, payload_sha256: attempt(`p${n}`), expires_at: iso(expiresAt),
     summary: {side: 'buy', asset: 'USDC', amount_raw: '8000000', decimals: 6, to: 'Dep1ClickAddr1111111111111111111111111111111'}};
 }
+/** One Solana transaction paying several legs: `leg` is legs[0], `summary` is that leg's, one leg_summaries item per leg. */
+function solBasket(legs, n, expiresAt, side = 'buy') {
+  const sums = legs.map((leg) => ({leg, side, asset: 'USDC', amount_raw: '3000000', decimals: 6, to: `Dep${leg}1ClickAddr111111111111111111111111111111`}));
+  const {leg: _l, ...summary} = sums[0];
+  return {...solRequest(legs[0], n, expiresAt), summary, legs, leg_summaries: sums};
+}
 function evmRequest(leg, n, expiresAt) {
   return {trade_id: TRADE, leg, attempt_id: attempt(n), kind: 'evm_tx', chain: 'base', wallet: EVM_WALLET,
     payload: {type: 'eip1559', chainId: 8453, to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', value: '0', data: '0xa9059cbb' + '0'.repeat(128), nonce: 7,
@@ -332,6 +338,171 @@ test('card: LIMIT_EXCEEDED shows the server sentence with the tier and the numbe
   try {
     assert.equal(card.$('.msg').textContent, JSON.parse(fixture('error-LIMIT_EXCEEDED').result.content[0].text).message);
     assert.match(card.text(), /Over your limit/);
+  } finally { await card.close(); }
+});
+
+// ---- One Solana transaction for the whole basket (sign_request.legs) -------------------------------------------
+const FIVE = ['WIF', 'MELANIA', 'TRUMP', 'SPX', 'NEARKAT'];
+const ALL = [0, 1, 2, 3, 4];
+
+test('basket requests: legs validated, a request overlapping an earlier one dropped, legacy and evm_tx unchanged', () => {
+  const at = T0 + 60_000;
+  const ok = solBasket(ALL, 1, at);
+  assert.deepEqual(validate({$ref: '#/$defs/sign_request'}, ok), []);
+  assert.deepEqual(SIGNING.requestsOf([ok], TRADE), [ok]);
+  assert.deepEqual(SIGNING.legsOf(ok), ALL);
+  assert.deepEqual(SIGNING.legsOf(solRequest(3, 2, at)), [3]);
+  assert.deepEqual(SIGNING.legsOf(evmRequest(1, 2, at)), [1]);
+  // Overlap: the later request paying leg 2 again is dropped; a disjoint one stays.
+  const later = solBasket([2, 3], 2, at), apart = solRequest(4, 3, at), first = solBasket([0, 1, 2], 1, at);
+  assert.deepEqual(SIGNING.requestsOf([first, later, apart], TRADE).map((r) => r.attempt_id), [attempt(1), attempt(3)]);
+  assert.deepEqual(SIGNING.requestsOf([solRequest(0, 1, at), solBasket([0, 1], 2, at)], TRADE).map((r) => r.attempt_id), [attempt(1)]);
+  // Malformed `legs`: anchor not legs[0], not ascending, a duplicate, out of range, summaries of another length, 6 legs.
+  const broken = [
+    {...ok, leg: 1}, {...ok, legs: [0, 2, 1, 3, 4]}, {...ok, legs: [0, 0, 1, 2, 3]}, {...ok, legs: [0, 1, 2, 3, 5]},
+    {...ok, leg_summaries: ok.leg_summaries.slice(1)}, {...ok, leg_summaries: undefined}, {...ok, legs: [0, 1, 2, 3, 4, 4]}, {...ok, legs: []}, {...ok, legs: '0,1'},
+  ];
+  for (const r of broken) assert.deepEqual(SIGNING.requestsOf([r], TRADE), [], JSON.stringify(r.legs));
+  // Legacy single-leg and Base requests pass exactly as before.
+  const legacy = [solRequest(0, 1, at), evmRequest(1, 2, at)];
+  assert.deepEqual(SIGNING.requestsOf(legacy, TRADE), legacy);
+});
+
+test('5-leg Solana basket: one wallet call, one submit, every leg moves together, per-leg outcomes settle to partial', async () => {
+  const wallet = fakeWallet();
+  const submits = [];
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
+    submit_trade_signature: (a) => { submits.push(a); return submitAnswer('signing', FIVE.map((s) => [s, 'signing'])); },
+    trade_status: (() => { const seq = ['submitted', 'partial']; return () => statusAnswer(seq.length > 1 ? seq.shift() : seq[0], [['WIF', 'SUCCESS'], ['MELANIA', 'SUCCESS'], ['TRUMP', 'REFUNDED'], ['SPX', 'SUCCESS'], ['NEARKAT', 'REFUNDED']]); })(),
+  }, {signer: wallet});
+  const out = await h.run.run(ARGS);
+  assert.equal(out.kind, 'done');
+  assert.equal(out.data.status, 'partial');
+  const rpcs = wallet.calls.filter((c) => c.body);
+  assert.equal(rpcs.length, 1, 'the person signs once');
+  assert.deepEqual(rpcs[0].body, {method: 'signTransaction', chain_type: 'solana', params: {transaction: SOL_TX, encoding: 'base64'}});
+  assert.deepEqual(submits.map((s) => [s.leg, s.attempt_id]), [[0, attempt(1)]], 'one submit, with the anchor leg');
+  assert.deepEqual(Object.keys(submits[0]).sort(), ['attempt_id', 'leg', 'signed', 'trade_id']);
+  const first = h.updates.find((u) => u.trade_id === TRADE);
+  assert.equal(first.total_legs, 5);
+  assert.deepEqual(first.send, {0: 'awaiting_signature', 1: 'awaiting_signature', 2: 'awaiting_signature', 3: 'awaiting_signature', 4: 'awaiting_signature'});
+  const wal = h.updates.filter((u) => u.step === 'wallet');
+  assert.equal(wal.length, 1);
+  assert.deepEqual([wal[0].leg, wal[0].legs], [0, ALL]);
+  const moved = h.updates.find((u) => Object.values(u.send).includes('signing'));
+  assert.deepEqual(Object.values(moved.send), ['signing', 'signing', 'signing', 'signing', 'signing'], 'all legs in one step');
+  assert.equal(moved.done_legs, 5);
+});
+
+test('5-leg basket SIGN_EXPIRED: one re-sign covers all legs (or the legs still open); a second expiry ends with every leg not sent', async () => {
+  const wallet = fakeWallet();
+  let n = 0;
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
+    submit_trade_signature: (a, t) => (++n === 1
+      ? submitAnswer('signing', FIVE.map((s) => [s, 'awaiting_signature']), {sign_requests: [solBasket(ALL, 2, T0 + t + 60_000)]})
+      : submitAnswer('signing', FIVE.map((s) => [s, 'signing']))),
+    trade_status: () => statusAnswer('success', FIVE.map((s) => [s, 'SUCCESS'])),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(h.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => [c.args.leg, c.args.attempt_id]), [[0, attempt(1)], [0, attempt(2)]]);
+  assert.equal(wallet.calls.filter((c) => c.body).length, 2, 'two signatures in all, not ten');
+
+  // Leg 2 ran past its deadline: the fresh request covers the other four, leg 2 reads not_sent.
+  let m = 0;
+  const four = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
+    submit_trade_signature: (a, t) => (++m === 1
+      ? submitAnswer('signing', FIVE.map((s, i) => [s, i === 2 ? 'not_sent' : 'awaiting_signature']), {sign_requests: [solBasket([0, 1, 3, 4], 2, T0 + t + 60_000)]})
+      : submitAnswer('signing', FIVE.map((s, i) => [s, i === 2 ? 'not_sent' : 'signing']))),
+    trade_status: () => statusAnswer('partial', FIVE.map((s, i) => [s, i === 2 ? 'FAILED' : 'SUCCESS'])),
+  });
+  assert.equal((await four.run.run(ARGS)).kind, 'done');
+  assert.equal(four.calls.filter((c) => c.name === 'submit_trade_signature').length, 2);
+  assert.deepEqual(four.updates.filter((u) => u.step === 'wallet').map((u) => u.legs), [ALL, [0, 1, 3, 4]]);
+  assert.deepEqual(Object.values(four.updates.at(-1).send), ['signing', 'signing', 'not_sent', 'signing', 'signing']);
+
+  const twice = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
+    submit_trade_signature: (a, t) => submitAnswer('signing', FIVE.map((s) => [s, 'awaiting_signature']), {sign_requests: [solBasket(ALL, 9, T0 + t + 60_000)]}),
+    trade_status: () => { throw Error('not polled'); },
+  });
+  const out = await twice.run.run(ARGS);
+  assert.deepEqual([out.kind, out.reason], ['failed', 'expired']);
+  assert.equal(twice.calls.filter((c) => c.name === 'submit_trade_signature').length, 2, 'one re-sign, not a loop');
+  assert.deepEqual(Object.values(twice.updates.at(-1).send), ['expired', 'expired', 'expired', 'expired', 'expired']);
+
+  // The refusal form: execute_trade answers the trade again with one fresh basket request.
+  let k = 0;
+  const refused = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, ++k, T0 + t + 60_000)]),
+    submit_trade_signature: (a) => (a.attempt_id === attempt(1) ? {error: 'SIGN_EXPIRED'} : submitAnswer('signing', FIVE.map((s) => [s, 'signing']))),
+    trade_status: () => statusAnswer('success', FIVE.map((s) => [s, 'SUCCESS'])),
+  });
+  assert.equal((await refused.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(refused.names().slice(0, 4), ['execute_trade', 'submit_trade_signature', 'execute_trade', 'submit_trade_signature']);
+
+  // Any other refusal: every leg of that request reads not sent.
+  const no = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
+    submit_trade_signature: () => ({error: 'SIGNATURE_INVALID'}),
+  });
+  assert.deepEqual(await no.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'not_sent']);
+  assert.deepEqual(Object.values(no.updates.at(-1).send), ['not_sent', 'not_sent', 'not_sent', 'not_sent', 'not_sent']);
+});
+
+test('basket fallback: per-leg requests (one tx did not fit) are signed one by one, as before', async () => {
+  const wallet = fakeWallet();
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME', 'PENGU'], [solBasket([0, 1], 1, T0 + t + 60_000), solBasket([2], 2, T0 + t + 60_000)]),
+    submit_trade_signature: (a) => submitAnswer('signing', [['WIF', 'signing'], ['BOME', 'signing'], ['PENGU', a.leg === 2 ? 'signing' : 'awaiting_signature']]),
+    trade_status: () => statusAnswer('success', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS'], ['PENGU', 'SUCCESS']]),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.equal(wallet.calls.filter((c) => c.body).length, 2);
+  assert.deepEqual(h.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => c.args.leg), [0, 2]);
+});
+
+test('5-leg basket, inline signing fails: the signing page opens once for the whole trade', async () => {
+  const wallet = fakeWallet({fail: Object.assign(Error('Frame ancestor is not allowed'), {code: 'FRAME_ANCESTOR'})});
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
+    submit_trade_signature: () => { throw Error('the page submits, not the card'); },
+    trade_status: (_a, t) => statusAnswer(t < 9_000 ? 'signing' : 'success', FIVE.map((s) => [s, 'SUCCESS'])),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(h.opened, [`https://chatgpt.yeet.win/sign?trade_id=${TRADE}`]);
+  assert.equal(wallet.calls.filter((c) => c.body).length, 1);
+});
+
+test('card: a 5-coin basket in one transaction shows every row "Signing…" at once, one submit, then "n of N landed"', async () => {
+  const start = withExpiry(fixture('basket-five').result, 110_000);
+  start._meta['yeet/signer'] = SIGNER_META;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const wallet = fakeWallet();
+  const rpc = wallet.rpc.bind(wallet);
+  wallet.rpc = async (id, body) => { await gate; return rpc(id, body); };
+  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+    execute_trade: () => ({structuredContent: executeAnswer(FIVE, [solBasket(ALL, 1, Date.now() + 60_000)])}),
+    submit_trade_signature: () => ({structuredContent: submitAnswer('signing', FIVE.map((s) => [s, 'sent']))}),
+    trade_status: () => ({structuredContent: statusAnswer('partial', [['WIF', 'SUCCESS'], ['MELANIA', 'SUCCESS'], ['TRUMP', 'REFUNDED'], ['SPX', 'SUCCESS'], ['NEARKAT', 'REFUNDED']])}),
+  }});
+  card.win.YeetSigner = {create: () => wallet};
+  try {
+    await card.click(card.$('button[data-role=trade]'));
+    await flush(12);
+    assert.equal(card.$$('.legs .row').length, 5);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Signing…', 'Signing…', 'Signing…', 'Signing…', 'Signing…']);
+    release();
+    await flush(12);
+    assert.deepEqual(card.calls.map((c) => c.name), ['execute_trade', 'submit_trade_signature']);
+    assert.deepEqual(card.calls[1].args.leg, 0);
+    assert.match(card.$('.yc-h .meta').textContent, /^0 of 5 landed · \d+:\d\d$/);
+    await card.fire(5000);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Landed', 'Refunded', 'Landed', 'Refunded']);
+    assert.match(card.$('.yc-h .tt').textContent, /^3 of 5 landed$/);
   } finally { await card.close(); }
 });
 

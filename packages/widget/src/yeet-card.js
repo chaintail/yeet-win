@@ -777,7 +777,7 @@ function legState(t,l,i){
   case 'INCOMPLETE_DEPOSIT':return ['Deposit short','wait','swap'];
  }
  if(s==='expired'||s==='not_sent'||s==='failed')return ['Not sent','bad','failed'];
- if(s==='awaiting_signature')return [trading.step==='wallet'&&trading.leg===i?'Signing…':'Waiting for signature','wait','sign'];
+ if(s==='awaiting_signature')return [trading.step==='wallet'&&(trading.legs?.includes(i)??trading.leg===i)?'Signing…':'Waiting for signature','wait','sign'];
  if(s==='awaiting_gas')return ['Network fee on its way','wait','send'];
  if(s==='signing')return ['Sending','wait','send'];
  if(s===undefined&&!l.origin_tx&&t.status==='signing')return ['Waiting for signature','wait','sign'];
