@@ -10,7 +10,7 @@ const LOGOS=__LOGOS__;     // {SYMBOL: data URI}: each coin's own logo (src/coin
 const SPIN=__SPIN__;
 const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow (brand/tools/outline.py)
 const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
-const Wheel=__WHEEL__(window);
+const WheelCard=__WHEELCARD__(window); // src/wheel-card.js: the daily and lucky wheel card
 const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over src/vendor/wallet-request.mjs
 const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
 const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer';
@@ -37,7 +37,7 @@ let back=null;             // the holdings a basket was opened from, for the Bac
 let shareOpen=false,shareSay=null,lastKind=null,prevKeys=new Map();
 let roster=null;           // {proposal_id,symbols}: every coin of the YEET basket, also those stepped to 0 parts
 let hold=null;             // {title,text}: why the stepped parts can't be quoted yet (a coin under the minimum, or no parts)
-let wheel=null,wheelBox=null,spinBusy=false,spinLanding=null,spinRecalled=false;
+let spinBusy=false,spinRecalled=false,luckyData=null,homeStack=null;
 spinWon=VIEW==='home'&&state.spin?state.spin:null;
 let expiryTimer=null,pollTimer=null,polls=0,pollFailures=0,lastKey=null,lastHeight=-1,heightFrame=null;
 
@@ -73,8 +73,7 @@ async function openLink(url){
 // Widget state holds only what survives a reload: the view and the last trade id. Never a code.
 function readState(){const s=window.openai?.widgetState;return s&&s.version===1&&s.view===VIEW?{version:1,view:VIEW,...(typeof s.trade_id==='string'&&TRADE_ID.test(s.trade_id)?{trade_id:s.trade_id}:{}),...(typeof s.proposal_id==='string'&&PROPOSAL_ID.test(s.proposal_id)?{proposal_id:s.proposal_id}:{}),...(spinToday(s.spin)?{spin:spinToday(s.spin)}:{})}:{version:1,view:VIEW}}
 // Today's spin, kept so a reopened card shows it at rest instead of offering another. Gone once next_spin_at passes.
-function spinToday(v){return v&&Number.isInteger(v.xp_won)&&Number.isInteger(v.total)&&Number.isInteger(v.streak_days)&&typeof v.next_spin_at==='string'&&Date.parse(v.next_spin_at)>Date.now()?{xp_won:v.xp_won,total:v.total,streak_days:v.streak_days,next_spin_at:v.next_spin_at,
- ...(Number.isInteger(v.draw_xp)&&Number.isInteger(v.streak_xp)?{draw_xp:v.draw_xp,streak_xp:v.streak_xp}:{})}:null}
+function spinToday(v){const s=WheelCard.logic.normalizeSpin(v);return s&&Date.parse(s.next_spin_at)>Date.now()?s:null}
 function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{window.openai?.setWidgetState?.(state)}catch{/* The card still works without persistence. */}}
 function reportHeight(){if(heightFrame!==null)return;heightFrame=window.requestAnimationFrame(()=>{heightFrame=null;const h=Math.ceil(root.getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;if(window.parent!==window)notify('ui/notifications/size-changed',{height:h});try{window.openai?.notifyIntrinsicHeight?.(h)}catch{/* optional */}}})}
 function applyInsets(insets){if(!insets)return;for(const edge of ['top','right','bottom','left']){const v=insets[edge];document.documentElement.style.setProperty(`--host-${edge}`,`${typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0}px`)}}
@@ -113,6 +112,7 @@ function kindOf(d){
  if(d.wallets&&typeof d.ready==='string')return 'home';
  if(d.solana&&d.base&&has(d,'priced_at'))return 'portfolio';
  if(Array.isArray(d.rows)&&d.me)return 'leaderboard';
+ if(WheelCard.logic.normalizeLucky(d))return 'lucky';
  if(Number.isInteger(d.xp_won))return 'spin';
  return null;
 }
@@ -136,7 +136,17 @@ function show(data,meta){
  }
  if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. This is the new quote.';return show(data.requote,meta)}
  if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status))poll(POLL_MS);else window.clearTimeout(pollTimer)}
- if(kind==='spin'){spinWon=data;saveState({spin:spinToday(data)??undefined});if(current?.kind==='home'){const x=current.data.xp||{};const m=x.next_streak_milestone&&x.next_streak_milestone.days>data.streak_days?x.next_streak_milestone:null;current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:false,next_streak_milestone:m}};render();return}}
+ if(kind==='lucky')luckyData=data;
+ if(kind==='spin'){
+  spinWon=data;saveState({spin:spinToday(data)??undefined});
+  if(current?.kind==='home'){
+   const x=current.data.xp||{};const m=x.next_streak_milestone&&x.next_streak_milestone.days>data.streak_days?x.next_streak_milestone:null;
+   const left=Number.isInteger(data.spins_available)?data.spins_available:0;
+   current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:left>0,spins_available:left,extra_spin_reason:data.extra_spin_reason??null,
+    ...(Array.isArray(data.stamps)?{stamps:data.stamps}:{}),...(Number.isInteger(data.sets_completed)?{sets_completed:data.sets_completed}:{}),next_streak_milestone:m}};
+   render();return;
+  }
+ }
  if(kind!=='basket'&&kind!=='receipt'){confirm=null;window.clearTimeout(expiryTimer)}
  if(kind!=='receipt')note=kind==='basket'?note:null;
  if(kind!=='basket')back=null;
@@ -416,59 +426,39 @@ async function fromHolding(tool,args,button){
 const skeet=(symbol,button)=>fromHolding('skeet_propose',{legs:[{symbol,percent:100}]},button);
 const yeetMore=(symbol,button)=>fromHolding('yeet_propose',{amount_usdc:MORE_USDC,legs:[{symbol,parts:1}]},button);
 function goBack(){if(!back||busy)return;current=back;back=null;draft=null;amountDraft=null;hold=null;note=null;inlineError=null;window.clearTimeout(expiryTimer);render()}
-// ---- Daily spin: the wheel starts on the tap, the server draws, the wheel lands on the slice it names --------
-// Marlin's wheel colours: volt, ultra, night and cloud, round the wheel in that order.
-const WHEEL_COLORS=[{color:'#6A48FF',deep:'#4A2BE0',ink:'#ffffff'},{color:'#1D1947',deep:'#09071C',ink:'#E5FF3C'},{color:'#F4F2FF',deep:'#D3CDF2',ink:'#6A48FF'},
- {color:'#E5FF3C',deep:'#CFEA1F',ink:'#09071C'}];
-const WHEEL_TOP={color:'#E5FF3C',deep:'#CFEA1F',ink:'#09071C'};
-/** One slice per base + bonus value from the contract, small and large alternating round the wheel; tier 0..5 by size. */
-const SLICES=(()=>{
- const base=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
- const xp=[...new Set((Array.isArray(SPIN?.bonus_xp)?SPIN.bonus_xp:[]).filter(Number.isInteger).map(b=>base+b))].sort((a,b)=>a-b);
- if(xp.length<2)return [];
- const order=[];for(let lo=0,hi=xp.length-1;lo<=hi;lo+=1,hi-=1){order.push(xp[lo]);if(hi!==lo)order.push(xp[hi])}
- let k=0;
- return order.map(v=>{const rank=xp.indexOf(v);const tier=Math.round(rank*5/(xp.length-1));const top=rank===xp.length-1;
-  return {xp:v,label:`+${v}`,sub:'XP',tier,...(top?WHEEL_TOP:WHEEL_COLORS[k++%WHEEL_COLORS.length])}});
-})();
-/** The slice for a spin: the server's parts when present (base + draw_xp on the wheel, streak_xp shown apart);
- * otherwise base + bonus, or that plus the fixed streak bonus, else the nearest value. */
-function sliceFor(spin){
- const xpWon=spin.xp_won;
- if(Number.isInteger(spin.draw_xp)&&Number.isInteger(spin.streak_xp)){
-  const base=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
-  const i=SLICES.findIndex(c=>c.xp===base+spin.draw_xp);if(i>=0)return {slice:i,streak:spin.streak_xp};
- }
- let i=SLICES.findIndex(c=>c.xp===xpWon);if(i>=0)return {slice:i,streak:0};
- const bonus=Number.isInteger(SPIN?.streak_bonus_xp)?SPIN.streak_bonus_xp:0;
- i=SLICES.findIndex(c=>c.xp===xpWon-bonus);if(bonus&&i>=0)return {slice:i,streak:bonus};
- i=0;SLICES.forEach((c,k)=>{if(Math.abs(c.xp-xpWon)<Math.abs(SLICES[i].xp-xpWon))i=k});return {slice:i,streak:0};
+// ---- Daily spin: the wheel card (src/wheel-card.js). It starts on the tap of its hub, the server draws, it lands on the coin it names ----
+const BASE_XP=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
+/** The catalog's coins, for a wheel drawn before the server has named one (an older home block without stamps). */
+const CATALOG=Object.keys(COINS).filter(s=>s!=='USDC');
+let wcard=null;
+const spinsLeft=x=>Number.isInteger(x?.spins_available)?x.spins_available:x?.spin_available===true?1:0;
+function wheelCard(){
+ if(wcard)return wcard;
+ wcard=WheelCard.createWheelCard({el,svg,cv,button,use,coinName,REDUCED,logo:s=>s&&Object.hasOwn(LOGOS,s)?LOGOS[s]:null},{
+  canCall,
+  busy(on){spinBusy=on;if(on)note=null;render()},
+  async spin(mode){
+   const lucky=mode==='lucky';
+   let u;try{u=unwrap(await callTool(lucky?'lucky_spin':'daily_spin',lucky?{lucky_id:luckyData?.lucky?.lucky_id}:{}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
+   const k=kindOf(u.data);
+   if(k===(lucky?'lucky':'spin'))return {data:u.data};
+   return {error:typeof u.data?.error==='string'&&Object.hasOwn(ERRORS,u.data.error)?u.data.error:'TEMPORARILY_UNAVAILABLE'};
+  },
+  landed(data){spinBusy=false;show(data,null)},
+  failed(code){spinBusy=false;note=ERRORS[code]?.[0]??ERRORS.TEMPORARILY_UNAVAILABLE[0];render()},
+  // The lucky wheel's offer opens a normal YEET quote for the landed coin; the trade itself is the basket's tap.
+  yeet(offer,b){fromHolding('yeet_propose',{amount_usdc:offer.amount_usdc,legs:[{symbol:offer.coin,parts:1}],lucky_id:offer.lucky_id},b)},
+ });
+ return wcard;
 }
-const canWheel=()=>SLICES.length>=2&&typeof window.requestAnimationFrame==='function';
-/** The wheel lives across renders: render() moves the same node, so the motion never restarts. */
-function wheelNode(won){
- if(!wheel){
-  wheelBox=el('div','spin-wheel');
-  const at=won?sliceFor(won).slice:null;
-  try{wheel=Wheel.createWheel(wheelBox,{slices:SLICES,labels:'across',restSlice:at,won:!!won,canSpin:()=>canCall()&&!spinBusy&&!spinWon,onSpin:startSpin,onStopped:wheelStopped})}
-  catch{wheelBox=null;return null}
-  if(won)wheel.setHub(`+${won.xp_won}`,'XP');
- }
- return wheelBox;
+/** The wheel card for what the card holds now: the home xp block, today's last spin, a lucky wheel. */
+function wheelSection(xp){
+ const w=wheelCard();
+ w.sync(WheelCard.logic.modelOf({xp,spin:spinWon,lucky:luckyData,busy:spinBusy,base:BASE_XP,streakBonus:SPIN?.streak_bonus_xp,fallbackCoins:CATALOG,note}));
+ return w.node;
 }
-async function startSpin(v0,windup){
- if(spinBusy||spinWon||!canCall()||!wheel||!wheel.start(v0,windup))return;
- spinBusy=true;note=null;wheel.setEnabled(false);wheel.setHub('','');render();
- let u;try{u=unwrap(await callTool('daily_spin',{}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
- if(kindOf(u.data)==='spin'){spinLanding=u.data;wheel.land(sliceFor(u.data).slice);return}
- wheel.abort();spinBusy=false;wheel.setHub('SPIN','');wheel.setEnabled(true);
- note=ERRORS[u.data?.error]?.[0]??ERRORS.TEMPORARILY_UNAVAILABLE[0];render();
-}
-function wheelStopped(){
- const d=spinLanding;if(!d)return;spinLanding=null;spinBusy=false;
- wheel.setHub(`+${d.xp_won}`,'XP');show(d,null);
-}
-// A reopened home card whose spin is used up: the server returns today's spin again, shown at rest.
+// A reopened home card whose spins are used up: the server returns today's latest spin again, shown at rest.
+// With a spin left, daily_spin would use it, so it is only called on a deliberate spin.
 async function recallSpin(){
  if(spinRecalled||spinWon||!canCall())return;spinRecalled=true;
  let u;try{u=unwrap(await callTool('daily_spin',{}))}catch{return}
@@ -883,42 +873,6 @@ function renderReceipt(t){
  return c;
 }
 const READY={ready:['Ready to YEET','ok'],needs_signer:['Finish wallet set-up','wait'],needs_funds:['Add USDC on Base','wait'],paused:['Trading paused','bad']};
-/** XP, the streak chip and one square per day up to the next streak bonus (seven days when none is ahead). */
-function streakBox(xp){
- const box=mark(el('div','xpbox'),'xpbox');const top=el('div','top');
- const total=mark(el('span','xpnum num',`${xp.total.toLocaleString('en-US')} XP`),'xpnum',true);top.append(total);
- const days=Number.isInteger(xp.streak_days)?xp.streak_days:0;
- if(days>0){const chip=mark(el('span','stchip'),'stchip',true);chip.append(use('i-flame'),document.createTextNode(`${days}-day streak`));top.append(chip)}
- box.append(top);
- const m=xp.next_streak_milestone;const ahead=m&&Number.isInteger(m.days)&&Number.isInteger(m.xp)&&m.days>days&&m.xp>0;
- const slots=ahead&&m.days<=10?m.days:7,first=ahead&&m.days<=10?1:Math.max(1,days-(xp.spin_available?5:6));
- const strip=el('div','days');strip.setAttribute('aria-hidden','true');
- for(let d=first;d<first+slots;d+=1){
-  const on=d<=days,today=d===days+1&&xp.spin_available===true,goal=ahead&&d===m.days;
-  const cell=el('div',`dd${on?' on':''}${today?' today':''}${goal?' goal':''}`);const sq=el('i');if(on)sq.append(use('i-flame'));
-  cell.append(sq,document.createTextNode(goal?`+${m.xp}`:String(d)));strip.append(cell);
- }
- box.append(strip);
- if(ahead)box.append(el('span','streak next',`Day ${m.days}: +${m.xp} XP streak bonus`));
- return box;
-}
-/** Marlin's wheel card around the cards' own wheel. The Spin button taps the wheel's hub, so the wheel spins its own way. */
-function spinCard(days){
- const won=spinWon;const node=wheelNode(won);if(!node)return null;
- const c=card('wheel-card spin','Daily spin',Number.isInteger(days)&&days>0?`Day ${days}`:null);mark(c,'spin');
- const wc=el('div','wc');const side=el('div','wc-side');
- if(won){
-  const b=button('yeet md wide spent',`+${won.xp_won} XP`,null,'i-wheel');b.disabled=true;b.dataset.role='spin';side.append(b);
-  const s=sliceFor(won);if(s.streak)side.append(el('div','next',`Includes a ${s.streak} XP streak bonus`));
-  const next=clock(won.next_spin_at);side.append(el('div','next',next?`Next spin after ${next}`:'One spin a day.'));
- }else{
-  const b=button('yeet md wide run cta','Spin',()=>wheelBox?.querySelector('.wheel-hub')?.click(),'i-wheel');b.disabled=spinBusy||!canCall();b.dataset.role='spin';side.append(b);
-  side.append(el('div','next',spinBusy?'Spinning…':'One spin a day.'));
- }
- const snd=button('ghost xs',wheel.sound.on?'Sound on':'Sound off',()=>{wheel.sound.set(!wheel.sound.on);render()});snd.classList.add('sound');snd.setAttribute('aria-pressed',String(wheel.sound.on));side.append(snd);
- wheel.setEnabled(!spinBusy);wc.append(node,side);c.append(wc);
- return c;
-}
 function renderHome(h){
  const c=card('home',null,null);const [label,tone]=READY[h.ready]??['Checking…','wait'];
  const hd=mark(el('div','yc-h'),'head',true);const logo=el('h1','home-logo');logo.append(el('span','sr','YEET'),brandMark('logo','wordmark'));hd.append(logo,el('span',`meta stat ${tone}`,label));c.append(hd);
@@ -927,26 +881,23 @@ function renderHome(h){
  const base=mark(el('div','prow usdc'),'row:base');base.append(cv('USDC'));{const nm=el('div','nm');nm.append(el('div','tk','USDC on Base'));const v=el('div','vline');v.append(el('span','pct',shortAddr(h.wallets?.base?.address)));nm.append(v);base.append(nm,el('span'))}
  const sol=mark(el('div','prow'),'row:sol');sol.append(cv('SOL'));{const nm=el('div','nm');nm.append(el('div','tk','Solana wallet'));const v=el('div','vline');v.append(el('span','pct',shortAddr(h.wallets?.solana?.address)));nm.append(v);sol.append(nm,el('span','next','Coins land here'))}
  list.append(base,sol);list.style.marginBottom='12px';c.append(list);
- if(h.xp&&Number.isInteger(h.xp.total))c.append(streakBox(h.xp));
  const fund=h.ready==='needs_funds'?fundUrl(h.fund_url):null;
  if(fund)c.append(fundButton(fund));
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
  if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const x=el('span',`chip ${w.pct>=0?'up':'dn'}`);x.append(cv(w.symbol),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(x)}c.append(box)}
- if(note)c.append(noteLine(note));
  const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));c.append(say);
- let spin=null;
- if(h.xp&&Number.isInteger(h.xp.total)&&canWheel()&&(spinWon||spinBusy||(h.xp.spin_available&&canCall())))spin=spinCard(h.xp.streak_days);
- else if(spinWon)c.append(mark(el('p','ok-line',`+${spinWon.xp_won} XP from today’s spin`),'xp',true));
- if(h.xp&&h.xp.spin_available===false&&!spinWon&&canCall())recallSpin();
- if(!spin)return c;
- const stack=el('div','stack');stack.append(c,spin);return stack;
+ // XP, streak, stamps and the daily spin live on the wheel card under the home card.
+ const xp=h.xp&&Number.isInteger(h.xp.total)?h.xp:null;
+ if(!xp){if(note)c.append(noteLine(note));return c}
+ if(spinsLeft(xp)===0&&!spinWon&&!spinBusy)recallSpin();
+ // One stack across renders: the home card is swapped, the wheel card stays put, so its motion never restarts.
+ const w=wheelSection(xp);if(!homeStack)homeStack=el('div','stack');
+ if(homeStack.firstChild&&homeStack.firstChild!==w)homeStack.firstChild.replaceWith(c);else homeStack.prepend(c);
+ if(w.parentNode!==homeStack)homeStack.append(w);
+ return homeStack;
 }
-function renderSpin(s){
- const spin=canWheel()?spinCard(s.streak_days):null;
- if(spin){spin.append(noteLine(`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));return spin}
- const c=card('spin','Daily spin',`Day ${s.streak_days}`);c.append(el('p','spin-won',`+${s.xp_won} XP`));const next=clock(s.next_spin_at);if(next)c.append(el('p','next',`Next spin after ${next}`));
- c.append(noteLine(`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));return c;
-}
+function renderSpin(){return wheelSection(null)}
+function renderLucky(){return wheelSection(null)}
 function renderPortfolio(d){
  const when=clock(d.priced_at);const c=card('portfolio','Your bag',when?`Prices ${when}`:'Live');
  const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.total_usd)??'—'),'total',true));c.append(tot);
@@ -1019,13 +970,14 @@ function entrance(node){
  node.querySelectorAll('[data-count-to]').forEach((n,i)=>{const to=Number(n.dataset.countTo);const pre=n.textContent.startsWith('+')?'+':'';window.setTimeout(()=>windup(n,to,{pre,dur:900}),500+i*70)});
 }
 let lockTimer=null;
+const WHEEL_KINDS=new Set(['spin','lucky']);
 function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
   node=current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
-   :renderError(current.data,current.proposal_id);
+   :current.kind==='lucky'?renderLucky(current.data):renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
  if(kind!=='basket')basketUi=null;
  if(kind!=='receipt')settleUi=null;
@@ -1034,7 +986,8 @@ function render(){
  const moving=!REDUCED&&!!old&&old.getBoundingClientRect().height>0;
  const keys=new Map([...node.querySelectorAll('[data-k]')].map(n=>[n.dataset.k,n.textContent]));
  const cards=node.matches('.yc')?[node]:[...node.children].filter(n=>n.matches('.yc'));
- const entering=kind!==lastKind;
+ // The wheel card is one node across renders: from the lucky wheel to its bonus spin it stays, it does not arrive again.
+ const entering=kind!==lastKind&&!(WHEEL_KINDS.has(kind)&&WHEEL_KINDS.has(lastKind));
  if(entering){
   cards.forEach((c,i)=>{c.classList.add('ar','in');c.style.setProperty('--d',`${i*85}ms`)});
   if(moving){const g=copyOf(old,'outgoing');ghosts.push(g);fadeOut(g,[{opacity:1,transform:'none'},{opacity:0,transform:'translate3d(56px,-16px,0)'}])}
@@ -1044,9 +997,11 @@ function render(){
   for(const n of node.querySelectorAll('.num[data-k]')){const k=n.dataset.k;if(prevKeys.has(k)&&prevKeys.get(k)!==n.textContent){const a=numIn(prevKeys.get(k)),b=numIn(n.textContent);pulse(n,Number.isFinite(a)&&Number.isFinite(b)?Math.sign(b-a):0)}}
  }
  lastKind=kind;prevKeys=keys;
- root.replaceChildren(node,...ghosts);reportHeight();
+ // A node that is already in place stays in place (re-inserting it would restart its CSS animations).
+ if(node.parentNode===root){for(const ch of [...root.children])if(ch!==node&&!ghosts.includes(ch))ch.remove();for(const g of ghosts)if(g.parentNode!==root)root.append(g)}
+ else root.replaceChildren(node,...ghosts);
+ reportHeight();
  if(entering)entrance(node);
- if(wheel&&wheelBox?.isConnected)wheel.relayout();
  window.clearInterval(lockTimer);lockTimer=null;
  if(basketUi?.lock)lockTimer=window.setInterval(()=>{if(!basketUi?.lock?.s.isConnected){window.clearInterval(lockTimer);return}paintLock(basketUi.lock)},1000);
  else if(settleUi)lockTimer=window.setInterval(()=>{if(!settleUi?.meta.isConnected){window.clearInterval(lockTimer);return}paintSettle(settleUi)},1000);

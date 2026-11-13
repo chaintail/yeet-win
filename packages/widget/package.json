@@ -13,7 +13,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "node --check src/yeet-card.js && node --check src/win-code.js && node --check src/trade-signing.js && node --check signer/yeet-signer.js && node --check build.mjs",
+    "typecheck": "node --check src/yeet-card.js && node --check src/wheel-card.js && node --check src/win-code.js && node --check src/trade-signing.js && node --check signer/yeet-signer.js && node --check build.mjs",
     "test": "node build.mjs && node --test test/*.test.mjs",
     "preview": "node scripts/render-fixtures.mjs",
     "test:summary": "node scripts/test-summary.mjs",

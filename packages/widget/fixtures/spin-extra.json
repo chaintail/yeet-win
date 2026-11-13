@@ -1,0 +1,152 @@
+{
+  "tool": "daily_spin",
+  "result": {
+    "structuredContent": {
+      "xp_won": 29,
+      "draw_xp": 24,
+      "streak_xp": 0,
+      "total": 1336,
+      "streak_days": 7,
+      "next_spin_at": "2026-11-14T00:00:00Z",
+      "wheel": [
+        {
+          "coin": "SOL",
+          "xp": 15
+        },
+        {
+          "coin": "WIF",
+          "xp": 9
+        },
+        {
+          "coin": "BOME",
+          "xp": 24
+        },
+        {
+          "coin": "TRUMP",
+          "xp": 0
+        },
+        {
+          "coin": "PENGU",
+          "xp": 40
+        },
+        {
+          "coin": "MELANIA",
+          "xp": 5
+        },
+        {
+          "coin": "SPX",
+          "xp": 12
+        },
+        {
+          "coin": "TURBO",
+          "xp": 2
+        },
+        {
+          "coin": "LOUD",
+          "xp": 31
+        },
+        {
+          "coin": "NEARKAT",
+          "xp": 19
+        }
+      ],
+      "slice": 2,
+      "stamp": {
+        "coin": "BOME",
+        "count_after": 7,
+        "slots": 7,
+        "card": 1,
+        "filled": 7,
+        "set_completed": true
+      },
+      "set_bonus_xp": 30,
+      "stamps": [
+        {
+          "coin": "SOL",
+          "count": 2,
+          "slots": 7,
+          "card": 1,
+          "progress": 2,
+          "complete": false
+        },
+        {
+          "coin": "WIF",
+          "count": 2,
+          "slots": 7,
+          "card": 1,
+          "progress": 2,
+          "complete": false
+        },
+        {
+          "coin": "BOME",
+          "count": 7,
+          "slots": 7,
+          "card": 2,
+          "progress": 0,
+          "complete": true
+        },
+        {
+          "coin": "TRUMP",
+          "count": 0,
+          "slots": 7,
+          "card": 1,
+          "progress": 0,
+          "complete": false
+        },
+        {
+          "coin": "PENGU",
+          "count": 6,
+          "slots": 7,
+          "card": 1,
+          "progress": 6,
+          "complete": false
+        },
+        {
+          "coin": "MELANIA",
+          "count": 1,
+          "slots": 7,
+          "card": 1,
+          "progress": 1,
+          "complete": false
+        },
+        {
+          "coin": "SPX",
+          "count": 9,
+          "slots": 7,
+          "card": 2,
+          "progress": 2,
+          "complete": true
+        },
+        {
+          "coin": "TURBO",
+          "count": 0,
+          "slots": 7,
+          "card": 1,
+          "progress": 0,
+          "complete": false
+        },
+        {
+          "coin": "LOUD",
+          "count": 3,
+          "slots": 7,
+          "card": 1,
+          "progress": 3,
+          "complete": false
+        },
+        {
+          "coin": "NEARKAT",
+          "count": 1,
+          "slots": 7,
+          "card": 1,
+          "progress": 1,
+          "complete": false
+        }
+      ],
+      "sets_completed": 2,
+      "spin_kind": "extra",
+      "spin_reason": "streak_milestone",
+      "spins_available": 0,
+      "extra_spin_reason": null
+    }
+  }
+}
