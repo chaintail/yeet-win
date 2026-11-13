@@ -21,6 +21,8 @@
 <link rel="stylesheet" href="/tokens.css?v=8">
 <link rel="stylesheet" href="/ui.css?v=8">
 <link rel="stylesheet" href="/pages.css?v=8">
+<script src="/shatter.js?v=8" defer></script>
+<script src="/privacy-intro.js?v=8"></script>
 </head>
 <body>
 <div class="page-ground" aria-hidden="true"></div>
@@ -31,48 +33,102 @@
 </header>
 
 <main class="doc">
-  <h1>Privacy Policy</h1>
+  <h1>YEET Privacy Policy</h1>
   <p class="updated">Last updated: November 13, 2026</p>
+  <p class="kidding" id="kidding">Just kidding. We take your privacy seriously.</p>
 
-  <p>YEET lets you trade meme coins from inside ChatGPT. It is operated by Chaintail (“we”). This page says what we collect, why, and who else handles it.</p>
+  <h2 id="the-short-version">The short version</h2>
+  <ol>
+    <li>We collect what we need to run YEET: your sign-in details, wallet addresses, trades, Rewards activity and how you use the Service.</li>
+    <li>We use it to operate, secure, personalise, improve and grow YEET, and to build new features.</li>
+    <li>We share it with service providers and partners, including OpenAI, Privy, NEAR Intents, blockchain networks and Cloudflare.</li>
+    <li>Your public profile and anything on a blockchain can be seen by others. We cannot delete blockchain records.</li>
+    <li>YEET is for adults 18 and over. Your rights depend on where you live. Contact us at <a href="https://yeet.win">the contact link on yeet.win</a>.</li>
+  </ol>
 
-  <h2>What we collect</h2>
+  <h2 id="section-1">1. Who we are</h2>
+  <p>YEET (yeet.win) is operated by Chaintail Labs Inc. (“we”, “us”). This policy covers YEET’s websites, the YEET app and tools inside ChatGPT, and any related or future features and services (the “Service”). Our Terms and Conditions (the “Terms”) also apply. We do not hold your funds, but we do hold some information about you.</p>
+
+  <h2 id="section-2">2. Information we collect</h2>
+  <p>We may collect information you give us, information created when you use the Service, and information from providers and public blockchains, including:</p>
+  <p><strong>Account information.</strong> Your email address, account identifiers and sign-in records. If you sign in with Google, basic details such as your name, email and profile image. Sign-in is handled by Privy, which shares these with us.</p>
+  <p><strong>Wallet information.</strong> The public addresses and networks of your embedded wallets and any wallets you connect. We never receive your private keys.</p>
+  <p><strong>Trading information.</strong> Trade requests, tokens and amounts, quotes, routing details, confirmations, transaction identifiers, status and fees, including fees we pay for you and failed, partial or refunded trades.</p>
+  <p><strong>Public on-chain data.</strong> Balances, transfers and transaction history linked to your wallet addresses.</p>
+  <p><strong>Messages to YEET tools.</strong> The messages and inputs ChatGPT sends to YEET tools on your behalf, and our responses. We do not receive your other ChatGPT conversations.</p>
+  <p><strong>Rewards information.</strong> XP, daily streaks, daily wheel results, collectible stamps, leaderboard rank, your chosen username, referral codes and activity, and share images. We call these features “Rewards”, as the Terms do.</p>
+  <p><strong>Device and usage information.</strong> IP address, browser, device and operating system, session identifiers, approximate region derived from IP address, features used, timestamps, errors, security events and logs.</p>
+  <p><strong>Cookies and local storage.</strong> See section 6.</p>
+  <p><strong>Support messages.</strong> Messages and attachments you send us, feedback and our replies.</p>
+  <p><strong>Payment information.</strong> Card on-ramp providers collect your payment details directly under their own policies. We may receive order status, amount and references needed to link funding to your wallet.</p>
+  <p>We may also receive information from partners, analytics providers and public sources, and combine it with what we hold.</p>
+
+  <h2 id="section-3">3. How we use information</h2>
+  <p>We may use information to:</p>
   <ul>
-    <li><strong>Your account.</strong> A YEET account id, created the first time you sign in.</li>
-    <li><strong>Your wallets.</strong> The public addresses of the wallets created for you at sign-in (Base and Solana).</li>
-    <li><strong>Your trades.</strong> The trades ChatGPT proposes for you, the quotes, and a receipt for each trade you send, including its on-chain transaction ids.</li>
-    <li><strong>Game data.</strong> Your XP, streak and daily spins, and your place on the leaderboard. The leaderboard shows a generated name, not your email, wallet or sign-in id.</li>
-    <li><strong>Your choices.</strong> The agreements you accept when you connect YEET, the access you give ChatGPT, and whether you want product emails.</li>
+    <li>provide and operate the Service, including sign-in, wallets, quotes and trades;</li>
+    <li>route and track transactions, and pay network fees for you where we offer this;</li>
+    <li>run Rewards, leaderboards, referrals and share images;</li>
+    <li>personalise the Service;</li>
+    <li>understand usage, measure campaigns, conduct research, and improve and develop products and features;</li>
+    <li>send service messages, and updates, promotions and partner offers where permitted;</li>
+    <li>detect and prevent fraud, abuse and security issues;</li>
+    <li>enforce the Terms, resolve disputes, keep records and comply with law; and</li>
+    <li>any other purpose we describe when we collect it, or with your consent.</li>
   </ul>
-  <p>Sign-in itself is handled by Privy. Privy holds your sign-in details (for example the email of your Google or Apple account, or your X or Telegram handle) and secures your wallet keys.</p>
+  <p>We may combine account, usage and public blockchain information for these purposes. We may create aggregated or de-identified data and use it for any purpose.</p>
+  <p>Where the law requires a legal basis, we rely on providing the Service you request, legal obligations, consent, or our legitimate interests such as security, improvement and running our business, balanced against your rights.</p>
 
-  <h2>Why we use it</h2>
+  <h2 id="section-4">4. How we share information</h2>
+  <p>We may share information with:</p>
   <ul>
-    <li>To sign you in and show you your wallets, coins, trades and XP.</li>
-    <li>To get prices, send the trades you tap, and track them until they finish.</li>
-    <li>To enforce per-trade and daily limits and keep the service safe.</li>
-    <li>To send you product emails, only if you ticked that box. You can change your mind at any time.</li>
+    <li><strong>OpenAI</strong>, which provides ChatGPT. OpenAI processes your conversations, including requests to YEET tools and our responses, under its own terms and privacy policy.</li>
+    <li><strong>Privy, a Stripe company</strong>, which provides sign-in and embedded wallets on Base and Solana.</li>
+    <li><strong>NEAR Intents (1Click) and third-party solvers</strong>, which quote, route and settle swaps. They receive what is needed to fill a trade, such as addresses, assets and amounts.</li>
+    <li><strong>Blockchain networks and RPC providers</strong>, which read network data and publish transactions.</li>
+    <li><strong>Cloudflare</strong>, which provides hosting, networking and security.</li>
+    <li><strong>Card on-ramp providers</strong>, when you fund with a card.</li>
+    <li><strong>Other service providers and partners</strong> that help us host, analyse, support or promote the Service, or offer joint features, referrals and promotions.</li>
+    <li><strong>The public</strong>, as described in section 5.</li>
+    <li><strong>Advisers, authorities and others</strong> where we believe it is required by law or needed to protect rights, safety or property.</li>
+    <li><strong>A buyer or successor</strong> in a merger, acquisition, financing, reorganisation or sale of assets.</li>
+    <li><strong>Anyone else</strong> with your consent or at your direction.</li>
   </ul>
-  <p>We do not sell your personal data.</p>
+  <p>Providers may process information for us or for their own purposes under their own policies. We are not responsible for their practices.</p>
 
-  <h2>Who else processes it</h2>
+  <h2 id="section-5">5. Public information and blockchain data</h2>
+  <p>Your username, XP, streaks, rank, stamps and share images may be shown to anyone. Referral codes and share images may link back to you.</p>
+  <p>Blockchain transactions and wallet addresses are public and permanent. Others may copy, analyse or link them to you. We cannot edit or delete on-chain data. Closing your account does not remove blockchain records or copies held by others.</p>
+
+  <h2 id="section-6">6. Cookies and local storage</h2>
+  <p>We and our providers may use cookies, local storage and similar technologies to keep you signed in, remember preferences, secure the Service, analyse usage and measure referrals. Where the law requires, we ask consent for optional ones. You can clear or block them in your browser, but parts of the Service may stop working.</p>
+
+  <h2 id="section-7">7. Retention</h2>
+  <p>We keep information as long as needed for the purposes in this policy, including legal, accounting, security and dispute needs. Deleted information may remain in backups for a time. We may keep aggregated or de-identified data indefinitely.</p>
+
+  <h2 id="section-8">8. International transfers</h2>
+  <p>We and our providers may process information in the United States and other countries with different data protection laws. Where required, we use recognised safeguards, such as approved contract terms. Contact us for details.</p>
+
+  <h2 id="section-9">9. Security</h2>
+  <p>We use reasonable measures to protect information. No system is fully secure, and we cannot guarantee security. You are responsible for your devices, sign-in methods and wallet access.</p>
+
+  <h2 id="section-10">10. Children</h2>
+  <p>The Service is only for people 18 and over. We do not knowingly collect information from anyone under 18. If you believe a child has given us information, contact us and we will take steps to delete it.</p>
+
+  <h2 id="section-11">11. Your choices and rights</h2>
   <ul>
-    <li><strong>Privy</strong> runs sign-in (Google, Apple, X or Telegram, as enabled) and creates and secures your embedded wallet.</li>
-    <li><strong>NEAR Intents (1Click) and its solvers</strong> receive what is needed to quote and carry out a swap: amounts, coins and wallet addresses.</li>
-    <li><strong>Public blockchains.</strong> Every trade is a transaction on public chains (Base, NEAR, Solana). Anyone can see it, and it cannot be deleted.</li>
-    <li><strong>OpenAI, through ChatGPT,</strong> receives what YEET returns to it while you use YEET in a chat: your wallets, coins, trades, prices and XP. OpenAI’s own privacy policy covers what ChatGPT does with it.</li>
-    <li><strong>Cloudflare</strong> sits in front of our servers and carries the traffic to and from them.</li>
+    <li><strong>Marketing.</strong> You can opt out of promotional messages at any time. We may still send service messages.</li>
+    <li><strong>Cookies.</strong> See section 6.</li>
+    <li><strong>ChatGPT.</strong> You can remove the YEET app from ChatGPT at any time. OpenAI’s controls govern your conversations.</li>
+    <li><strong>Legal rights.</strong> Depending on where you live, you may have the right to access, correct, delete or get a copy of your information; to object to or restrict certain uses; to withdraw consent; or to opt out of qualifying sales, sharing or targeted advertising. You may also complain to your data protection authority.</li>
   </ul>
+  <p>To make a request, contact us at <a href="https://yeet.win">the contact link on yeet.win</a>. We may need to verify your identity, and we will explain any legal limits. On-chain data cannot be changed.</p>
 
-  <h2>How long we keep it</h2>
-  <p>We keep your data while your account exists and delete it when you ask us to, except what is already on public blockchains.</p>
+  <h2 id="section-12">12. Changes to this policy</h2>
+  <p>We may change this policy by posting a new version with a new “Last updated” date. Changes take effect when posted. Where the law requires, we will give extra notice or ask for consent. If you keep using the Service, the new version applies.</p>
 
-  <h2>Your choices and deletion</h2>
-  <p>You can remove YEET from ChatGPT at any time in ChatGPT’s connector settings. To see, correct or delete your data, or to stop product emails, reach us through <a href="https://yeet.win">yeet.win</a>. Your wallet and anything in it stay yours; move your coins out before you ask us to delete your account.</p>
-
-  <h2>Changes</h2>
-  <p>If this policy changes, we will update this page and the date at the top.</p>
-  <!-- OWNER: add legal entity name and contact email -->
+  <h2 id="section-13">13. Contact</h2>
+  <p>Questions or requests: <a href="https://yeet.win">the contact link on yeet.win</a>. Operator: Chaintail Labs Inc.</p>
 </main>
 
 <footer class="doc-foot">

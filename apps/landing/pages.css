@@ -65,3 +65,41 @@ footer.doc-foot .credit a:hover { color: var(--yellow); }
   .card { padding: 28px 28px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .js .card.rise { opacity: 1; transform: none; } }
+
+/* ---------- privacy: the opening (built by privacy-intro.js; never shown without JavaScript) ---------- */
+.doc .kidding { margin: -14px 0 22px; color: var(--yellow); font-weight: 750; font-size: var(--text-small); }
+html.ha-done .doc .kidding { animation: kidIn .7s var(--ease-out) .15s both; }
+@keyframes kidIn { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(.96); } }
+html.ha-on body::after { content: ""; position: fixed; inset: 0; z-index: 89; background: var(--ink-950); }
+html.ha-on .scroller { overflow: hidden; }
+.ha { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--ink-950) radial-gradient(80% 70% at 100% 20%, rgba(36, 48, 255, .85), rgba(36, 48, 255, .3) 50%, rgba(36, 48, 255, 0) 100%) no-repeat; text-align: center; }
+.ha.ha-hit .ha-skip { opacity: 0; }
+.ha-in { width: 100%; max-width: 40rem; display: flex; flex-direction: column; align-items: center; }
+.ha-line { margin: 0; font: italic 900 clamp(1.9rem, 8.4vw, 3.4rem)/1.02 var(--font-display); letter-spacing: -.03em; color: #fff; width: 100%; animation: haIn .5s var(--ease-out) both; }
+.ha-fig { width: clamp(110px, 30vw, 150px); height: auto; margin: 26px 0 8px; overflow: visible; animation: haPop .45s var(--ease-out) .35s both; }
+.ha-fig path, .ha-fig circle { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.ha-fig .ha-cap, .ha-fig .ha-arm-out circle { fill: var(--yellow); stroke: none; }
+.ha-fig .ha-shadow { fill: rgba(0, 0, 0, .35); stroke: none; transform-box: view-box; transform-origin: 60px 152px; animation: haShadow .9s ease-in-out .8s infinite alternate; }
+.ha-fig g { transform-box: view-box; }
+.ha-body { transform-origin: 60px 148px; animation: haSway .9s ease-in-out .8s infinite alternate; }
+.ha-head { transform-origin: 60px 48px; animation: haBob .45s ease-in-out .8s infinite alternate; }
+.ha-arm-out { transform-origin: 60px 62px; animation: haWave .45s ease-in-out .8s infinite alternate; }
+.ha-arm-in { transform-origin: 60px 62px; animation: haPump .45s ease-in-out .8s infinite alternate; }
+.ha-leg-l { transform-origin: 60px 98px; animation: haLegL .9s ease-in-out .8s infinite alternate; }
+.ha-leg-r { transform-origin: 60px 98px; animation: haLegR .9s ease-in-out .8s infinite alternate; }
+.ha-words { margin: 6px 0 0; font: italic 900 clamp(1.2rem, 5.4vw, 1.8rem)/1.1 var(--font-display); color: var(--yellow); letter-spacing: -.01em; width: 100%; }
+.ha-words span { display: inline-block; opacity: 0; animation: haWord .3s var(--ease-out) both; animation-delay: calc(1s + var(--i) * .5s); }
+.ha-skip { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); padding: 9px 16px; border-radius: var(--r-chip, 999px); border: 1px solid rgba(255, 255, 255, .4); background: rgba(6, 7, 28, .55); color: #fff; font: 700 var(--text-small)/1 var(--font-display); cursor: pointer; transition: opacity .2s; }
+.ha-skip:hover { border-color: var(--yellow); color: var(--yellow); }
+@keyframes haIn { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
+@keyframes haPop { from { opacity: 0; transform: scale(.6); } }
+@keyframes haSway { from { transform: translateX(-16px) rotate(-6deg); } to { transform: translateX(16px) rotate(6deg); } }
+@keyframes haShadow { from { transform: translateX(-16px); } to { transform: translateX(16px); } }
+@keyframes haBob { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+@keyframes haWave { from { transform: rotate(-14deg); } to { transform: rotate(12deg); } }
+@keyframes haPump { from { transform: rotate(10deg); } to { transform: rotate(-16deg); } }
+@keyframes haLegL { from { transform: rotate(-10deg); } to { transform: rotate(6deg); } }
+@keyframes haLegR { from { transform: rotate(-6deg); } to { transform: rotate(10deg); } }
+@keyframes haWord { 0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(.8); } 60% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.12); } 100% { opacity: 1; transform: none; } }
+#shatter { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ha { display: none; } html.ha-on body::after { display: none; } }
