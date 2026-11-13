@@ -53,6 +53,14 @@ footer.doc-foot .credit a:hover { color: var(--yellow); }
 .limits li { margin: 0; padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
 .limits b { display: block; font: italic 900 1.5rem/1 var(--font-display); color: var(--yellow); letter-spacing: -.02em; }
 .limits span { display: block; margin-top: 6px; font-size: var(--text-small); color: var(--muted); line-height: 1.35; }
+.tiers { list-style: none; padding: 0 !important; display: grid; grid-template-columns: 1fr; gap: 10px; margin: 6px 0 10px !important; }
+.tiers li { margin: 0; padding: 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 10px; }
+.tiers h3 { margin: 0; font: italic 900 1.3rem/1 var(--font-display); letter-spacing: -.02em; }
+.tiers em { font-style: normal; font-size: var(--text-small); color: var(--muted); text-align: right; align-self: center; }
+.tiers dl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+.tiers dt { font-size: var(--text-small); color: var(--muted); }
+.tiers dd { margin: 4px 0 0; font: italic 900 1.25rem/1.1 var(--font-display); color: var(--yellow); letter-spacing: -.02em; white-space: nowrap; }
+@media (min-width: 700px) { .tiers { grid-template-columns: repeat(3, 1fr); } }
 .coins { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 16px; }
 .coins span.c { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: var(--r-chip); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); font-weight: 800; font-size: var(--text-small); }
 .coins .coin { width: 30px; height: 30px; font-size: 9px; border-color: var(--ink-950); }
@@ -60,7 +68,7 @@ footer.doc-foot .credit a:hover { color: var(--yellow); }
 .xps .xp { animation: xpBob 4.4s ease-in-out infinite; animation-delay: calc(var(--n, 0) * -.4s); }
 @keyframes xpBob { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-4px) rotate(-3deg); } 90% { transform: translateY(1px); } }
 @media (min-width: 700px) {
-  .limits { grid-template-columns: repeat(4, 1fr); }
+  .limits { grid-template-columns: repeat(2, 1fr); }
   .toc { overflow: visible; -webkit-mask: none; mask: none; }
   .card { padding: 28px 28px 16px; }
 }
