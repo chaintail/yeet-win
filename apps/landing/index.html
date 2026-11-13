@@ -22,10 +22,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tilt+Warp&amp;text=yeet&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css?v=7">
 <link rel="stylesheet" href="ui.css?v=7">
 <link rel="stylesheet" href="wheel.css?v=7">
 <link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="marlin.css?v=7">
 <script>document.documentElement.className = "js";</script>
 </head>
 <body>
@@ -43,6 +47,8 @@
     <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></g></symbol>
     <symbol id="i-skeet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></g><circle cx="12" cy="12" r="2.6" fill="currentColor"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-3.8 2.2-4.8.2 1.6.9 2.6 1.8 3.1C10.6 8.4 11 5 12 2z" fill="currentColor"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z" fill="currentColor"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="currentColor"/><path d="m8.4 12 2.6 2.6 4.8-5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -51,6 +57,7 @@
   <div class="aura"></div>
   <div class="scrim"></div>
   <div class="stars" data-tw="30"></div>
+  <i class="shoot s1"></i><i class="shoot s2"></i>
   <!-- the hero animation: a bolt climbs to the top right, a star lands on its tip -->
   <div class="climb" id="climb">
     <svg viewBox="0 0 640 520" focusable="false">
@@ -87,13 +94,15 @@
 <main>
   <section class="scene ask" id="ask" aria-labelledby="ask-h">
     <h1 class="display hero" id="ask-h" data-type>Do you<br>want to<br><em>win?</em></h1>
+    <p class="tagline rv" id="tagline">Superintelligence-powered meme coin trading.</p>
     <div class="pair rv">
       <button class="btn yeet big" id="go-yeet" type="button" data-label="YEET" data-icon="i-bolt">YEET</button>
       <button class="btn skeet big" id="go-skeet" type="button" data-label="SKEET" data-icon="i-skeet">SKEET</button>
     </div>
   </section>
 
-  <section class="scene how" id="how" aria-labelledby="how-h">
+  <section class="scene how sheet" id="how" aria-labelledby="how-h">
+   <span class="chev" aria-hidden="true"></span>
    <div class="how-in">
     <h2 class="display mr" id="how-h" tabindex="-1" data-type>Chat.<br>Two buttons.<br>That's the whole manual.</h2>
 
@@ -103,52 +112,82 @@
         <span class="typed" id="typed" aria-live="off">@yeet me a win</span>
         <span class="send" id="send" aria-hidden="true"><svg><use href="#i-send"/></svg></span>
       </div>
-      <div class="xp-wheel mr" id="xp-wheel" aria-hidden="true"></div>
+      <div class="wheel-zone">
+        <div class="side-pair mr">
+          <button class="btn yeet" id="side-yeet" type="button" data-label="YEET" data-icon="i-bolt">YEET</button>
+          <button class="btn skeet" id="side-skeet" type="button" data-label="SKEET" data-icon="i-skeet">SKEET</button>
+        </div>
+        <div class="xp-wheel mr" id="xp-wheel" aria-hidden="true"></div>
+      </div>
     </div>
 
-    <div class="streak mr" aria-label="Daily spin streak">
-      <span class="stchip"><svg><use href="#i-flame"/></svg>4-day streak</span>
-      <div class="days" aria-hidden="true"><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>M</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>T</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>W</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>T</div><div class="dd today"><i></i>F</div><div class="dd"><i></i>S</div><div class="dd"><i></i>S</div></div>
-      <p>Spin the wheel once a day for XP. Keep the streak going.</p>
+    <div class="spin-card on-ink mr" data-sp="#FFE23D,#FF8A3D" data-rate=".35">
+      <div class="streak" aria-label="Streak this week">
+        <div class="day hot"><svg><use href="#i-flame"/></svg><span>M</span></div>
+        <div class="day hot"><svg><use href="#i-flame"/></svg><span>T</span></div>
+        <div class="day hot"><svg><use href="#i-flame"/></svg><span>W</span></div>
+        <div class="day today"><svg><use href="#i-bolt"/></svg><span>T</span></div>
+        <div class="day"><span>F</span></div>
+        <div class="day"><span>S</span></div>
+        <div class="day"><span>S</span></div>
+      </div>
+      <div class="result" id="spinResult" aria-live="off" data-sp="#3EF0B8,#FFE23D" data-rate="0"><small>Day 4 streak: every spin today pays ×1.4</small></div>
+      <p class="mr-t">Spin the wheel once a day for XP. Build your streak.</p>
+      <p class="mr-t win-line">The longer your streak, the more you win.</p>
     </div>
 
-    <div class="about mr">
-      <p>YEET is meme-coin trading inside ChatGPT.</p>
-      <p>Ask for a win and a card shows the coins, the split and a live price.</p>
-      <p>Trades settle through NEAR Intents, straight to your wallet. <a href="/docs/">How it works</a></p>
+    <div class="callout on-ultra mr" data-sp="#FFE23D,#FFFFFF" data-rate=".4">
+      <p class="co-lead mr-t">YEET is meme coin trading inside ChatGPT.</p>
+      <div class="co-row">
+        <span class="co-ic" aria-hidden="true"><svg><use href="#i-spark"/></svg></span>
+        <p class="mr-t">Ask superintelligence to research coins and build a winning trade. Then YEET into your basket with a single tap.</p>
+      </div>
+      <div class="co-row">
+        <span class="co-ic" aria-hidden="true"><svg><use href="#i-shield"/></svg></span>
+        <div>
+          <p class="mr-t">Your USDC and meme coins stay in your own non-custodial wallet. ChatGPT can't touch them.</p>
+          <p class="privy" aria-label="Wallet by Privy, a Stripe company"><svg class="privy-m" viewBox="0 0 18.658 24" aria-hidden="true"><path fill="currentColor" d="M 9.329 18.594 C 14.48 18.594 18.658 14.431 18.658 9.297 C 18.658 4.163 14.48 0 9.329 0 C 4.178 0 0 4.163 0 9.297 C 0 14.431 4.178 18.594 9.329 18.594 Z M 9.329 24 C 12.85 24 15.704 23.401 15.704 22.667 C 15.704 21.932 12.851 21.334 9.329 21.334 C 5.806 21.334 2.953 21.932 2.953 22.667 C 2.953 23.401 5.806 24 9.329 24 Z"/></svg><b aria-hidden="true">Privy</b><span aria-hidden="true">, a</span><img class="stripe" src="/icons/partners/stripe-wordmark-white.svg" alt="" width="48" height="20"><span aria-hidden="true">company</span></p>
+        </div>
+      </div>
+      <div class="co-row">
+        <span class="co-ic" aria-hidden="true"><svg><use href="#i-bolt"/></svg></span>
+        <p class="mr-t">One tap crosses chains. Powered by NEAR Intents, 39 chains and counting. <a href="/docs/">See how it works</a></p>
+      </div>
     </div>
 
+    <h2 class="display ready mr" data-type>Are you ready to start winning?</h2>
+   </div>
+  </section>
+
+  <section class="scene go sheet" id="go" aria-labelledby="steps-h">
+   <span class="chev" aria-hidden="true"></span>
+   <div class="go-in">
     <h2 class="display steps-h mr" id="steps-h" data-type>Start winning in 3 easy steps</h2>
     <ol class="steps3" id="steps" aria-labelledby="steps-h">
-      <li class="st mr" data-step="1">
-        <span class="n" aria-hidden="true">1</span>
-        <div class="st-b">
-          <b>Copy the link</b>
-          <button class="urlchip glow" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
-            <span class="url">chatgpt.yeet.win</span>
-            <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
-          </button>
-        </div>
+      <li class="tile on-ultra st" data-step="1" data-sp="#FFE23D,#FFFFFF" data-rate=".3">
+        <div class="tile-top"><span class="n" aria-hidden="true">1</span><small>Copy the link</small></div>
+        <span class="st-s">ChatGPT needs this link to add YEET.</span>
+        <button class="urlchip glow" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
+          <span class="url">chatgpt.yeet.win</span>
+          <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
+        </button>
+        <div class="wm" style="color:var(--m-bolt)" aria-hidden="true">yeet<svg class="bolt" style="color:var(--m-white)"><use href="#i-bolt"/></svg></div>
       </li>
-      <li class="st mr" data-step="2">
-        <span class="n" aria-hidden="true">2</span>
-        <div class="st-b">
-          <b>Add it to ChatGPT</b>
-          <button class="btn act" id="add-btn" type="button">Add to ChatGPT</button>
-        </div>
+      <li class="tile st" data-step="2" style="background:var(--m-bolt);color:var(--m-ink)" data-sp="#3D2BFF,#FFFFFF" data-rate=".3">
+        <div class="tile-top"><span class="n" aria-hidden="true">2</span><small>Add to ChatGPT</small></div>
+        <button class="btn act ink" id="add-btn" type="button">Add YEET to ChatGPT</button>
+        <div class="wm" style="color:var(--m-ink)" aria-hidden="true">yeet<svg class="bolt" style="color:var(--m-ultra)"><use href="#i-bolt"/></svg></div>
       </li>
-      <li class="st mr" data-step="3">
-        <span class="n" aria-hidden="true">3</span>
-        <div class="st-b">
-          <b>Ask for a win</b>
-          <a class="btn act" id="start-btn" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Start winning</a>
-        </div>
+      <li class="tile on-ink st" data-step="3" data-sp="#FFE23D,#3EF0B8" data-rate=".3">
+        <div class="tile-top"><span class="n" aria-hidden="true">3</span><small>Ask for a win</small></div>
+        <a class="btn act" id="start-btn" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Let's start winning</a>
+        <div class="wm" style="color:var(--m-white)" aria-hidden="true">yeet<svg class="bolt" style="color:var(--m-bolt)"><use href="#i-bolt"/></svg></div>
       </li>
     </ol>
 
-    <p class="slogan mr" aria-label="You can't win if you don't YEET."><span class="gt" aria-hidden="true">You can't win if you don't YEET</span><svg class="sl-b" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg><span class="gt" aria-hidden="true">.</span></p>
+    <p class="slogan mr" aria-label="You can't win if you don't YEET." data-gl><span class="gt" aria-hidden="true">You can't win if you don't YEET</span><svg class="sl-b" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg><span class="gt" aria-hidden="true">.</span></p>
 
-    <p class="status sr" id="status" role="status" aria-live="polite"></p>
+<p class="status sr" id="status" role="status" aria-live="polite"></p>
     <footer class="foot">
       <nav aria-label="More"><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
     </footer>
@@ -157,7 +196,7 @@
 </main>
 </div>
 
-<a class="btn act cta" id="cta" href="#steps" aria-hidden="true" tabindex="-1"><span id="cta-t">Copy the link</span></a>
+<a class="btn act cta" id="cta" href="#steps" aria-hidden="true" tabindex="-1"><span id="cta-t">Copy YEET's address</span></a>
 
 <div class="modal" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-h" hidden>
   <div class="modal-bg" data-close></div>
@@ -179,6 +218,8 @@
 <script src="type-data.js?v=7"></script>
 <script src="ui.js?v=7"></script>
 <script src="wheel.js?v=7"></script>
+<script src="coins.js?v=7"></script>
 <script src="app.js?v=7"></script>
+<script src="marlin.js?v=7"></script>
 </body>
 </html>

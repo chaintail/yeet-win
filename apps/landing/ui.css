@@ -74,10 +74,14 @@ a { color: inherit; }
 /* flat buttons: solid fill, no border, no sheen. Now and then a thin light runs along part of the edge, then it is gone. */
 .btn { border: 0; box-shadow: 0 8px 22px -14px var(--gl); }
 .btn > .fx { position: absolute; inset: 0; border-radius: inherit; z-index: 1; pointer-events: none; }
-.fx-edge { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; overflow: hidden; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.fx-edge b { position: absolute; left: 50%; top: 50%; width: max(300%, 260px); aspect-ratio: 1; background: conic-gradient(from 0deg, transparent 0 84%, rgba(255, 255, 255, .95) 90%, transparent 96%); transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); opacity: 0; }
-.btn.glint .fx-edge b { animation: edgeRun 1.7s var(--ease-glint) both; }
-@keyframes edgeRun { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); } 22%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--sa, 0deg) + 100deg)); } }
+.btn { --shim: #FFFFFF; }
+.btn.act { --shim: #3D2BFF; }
+.btn.act.ink, .on-ultra .btn.act, .on-ink .btn.act { --shim: #FFFFFF; }
+.btn.glint > .fx { filter: drop-shadow(0 0 5px var(--shim)) drop-shadow(0 0 2px var(--shim)); }
+.fx-edge { position: absolute; inset: 0; border-radius: inherit; padding: 3px; overflow: hidden; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.fx-edge b { position: absolute; left: 50%; top: 50%; width: max(300%, 260px); aspect-ratio: 1; background: conic-gradient(from 0deg, transparent 0 74%, var(--shim) 86%, var(--shim) 89%, transparent 97%); transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); opacity: 0; }
+.btn.glint .fx-edge b { animation: edgeRun 2.1s var(--ease-glint) both; }
+@keyframes edgeRun { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); } 15%, 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--sa, 0deg) + 150deg)); } }
 .btn.act { height: 52px; padding: 0 22px; font-size: 1.05rem; }
 
 /* the word on YEET and SKEET: outlines that run from narrow to wide and back */

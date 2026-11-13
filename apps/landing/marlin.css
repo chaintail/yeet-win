@@ -1,0 +1,112 @@
+/* Below the fold: Marlin's colours, cards, streak and entrance system, ported from the bake-off entry
+   yeet-brand-marlin/index.html (values and keyframes copied as written; tokens prefixed --m- so they never
+   collide with the hero's Kestrel tokens). Marlin's slanted buttons, header and icon are not used. */
+:root {
+  --m-ultra: #3D2BFF; --m-ultra-deep: #2A18D9; --m-bolt: #FFE23D; --m-skeet: #FF6BB5; --m-fizz: #3EF0B8; --m-ember: #FF8A3D;
+  --m-ink: #140B47; --m-ink-2: #2B2266; --m-cloud: #F3F1FF; --m-mist: #DCD8FA; --m-white: #FFFFFF;
+  --lean: -8deg; --throw-ease: cubic-bezier(.2, .9, .15, 1.25);
+}
+
+/* colours: cloud paper and deep indigo ink on the first sheet, mist on the second */
+.scene.how { background: var(--m-cloud); color: var(--m-ink); --cv: var(--m-ultra); }
+.how .display { color: var(--m-ink); }
+.how .display em, .how .yw.em { color: var(--m-ultra); }
+.how .composer { background: var(--m-ink); }
+.scene.go { background: var(--m-mist); color: var(--m-ink); --cv: var(--m-ultra); }
+.go .display { color: var(--m-ink); }
+.go .slogan { color: var(--m-ink); }
+.go .gt { --c: var(--m-ink); --hi: var(--m-ultra); }
+.go .sl-b { color: var(--m-ultra); }
+.go .foot { border-top-color: rgba(20, 11, 71, .16); }
+.go .foot a { color: var(--m-ink-2); }
+.go .foot a:hover { color: var(--m-ultra); }
+.go :focus-visible { outline-color: var(--m-ultra); }
+
+.on-ultra { background: var(--m-ultra); color: var(--m-white); }
+.on-ink { background: var(--m-ink); color: var(--m-white); }
+
+/* ---------- reveal: arrive leaning forward from below, leave forward and up (Marlin) ---------- */
+.js [data-r] { opacity: 0; transform: translate3d(-16px, 34px, 0) skewX(-5deg);
+  transition: opacity .55s ease, transform .85s var(--throw-ease); transition-delay: calc(var(--i, 0) * 70ms); }
+.js [data-r].in { opacity: 1; transform: none; }
+.js [data-r].up { opacity: 0; transform: translate3d(18px, -26px, 0) skewX(4deg) scale(.97); transition-duration: .35s, .45s; transition-delay: 0s; }
+.js h2.split[data-r] { opacity: 1; transform: none; }
+.wd { display: inline-block; }
+.js h2.split .wd, .js h2.split .yw { opacity: 0; transform: translate3d(-.18em, .45em, 0) skewX(-14deg);
+  transition: opacity .45s ease, transform .8s var(--throw-ease); transition-delay: calc(var(--w) * 65ms); }
+.js h2.split.in .wd, .js h2.split.in .yw { opacity: 1; transform: none; }
+.js h2.split.up .wd, .js h2.split.up .yw { opacity: 0; transform: translate3d(.2em, -.35em, 0) skewX(6deg); transition-duration: .3s, .4s; transition-delay: calc(var(--w) * 30ms); }
+/* paragraphs come in word by word, the same move as the headings */
+.js .split-p .wd { opacity: 0; transform: translate3d(-.18em, .45em, 0) skewX(-14deg); transition: opacity .45s ease, transform .8s var(--throw-ease); transition-delay: calc(.15s + var(--w) * 22ms); }
+.js .in .split-p .wd, .js .split-p.in .wd { opacity: 1; transform: none; }
+.js .up .split-p .wd { opacity: 0; }
+.js .st.in.off, .js .st.in.done { opacity: .5; }
+
+/* ---------- cards (Marlin's "on sky / on bolt / on ink" tiles) ---------- */
+.tile { border-radius: 28px; padding: 28px; min-height: 220px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; position: relative; overflow: hidden; }
+.tile small { font-size: 14px; font-weight: 600; opacity: .75; }
+.wm { font-family: "Tilt Warp", "Arial Black", Impact, system-ui, sans-serif; display: flex; align-items: flex-end; transform: skewX(var(--lean)); transform-origin: left bottom; line-height: .8; gap: .03em; }
+.wm .bolt { width: .42em; height: .42em; margin-bottom: .08em; }
+.wm .bolt { animation: charge 5s infinite; animation-delay: var(--cd, 1s); }
+@keyframes charge { 0%, 80%, 100% { transform: var(--bt, translateZ(0)); opacity: 1; }
+  83% { transform: var(--bt, translateZ(0)) scale(1.16) rotate(-8deg); opacity: .5; }
+  86% { transform: var(--bt, translateZ(0)) scale(1.04); opacity: 1; }
+  89% { transform: var(--bt, translateZ(0)) scale(1.1) rotate(5deg); opacity: .7; }
+  92% { transform: var(--bt, translateZ(0)); opacity: 1; } }
+
+/* the steps as tiles: the big yeet sits at the foot of each card */
+.steps3 { gap: 16px; }
+.st.tile { display: flex; grid-template-columns: none; padding: 24px 22px 22px; min-height: 280px; justify-content: flex-start; gap: 14px; box-shadow: 0 24px 44px -26px rgba(20, 11, 71, .55); }
+.st.tile.on-ultra, .st.tile.on-ink { color: var(--m-white); }
+.tile-top { display: flex; align-items: center; gap: 10px; }
+.tile-top small { font-size: 15px; font-weight: 700; opacity: .9; }
+.st.tile .n { width: 30px; height: 30px; font-size: 14px; background: rgba(255, 255, 255, .18); color: inherit; }
+.st.tile[data-step="2"] .n { background: rgba(20, 11, 71, .12); }
+.st.tile .st-s { margin: 0; color: inherit; opacity: .82; font-size: 15px; }
+.st.tile .wm { font-size: 84px; margin-top: auto; padding-top: 8px; }
+.st.tile .urlchip { max-width: 100%; }
+.btn.act.ink { background: var(--m-ink); color: var(--m-white); --gl: rgba(20, 11, 71, .5); }
+.st.done .n { background: var(--m-fizz); color: var(--m-ink); }
+
+/* ---------- streak (Marlin) inside an ink card, tucked against the wheel ---------- */
+.spin-card { position: relative; z-index: 1; display: grid; gap: 14px; max-width: 420px; padding: 22px 20px; border-radius: 28px; margin-top: calc(var(--wz) * -.14); box-shadow: 0 26px 50px -28px rgba(20, 11, 71, .7); }
+.spin-card p { margin: 0; color: #BDB6EA; font-size: 15px; line-height: 1.45; }
+.spin-card .win-line { color: var(--m-white); font-weight: 750; font-size: 17px; }
+.streak { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; max-width: 420px; }
+.day { aspect-ratio: 1/1.2; border-radius: 14px; background: var(--m-ink-2); display: grid; place-items: center; align-content: center; gap: 2px; font-size: 12px; font-weight: 700; color: #BDB6EA; transform: skewX(var(--lean)); }
+.day > * { transform: skewX(8deg); }
+.day.hot { background: var(--m-ember); color: var(--m-ink); }
+.day.today { background: var(--m-bolt); color: var(--m-ink); box-shadow: 0 0 0 3px var(--m-white); }
+.day svg { width: 18px; height: 18px; }
+.day > * { --bt: skewX(8deg); }
+.day { position: relative; overflow: hidden; }
+.day::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .4), transparent 70%); opacity: 0;
+  animation: dayShine 4.6s ease-in-out infinite; animation-delay: calc(var(--di, 0) * 120ms); }
+@keyframes dayShine { 0%, 62%, 100% { opacity: 0; } 70% { opacity: 1; } }
+.day.hot svg { transform-origin: 50% 90%; animation: flicker 1.5s ease-in-out infinite; animation-delay: calc(var(--di, 0) * -.4s); }
+.day.today { animation: todayGlow 2.4s ease-in-out infinite; }
+.day.today svg { animation: charge 3s infinite; }
+@keyframes todayGlow { 0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 0 rgba(255, 226, 61, 0); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255, 226, 61, .55); } }
+@keyframes flicker { 0%, 100% { transform: var(--bt, translateZ(0)) scaleY(1); } 25% { transform: var(--bt, translateZ(0)) scaleY(1.14) skewX(-5deg); } 50% { transform: var(--bt, translateZ(0)) scaleY(.94) skewX(3deg); } 75% { transform: var(--bt, translateZ(0)) scaleY(1.08) skewX(-2deg); } }
+.result { min-height: 64px; font-family: var(--font-display); font-style: italic; font-weight: 900; font-size: clamp(30px, 4vw, 44px); color: var(--m-fizz); line-height: 1; }
+.result small { display: block; font-family: var(--font-body); font-style: normal; font-weight: 600; font-size: 16px; color: #BDB6EA; margin-top: 8px; }
+
+/* ---------- call-out card on sky ---------- */
+.callout.on-ultra { background: radial-gradient(120% 90% at 100% 0%, rgba(110, 92, 255, .9), rgba(61, 43, 255, 0) 60%), var(--m-ultra); }
+.callout .co-lead { color: var(--m-bolt); }
+.callout .co-ic { background: rgba(255, 226, 61, .18); color: var(--m-bolt); }
+.callout a { color: var(--m-bolt); }
+
+/* ---------- sparkles (Marlin) ---------- */
+.sp { position: absolute !important; pointer-events: none; z-index: 6; width: 14px; height: 14px; filter: drop-shadow(0 0 5px currentColor); }
+
+@media (min-width: 700px) {
+  .spin-card { margin-top: 0; }
+  .steps3 { grid-template-columns: repeat(3, 1fr); max-width: none; }
+  .go-in > .steps3 { max-width: 1100px; }
+  .st.tile { min-height: 340px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-r], .js h2.split .wd, .js h2.split .yw, .js .split-p .wd { opacity: 1 !important; transform: none !important; }
+  .js .st[data-r].off, .js .st[data-r].done { opacity: .5 !important; }
+}

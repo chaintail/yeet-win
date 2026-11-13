@@ -169,7 +169,7 @@ window.YeetUI = (function () {
     live.forEach(function (b) {
       if (now < b.__next || !b.offsetParent) return;
       glint(b);
-      b.__next = now + 5000 + rnd(0, 6000);
+      b.__next = now + 3500 + rnd(0, 4000);
     });
   }, 250);
 

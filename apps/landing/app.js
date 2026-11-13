@@ -31,11 +31,49 @@
         }),
         sound: false,
         ambient: false,
-        idle: RM || freezeAt !== null ? 0 : 9000,
+        // a longer gap than before: each stop holds about 2.5 s more for the coin rain and the XP count
+        idle: RM || freezeAt !== null ? 0 : 16500,
         labels: "level",
-        hubLabel: "XP"
+        hubLabel: "XP",
+        onStopped: function (slice) { coinRain(); countXP(XP[slice]); }
       });
     } catch (e) { wheel = null; /* the page reads the same without its background */ }
+  }
+  // ---------- each stop: meme coin logos burst out of the hub and rain down (capped, transform-only) ----------
+  var rainLive = 0;
+  function coinRain() {
+    var C = window.YeetCoins, hub = $("#xp-wheel .wheel-hub");
+    if (RM || !C || !hub || doc.hidden || rainLive) return;
+    var r = hub.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    var keys = Object.keys(C), n = window.innerWidth < 600 ? 14 : 20, cx = r.left + r.width / 2, cy = r.top + r.height / 2, H = window.innerHeight;
+    for (var i = 0; i < n; i++) {
+      var img = doc.createElement("img");
+      img.className = "coin-drop"; img.alt = ""; img.src = C[keys[i % keys.length]];
+      doc.body.appendChild(img); rainLive++;
+      var a = -Math.PI / 2 + UI.rnd(-1.25, 1.25), sp = UI.rnd(90, 230), dx = Math.cos(a) * sp, up = Math.sin(a) * sp - UI.rnd(30, 110);
+      var fall = H - cy + UI.rnd(60, 160), drift = dx * UI.rnd(1.3, 1.9), rot = UI.rnd(-540, 540), s = UI.rnd(.7, 1.15);
+      var anim = img.animate([
+        { transform: "translate3d(" + cx + "px," + cy + "px,0) scale(.2) rotate(0deg)", opacity: 0 },
+        { transform: "translate3d(" + (cx + dx) + "px," + (cy + up) + "px,0) scale(" + s + ") rotate(" + rot * .3 + "deg)", opacity: 1, offset: .22, easing: "cubic-bezier(.3,0,.8,.4)" },
+        { transform: "translate3d(" + (cx + drift) + "px," + (cy + fall) + "px,0) scale(" + s + ") rotate(" + rot + "deg)", opacity: .9 }
+      ], { duration: UI.rnd(1700, 2400), delay: i * 28, easing: "cubic-bezier(.2,.7,.4,1)", fill: "both" });
+      anim.onfinish = (function (el) { return function () { el.remove(); rainLive--; }; })(img);
+    }
+  }
+  // ---------- the XP count: the number winds up, rises and lands (Marlin's spin result) ----------
+  function countXP(base) {
+    var res = $("#spinResult");
+    if (!res || !base) return;
+    var total = Math.round(base * 1.4);
+    res.innerHTML = '<span data-xp>+0</span> XP<small>' + base + ' XP × 1.4 streak bonus.</small>';
+    res.getAnimations && res.getAnimations().forEach(function (a) { a.cancel(); });
+    if (!RM) {
+      res.animate([{ opacity: 0, transform: "translate3d(-16px,26px,0) skewX(-10deg) scale(.7)" }, { opacity: 1, transform: "scale(1.08)", offset: .6 }, { opacity: 1, transform: "none" }], { duration: 700, easing: "cubic-bezier(.2,.9,.15,1.25)" });
+      var xp = res.querySelector("[data-xp]"), t0 = performance.now();
+      (function step(now) { var k = Math.min(1, (now - t0) / 800); xp.textContent = "+" + Math.round(total * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0);
+      for (var j = 0; j < 10; j++) setTimeout(function () { window.__yeetSparkle && window.__yeetSparkle(res); }, j * 90);
+    } else res.querySelector("[data-xp]").textContent = "+" + total;
   }
   function spinWheel() {
     if (!wheel || RM) return;
@@ -57,16 +95,22 @@
     if (h && !instant) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { /* older engines */ } }, RM ? 0 : 700);
   }
 
-  // every block on the sheet slides in from the left and glides up as it scrolls in (Marlin)
+  // the entrance motion below the fold is marlin.js (ported from the Marlin entry)
   var IO = window.IntersectionObserver;
-  var blocks = $$(".mr"), seen = new Map();
-  blocks.forEach(function (el) { var p = el.parentNode, n = seen.get(p) || 0; seen.set(p, n + 1); el.style.setProperty("--i", Math.min(n, 4)); });
-  if (IO && !RM) {
-    var rIO = new IO(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting && e.intersectionRatio >= .12) { e.target.classList.add("in"); rIO.unobserve(e.target); } });
-    }, { root: scroller, threshold: [0, .12, .3] });
-    blocks.forEach(function (el) { rIO.observe(el); });
-  } else blocks.forEach(function (el) { el.classList.add("in"); });
+
+  // "win?" twinkles now and then; the hero lands it with a burst of stars
+  var winWord = $("#ask-h .yw.em");
+  if (winWord && !RM) {
+    [[12, 8, 14, 3.6, .4], [78, -4, 11, 4.4, 1.9], [96, 52, 9, 5.2, 3.1], [40, 70, 10, 4.8, 2.4]].forEach(function (t, i) {
+      var s = doc.createElement("i");
+      s.className = "tw";
+      s.style.cssText = "--x:" + t[0] + "%;--y:" + t[1] + "%;--s:" + t[2] + "px;--t:" + t[3] + "s;--dl:" + (t[4] + 1.6) + "s;--c:" + (i % 2 ? "#FFFFFF" : "#FFE03A");
+      winWord.appendChild(s);
+    });
+    setTimeout(function () { var r = winWord.getBoundingClientRect(); if (r.width) UI.burst(r.left + r.width / 2, r.top + r.height / 2, UI.GOLD, 14, 90); }, 1250);
+  }
+  // the YEET and SKEET buttons on the hero shimmer once as they land
+  if (!RM) setTimeout(function () { $$("#ask .btn").forEach(function (b, i) { setTimeout(function () { UI.glint(b); }, i * 260); }); }, 2050);
 
   // ---------- chat input: types a prompt, "@yeet" turns into a chip, sends, the text drops away ----------
   var PROMPTS = ["@yeet me a win", "@yeet 20 USDC into WIF", "@yeet spin the wheel", "@yeet show my coins"];
@@ -298,6 +342,16 @@
     toHow(false);
     setTimeout(spinWheel, RM ? 0 : 600);
   });
+  var sideYeet = $("#side-yeet"), sideSkeet = $("#side-skeet");
+  if (sideYeet) sideYeet.addEventListener("click", function (e) {
+    UI.pressBurst(e, sideYeet);
+    var go = $("#go");
+    if (go && scroller) try { scroller.scrollTo({ top: go.offsetTop, behavior: RM ? "auto" : "smooth" }); } catch (err) { scroller.scrollTop = go.offsetTop; }
+  });
+  if (sideSkeet) sideSkeet.addEventListener("click", function (e) {
+    var r = sideSkeet.getBoundingClientRect();
+    shatter(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  });
   if (goSkeet) goSkeet.addEventListener("click", function (e) {
     var r = goSkeet.getBoundingClientRect();
     shatter(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
@@ -339,7 +393,7 @@
   var stepEls = $$("#steps .st");
   function paintSteps() {
     stepEls.forEach(function (li, i) {
-      var off = i > done && i > 0, isDone = i < done;
+      var off = i > done && i > 0, isDone = i < done && i < stepEls.length - 1;
       li.classList.toggle("off", off);
       li.classList.toggle("done", isDone);
       $$("button, a", li).forEach(function (c) { if (off) { c.setAttribute("tabindex", "-1"); c.setAttribute("aria-disabled", "true"); } else { c.removeAttribute("tabindex"); c.removeAttribute("aria-disabled"); } });
@@ -385,6 +439,9 @@
   function openModal() {
     if (!modal) return;
     lastFocus = doc.activeElement;
+    // every opening starts fresh: the big button opens ChatGPT again
+    opened = false;
+    if (openGpt) { openGpt.textContent = "Open ChatGPT"; openGpt.target = "_blank"; openGpt.removeAttribute("role"); }
     modal.hidden = false;
     loadVideo();
     void modal.offsetWidth;
@@ -422,7 +479,7 @@
   var cta = $("#cta"), ctaT = $("#cta-t"), pastFold = false, stepsSeen = false, footSeen = false;
   function paintCta() {
     if (!cta) return;
-    var lbl = done < 1 ? "Copy the link" : done < 2 ? "Add to ChatGPT" : "Start winning";
+    var lbl = done < 1 ? "Copy YEET's address" : done < 2 ? "Add YEET to ChatGPT" : "Let's start winning";
     if (ctaT) ctaT.textContent = lbl;
     if (done >= 2) { cta.href = startBtn ? startBtn.href : "#steps"; cta.target = "_blank"; cta.rel = "noopener noreferrer"; } else { cta.href = "#steps"; cta.removeAttribute("target"); }
     var on = pastFold && !stepsSeen && !footSeen && !(modal && !modal.hidden) && !broken;
