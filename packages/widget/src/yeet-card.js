@@ -122,7 +122,22 @@ function takeConfirm(p,meta){
  if(c&&typeof c.code==='string'&&CODE.test(c.code)&&Number.isFinite(expires)&&!spent.has(key))confirm={proposal_id:p.proposal_id,revision:p.revision,code:c.code,expires,at:now()};
  else if(confirm&&(confirm.proposal_id!==p.proposal_id||confirm.revision!==p.revision))confirm=null;
  window.clearTimeout(expiryTimer);
- if(confirm){const left=confirm.expires-SKEW_MS-now();if(left>0)expiryTimer=window.setTimeout(render,Math.min(left+50,2147483000))}
+ if(confirm){const left=confirm.expires-SKEW_MS-now();if(left>0)expiryTimer=window.setTimeout(onExpiry,Math.min(left+50,2147483000))}
+}
+// The offer ran out while the card was open and idle: ask for a fresh one, once per basket and without a word.
+// If none comes, the card says "Ask again for a fresh basket." No countdown leads up to this.
+const freshened=new Set();
+function onExpiry(){
+ const p=current?.kind==='basket'?current.data:null;
+ const idle=!busy&&!quoting&&!draft&&amountDraft===null&&!hold&&!signin&&TRADE.phase==='idle';
+ if(p&&idle&&canCall()&&!document.hidden&&!freshened.has(p.proposal_id)){freshened.add(p.proposal_id);freshen(p)}
+ render();
+}
+async function freshen(p){
+ let u;try{u=unwrap(await callTool('yeet_quote',{proposal_id:p.proposal_id}))}catch{return}
+ const cur=current?.kind==='basket'?current.data:null;
+ const idle=!busy&&!quoting&&!draft&&amountDraft===null&&!hold&&!signin&&TRADE.phase==='idle';
+ if(cur&&idle&&kindOf(u.data)==='basket'&&u.data.proposal_id===cur.proposal_id&&u.data.revision>cur.revision&&u.data.direction===cur.direction)show(u.data,u.meta);
 }
 function show(data,meta){
  let kind=kindOf(data);
@@ -335,7 +350,7 @@ function holdFor(p,parts,symbols,usdc=p.amount_usdc){
  const names=low.map(k=>symbols[k]??'?');const one=names.length===1;
  const said=listOf(low.map(k=>`${symbols[k]??'?'} (${usdFloor(shares[k])})`));
  // An amount is only offered when one trade may hold it; above the per-trade limit, only the parts can fix it.
- const most=BigInt(AMOUNT_MAX)*1000000n;
+ const most=BigInt(Math.floor(capOf(p)*100))*10000n;
  const fix=need<=most?`, or raise the amount to at least ${usdMicro(need)}.`:` or set ${one?'it':'them'} to 0.`;
  return {title:ERRORS.AMOUNT_TOO_SMALL?.[0]??'A coin gets too little',
   text:`${said} ${one?'is':'are'} under the ${usdMicro(min)} minimum per coin. Give ${one?names[0]:'them'} more parts${need<=most?`, set ${one?'it':'them'} to 0`:''}${fix}`};
@@ -370,10 +385,17 @@ function estimates(p,parts){
  return {rows,get};
 }
 const trimAmount=n=>String(Math.round(n*100)/100);
+/** The person's per-trade limit from the server (25, 100 or 500); 25 when the data carries none. */
+function perTrade(p){const n=Number(p?.limits?.per_trade_usdc);return typeof p?.limits?.per_trade_usdc==='string'&&Number.isFinite(n)&&n>0?n:AMOUNT_MAX}
+/** The most one buy may be: the per-trade limit, and never more than is left today. */
+function capOf(p){const per=perTrade(p),raw=p?.limits?.left_today_usdc,left=Number(raw);return typeof raw==='string'&&Number.isFinite(left)&&left>=0?Math.min(per,Math.floor(left*100)/100):per}
+/** The amount chips of a tier: Noob 10/15/20/25, Winner 25/50/75/100, VIP 50/100/250/500. */
+const presetsOf=per=>per>=500?[50,100,250,500]:per>=100?[25,50,75,100]:[10,15,20,25];
 function amountBounds(p,parts){
  const coins=Math.max(1,parts.filter(x=>x>0).length),leg=Number(p.min_leg_usdc)||3,cur=Number(p.amount_usdc)||0;
  let min=Math.ceil(leg*coins);if(cur>0&&cur<min)min=Math.max(1,Math.floor(cur));
- return {min,max:Math.max(AMOUNT_MAX,Math.ceil(cur),min)};
+ const cap=capOf(p);
+ return {min,max:Math.max(cap,min),cap};
 }
 function touchAmount(){confirm=null;window.clearTimeout(expiryTimer);inlineError=null;note=null}
 /** While digits are typed in the amount chip: repaint each coin's dollars, the total and what you get, in place. No quote yet. */
@@ -390,6 +412,7 @@ function onAmountInput(raw){
  set(ui.total,usdFmt.format(v));set(ui.pay,`${v.toFixed(2)} USDC`);
  const e=estimates(p,parts),syms=roster.symbols;
  for(const g of ui.gets?.children??[]){const k=g.dataset.k?.slice(4);const i=syms.indexOf(k);if(i>=0&&e.rows[i])set(g,`≈ ${e.rows[i].amt??'—'} ${k}`)}
+ if(ui.mins)ui.mins.replaceChildren(el('span','num','—'));
  if(ui.note)ui.note.textContent='New amount. The quote updates when you leave the field.';
 }
 /** The field was left, or a chip was picked: ask for a quote at the new amount. */
@@ -429,7 +452,8 @@ function goBack(){if(!back||busy)return;current=back;back=null;draft=null;amount
 // ---- Daily spin: the wheel card (src/wheel-card.js). It starts on the tap of its hub, the server draws, it lands on the coin it names ----
 const BASE_XP=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
 /** The catalog's coins, for a wheel drawn before the server has named one (an older home block without stamps). */
-const CATALOG=Object.keys(COINS).filter(s=>s!=='USDC');
+// The wheel's coins before the server names them: meme coins only (no USDC, no SOL).
+const CATALOG=Object.keys(COINS).filter(s=>s!=='USDC'&&s!=='SOL');
 let wcard=null;
 const spinsLeft=x=>Number.isInteger(x?.spins_available)?x.spins_available:x?.spin_available===true?1:0;
 function wheelCard(){
@@ -659,8 +683,8 @@ function route(direction,symbols,state){
  box.append(skeet?coins():usdc(),wire(),node(near,'NEAR','Intents'),wire(),skeet?usdc():coins());
  return box;
 }
-const landsIn=s=>Number.isInteger(s)?(s<120?`~${s} sec`:`~${Math.round(s/60)} min`):'—';
-const holdsFor=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return s<60?`${s}s`:`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+// Measured trades land in 2 to 3 minutes. A server estimate is never shown as seconds; only a longer one changes the words.
+const landsIn=s=>Number.isInteger(s)&&s>=240?`About ${Math.round(s/60)} minutes`:'Usually 2 to 3 minutes';
 function renderBasket(p){
  const skeet=p.direction==='skeet';
  if(!skeet&&(!roster||roster.proposal_id!==p.proposal_id))keepRoster(p);
@@ -670,12 +694,13 @@ function renderBasket(p){
  const sum=parts.reduce((a,b)=>a+b,0),amt=amountOf(p),shares=skeet?null:split(micro(amt),parts);
  const ests=skeet?null:estimates(p,parts);
  const c=card('basket',skeet?'SKEET to USDC':'Your basket',skeet?'Solana → USDC':'USDC → Solana');c.dataset.direction=skeet?'skeet':'yeet';
- const ui={rows:[],gets:null,pay:null,total:null,trade:null,note:null,field:null,chips:[],bounds:null,lock:null};
+ const ui={rows:[],gets:null,pay:null,total:null,trade:null,note:null,field:null,chips:[],bounds:null,mins:null};
  if(!skeet){
   // Amount: three of Marlin's chips, the fourth one takes any amount. The parts stay; the quote follows.
   const b=amountBounds(p,parts),cur=Number(amt)||0;ui.bounds=b;
   const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount');
-  const presets=[10,15,20,25].filter(v=>v>=b.min&&v<=b.max);if(presets.length>3)presets.splice(presets.indexOf(cur===20?15:20),1);
+  // The chips follow the person's tier and never offer more than is left today; with four, the one beside the quoted amount gives way.
+  const presets=presetsOf(perTrade(p)).filter(v=>v>=b.min&&v<=b.cap);if(presets.length>3)presets.splice(cur===presets[2]?1:2,1);
   const off=busy||!canCall();
   for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.setAttribute('aria-pressed',String(v===cur));x.disabled=off;x.onclick=()=>onAmountPick(v);box.append(x);ui.chips.push([v,x])}
   const lab=el('label',presets.includes(cur)?null:'on');lab.append(el('span',null,'$'));
@@ -723,19 +748,21 @@ function renderBasket(p){
   const gets=el('dd','gets');rows.forEach((r,i)=>{if(parts[i]>0&&r.sym)gets.append(num(null,`≈ ${ests.rows[i]?.amt??'—'} ${r.sym}`,`get:${r.sym}`))});
   const d=el('div');d.append(el('dt',null,'You get'),gets);kv.append(d);ui.gets=gets;
  }
+ // The minimum received, when every traded coin carries one: the trade goes ahead at this or better, or not at all.
+ {const stale=amountDraft!==null||!!draft,legs=rows.filter((r,i)=>r.sym&&(skeet||parts[i]>0)).map(r=>r.leg);
+  const ok=legs.length>0&&legs.every(l=>typeof l?.min_out==='string'&&DECIMAL.test(l.min_out)&&Number(l.min_out)>0);
+  if(ok){const dd=el('dd','gets');dd.dataset.role='min';
+   if(stale)dd.append(num(null,'—'));
+   else if(skeet)dd.append(num(null,usdFmt.format(legs.reduce((a,l)=>a+Number(l.min_out),0)),'min'));
+   else for(const r of rows)if(r.sym&&legs.includes(r.leg))dd.append(num(null,`${amount(r.leg.min_out)??'—'} ${r.sym}`,`min:${r.sym}`));
+   const d=el('div');d.append(el('dt',null,'At least'),dd);kv.append(d);ui.mins=dd}}
  kv.append(kvRow('Cost',num((p.warnings||[]).includes('COST_HIGH')?'cost high':'cost',pct(t.cost_pct)??'—','cost')));
  kv.append(kvRow('Lands in',document.createTextNode(landsIn(t.time_estimate_s))));
  if(amountDraft!==null||draft)kv.classList.add('stale');
  c.append(kv);
  const live=canTap(p);
- if(live&&confirm){
-  // Marlin's price timer: the ring empties as the quote's confirmation runs out.
-  const lock=mark(el('div','lock'),'lock');const span=Math.max(1,confirm.expires-SKEW_MS-confirm.at);
-  const ring=svg('circle',{class:'p',cx:'10',cy:'10',r:'8',fill:'none','stroke-width':'2.6','stroke-linecap':'round','stroke-dasharray':'50.27','stroke-dashoffset':'0',transform:'rotate(-90 10 10)'});
-  lock.append(svg('svg',{viewBox:'0 0 20 20','aria-hidden':'true'},[svg('circle',{cx:'10',cy:'10',r:'8',fill:'none',stroke:'currentColor','stroke-opacity':'.2','stroke-width':'2.6'}),ring]));
-  const left=confirm.expires-SKEW_MS-now();const s=el('span','num',holdsFor(left));const say=el('span');say.append(document.createTextNode('Price holds for '),s);lock.append(say);
-  ui.lock={s,ring,span};c.append(lock);paintLock(ui.lock);
- }
+ // Nothing holds a price: the numbers are an estimate, and the trade takes the live price or does not happen.
+ {const e=mark(el('p','est-note',`Estimate. The live price is taken when you ${skeet?'SKEET':'YEET'}.`),'estimate',true);e.dataset.role='estimate';c.append(e)}
  if(signin&&TRADE.key===`${p.proposal_id}:${p.revision}`)c.append(signinBox());
  // The signer loads while the quote is up, so a tap goes straight to signing.
  else if(live&&canCall()&&signerCfg.script&&!signerP)loadSigner().then(s=>s?.session()).catch(()=>{});
@@ -752,14 +779,13 @@ function renderBasket(p){
  else if(signin)said=null;
  else if(busy)said=noteLine(TRADE.phase==='preparing'?'Getting your trade ready…':'Sending your trade…');
  else if(!canCall())said=noteLine('Open this card in the chat to trade.');
- else if(expired)said=noteLine('Quote expired. Refresh for live numbers.');
+ else if(expired)said=noteLine('Ask again for a fresh basket.');
  if(said){ui.note=said;c.append(said)}
  const cap=!skeet?limitsLine(p.limits):null;if(cap)c.append(mark(el('p','fine caps',cap),'caps',true));
- c.append(el('p','fine','Meme coins can go to zero.'));
+ if(!skeet)c.append(el('p','fine','Meme coins can go to zero.'));
  basketUi=skeet?null:ui;
  return c;
 }
-function paintLock(l){if(!l)return;const left=confirm?confirm.expires-SKEW_MS-now():0;l.s.textContent=holdsFor(left);l.ring.setAttribute('stroke-dashoffset',String((50.27*(1-Math.max(0,left)/l.span)).toFixed(2)))}
 const TRADE_TITLE={signing:'Signing',submitted:'Sent',settling:'Swapping',success:'YEETED.',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
 /** Where a leg's funds are at each status: [YEET, SKEET]. FAILED has no line; the refund reason covers it. */
 const FUNDS_AT={not_sent:['still in your Base wallet','still in your Solana wallet'],sent:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],PENDING_DEPOSIT:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],KNOWN_DEPOSIT_TX:['at the 1Click deposit address','at the 1Click deposit address'],INCOMPLETE_DEPOSIT:['at the 1Click deposit address, short of the quote','at the 1Click deposit address, short of the quote'],PROCESSING:['being swapped on NEAR Intents','being swapped on NEAR Intents'],SUCCESS:['in your Solana wallet','in your Base wallet'],REFUNDED:['refunded to your Base wallet','refunded to your Solana wallet']};
@@ -824,7 +850,7 @@ function paintSettle(u){
  if(!u)return;const ms=(u.since.to??now())-u.since.from;
  u.meta.textContent=`${u.n} of ${u.total} landed · ${mmss(ms)}`;
  if(u.bar)u.bar.style.transform=`scaleX(${(0.04+0.92*Math.min(1,ms/SETTLE_MS)).toFixed(3)})`;
- if(u.say)u.say.textContent=u.page?'Sign on the YEET page in your browser, then come back here.':ms<SETTLE_MS?'Each coin is its own swap on NEAR Intents. Usually 1 to 4 minutes.':'Taking longer than usual. It keeps going, and this card follows it.';
+ if(u.say)u.say.textContent=u.page?'Sign on the YEET page in your browser, then come back here.':ms<SETTLE_MS?'Each coin is its own swap on NEAR Intents. Usually 2 to 3 minutes.':'Taking longer than usual. It keeps going, and this card follows it.';
 }
 function renderReceipt(t){
  const skeet=t.direction==='skeet';const final=FINAL.has(t.status);const legs=Array.isArray(t.legs)?t.legs.slice(0,5):[];
@@ -1003,8 +1029,7 @@ function render(){
  reportHeight();
  if(entering)entrance(node);
  window.clearInterval(lockTimer);lockTimer=null;
- if(basketUi?.lock)lockTimer=window.setInterval(()=>{if(!basketUi?.lock?.s.isConnected){window.clearInterval(lockTimer);return}paintLock(basketUi.lock)},1000);
- else if(settleUi)lockTimer=window.setInterval(()=>{if(!settleUi?.meta.isConnected){window.clearInterval(lockTimer);return}paintSettle(settleUi)},1000);
+ if(settleUi)lockTimer=window.setInterval(()=>{if(!settleUi?.meta.isConnected){window.clearInterval(lockTimer);return}paintSettle(settleUi)},1000);
  if(shareOpen&&moving){const p=node.querySelector('.share-panel');p?.scrollIntoView?.({block:'nearest',behavior:'smooth'})}
 }
 

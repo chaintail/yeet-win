@@ -2741,7 +2741,7 @@
   "x-yeet-scopes": {
     "yeet:read": "See wallets, coins, trades and XP.",
     "yeet:write": "Create quotes and spin.",
-    "yeet:trade": "Send USDC or coins from the YEET wallet, only after a tap in the card."
+    "yeet:trade": "Trade with your own wallet's signature, inside the card."
   },
   "x-yeet-errors": {
     "INVALID_ARGUMENT": {

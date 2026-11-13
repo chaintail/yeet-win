@@ -24,14 +24,6 @@
         "extra_spin_reason": null,
         "stamps": [
           {
-            "coin": "SOL",
-            "count": 2,
-            "slots": 7,
-            "card": 1,
-            "progress": 2,
-            "complete": false
-          },
-          {
             "coin": "WIF",
             "count": 2,
             "slots": 7,
@@ -106,7 +98,6 @@
         ],
         "sets_completed": 1,
         "wheel": [
-          {"coin": "SOL", "xp": 7},
           {"coin": "WIF", "xp": 12},
           {"coin": "BOME", "xp": 0},
           {"coin": "TRUMP", "xp": 40},

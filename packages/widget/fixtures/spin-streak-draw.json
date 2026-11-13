@@ -10,10 +10,6 @@
       "next_spin_at": "2026-11-14T00:00:00Z",
       "wheel": [
         {
-          "coin": "SOL",
-          "xp": 40
-        },
-        {
           "coin": "WIF",
           "xp": 2
         },
@@ -50,7 +46,7 @@
           "xp": 9
         }
       ],
-      "slice": 9,
+      "slice": 8,
       "stamp": {
         "coin": "NEARKAT",
         "count_after": 2,
@@ -61,14 +57,6 @@
       },
       "set_bonus_xp": 0,
       "stamps": [
-        {
-          "coin": "SOL",
-          "count": 2,
-          "slots": 7,
-          "card": 1,
-          "progress": 2,
-          "complete": false
-        },
         {
           "coin": "WIF",
           "count": 2,

@@ -95,7 +95,7 @@ describe('phases', () => {
     const home = xpOf('home');
     assert.deepEqual(model({xp: home}).slices, home.wheel);
     const m = model({xp: {...home, wheel: undefined}});
-    assert.deepEqual(m.slices.map((s) => s.coin), ['SOL', 'WIF', 'BOME', 'TRUMP', 'PENGU', 'MELANIA', 'SPX', 'TURBO', 'LOUD', 'NEARKAT']);
+    assert.deepEqual(m.slices.map((s) => s.coin), ['WIF', 'BOME', 'TRUMP', 'PENGU', 'MELANIA', 'SPX', 'TURBO', 'LOUD', 'NEARKAT']);
     assert.ok(m.slices.every((s) => s.xp === null));
     assert.deepEqual(model({xp: {total: 0, streak_days: 0, spin_available: true}, fallbackCoins: ['SOL', 'WIF']}).slices.map((s) => s.coin), ['SOL', 'WIF']);
   });

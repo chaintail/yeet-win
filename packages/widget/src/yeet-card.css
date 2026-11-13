@@ -176,9 +176,7 @@ html[data-theme=light]{background:#fff}
 .kv dt{color:var(--yc-mute)}
 .kv dd{margin:0;font:700 15px var(--mono);text-align:right}
 .gets{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.lock{display:flex;align-items:center;gap:8px;font:600 12.5px var(--mono);color:var(--yc-mute);margin:0 0 12px}
-.lock svg{width:20px;height:20px}
-.lock circle.p{stroke:var(--yc-accent)}
+.est-note{font-size:12.5px;line-height:1.35;color:var(--yc-mute);margin:0 2px 12px}
 .done-h{font-weight:800;font-stretch:75%;font-size:64px;line-height:.85;margin:4px 0 6px;letter-spacing:-.01em}
 .done-h .shim{--s1:var(--yc-fg);--s2:var(--volt);--sd:1.6s}
 .gpt[data-theme=light] .done-h .shim{--s2:var(--ultra)}

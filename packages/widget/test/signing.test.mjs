@@ -295,7 +295,7 @@ test('card: signs in inline, signs each coin, shows one row per coin and "n of N
     await card.fire(5000);
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Swapping', 'Swapping']);
     assert.match(card.$('.yc-h .meta').textContent, /^1 of 3 landed/);
-    assert.match(card.text(), /Usually 1 to 4 minutes/);
+    assert.match(card.text(), /Usually 2 to 3 minutes/);
     await card.fire(5000);
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Landed', 'Refunded']);
     assert.match(card.$('.yc-h .tt').textContent, /^2 of 3 landed$/);
