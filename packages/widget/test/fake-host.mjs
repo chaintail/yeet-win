@@ -22,9 +22,10 @@ export const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Pr
  * Mounts one view. `tools` maps a tool name to (args) => result (or a promise of one).
  * Returns the window, the outbound log and helpers. Timers are fake: `fire(ms)` runs those due at that delay.
  */
-export async function mount(view, {bridge = 'apps', initial = null, tools = {}, serverTools = true, widgetState = null, signer = null} = {}) {
+export async function mount(view, {bridge = 'apps', initial = null, tools = {}, serverTools = true, widgetState = null, signer = null, html: custom = null} = {}) {
   const win = new Window({url: 'https://card.local/', width: 400, height: 720});
-  const html = template(view);
+  // `html`: a template built another way than dist/ (a card stamped with a build id).
+  const html = custom ?? template(view);
   const start = html.indexOf('<script>'), end = html.lastIndexOf('</script>');
   const script = html.slice(start + 8, end);
   win.document.write(html.slice(0, start) + html.slice(end + 9));

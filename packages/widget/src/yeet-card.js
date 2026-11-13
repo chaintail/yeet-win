@@ -13,7 +13,9 @@ const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
 const WheelCard=__WHEELCARD__(window); // src/wheel-card.js: the daily wheel (views home and wheel) and the lucky wheel (view lucky)
 const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over src/vendor/wallet-request.mjs
 const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
-const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer';
+const BUILD=__BUILD__;     // the yeet-win commit this template was built from; null for a local build
+const APP=__APP__;         // {manage_url,refresh_label,refresh_steps}: where the person refreshes the app in ChatGPT
+const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer',BUILD_KEY='yeet/build';
 const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,MAX_PARTS=99,AMOUNT_MAX=25,MORE_USDC='5';
 const FINAL=new Set(['success','partial','refunded','failed']);
 // Refusals whose message is the server's own sentence: the tier's numbers, or the person's USDC on Base and on Solana.
@@ -59,7 +61,22 @@ const newId=()=>typeof window.crypto?.randomUUID==='function'?window.crypto.rand
 function request(method,params,timeoutMs=4000){return new Promise((resolve,reject)=>{const id=++sequence;const timer=window.setTimeout(()=>{pending.delete(id);reject(Error('timeout'))},timeoutMs);pending.set(id,{resolve,reject,timer});window.parent.postMessage({jsonrpc:'2.0',id,method,params},'*')})}
 function notify(method,params={}){window.parent.postMessage({jsonrpc:'2.0',method,params},'*')}
 function canCall(){return host.canCallTools||typeof window.openai?.callTool==='function'}
+// ---- A card from before the last deploy: ChatGPT keeps a card template and the tool list for a while. The card
+// sends its build with every call it makes; every result names the server's card build (_meta['yeet/build']). When
+// they differ, or the host no longer knows a tool the card calls, the card shows the refresh line and tells the model. ----
+let stale=false;
+const SHA=/^[0-9a-f]{7,40}$/;
+function markStale(){
+ if(stale)return;stale=true;
+ tell('refresh','refresh',`This card comes from an older version of YEET than the server runs. Refresh: ${APP.manage_url} (${APP.refresh_steps}).`);
+}
+function takeBuild(meta){const b=meta?.[BUILD_KEY];if(BUILD&&typeof b==='string'&&SHA.test(b)&&b!==BUILD){markStale();return true}return false}
+const unknownTool=e=>/unknown tool|tool not found|tool .* not found|no such tool/i.test(String(e?.message??e??''));
 async function callTool(name,args,timeoutMs=20000){
+ try{const r=await callHost(name,BUILD?{...args,card_build:BUILD}:args,timeoutMs);if(takeBuild(r?._meta))render();return r}
+ catch(e){if(unknownTool(e)){markStale();render()}throw e}
+}
+async function callHost(name,args,timeoutMs){
  if(host.canCallTools)return request('tools/call',{name,arguments:args},timeoutMs);
  if(typeof window.openai?.callTool==='function'){
   // The same deadline as the JSON-RPC path: a call the host never settles must still end (the wheel aborts on it).
@@ -204,7 +221,7 @@ function show(data,meta){
 function receive(structured,meta,isError,raw){
  if(structured===undefined&&!isError)return;
  const data=isError?(errorEnvelope(raw)||{error:'TEMPORARILY_UNAVAILABLE'}):structured;
- takeSigner(meta);
+ takeSigner(meta);takeBuild(meta);
  const c=meta?.[CONFIRM_KEY];
  const key=JSON.stringify([data,typeof c?.expires_at==='string'?c.expires_at:null,!!isError]);
  if(key===lastKey)return;lastKey=key;
@@ -627,6 +644,12 @@ function card(cls,title,meta){
  const c=el('section',`yc${cls?` ${cls}`:''}`);
  if(title||meta){const h=el('div','yc-h');if(title)h.append(el('span','tt',title));if(meta)h.append(el('span','meta',meta));c.append(mark(h,'head',true))}
  return c;
+}
+/** The small line a card from an older build carries: where to refresh the app in ChatGPT, opened through the host. */
+function refreshLine(){
+ const p=mark(el('p','fine refresh'),'refresh-app');p.dataset.role='refresh-app';
+ const a=link(APP.refresh_label,APP.manage_url);a.dataset.role='refresh-link';a.setAttribute('title',APP.refresh_steps);
+ p.append(document.createTextNode('YEET was updated. '),a);return p;
 }
 function noteLine(text){const n=el('p','next note',text);n.setAttribute('role','status');return mark(n,'note',true)}
 function alertBox(title,text,key){const b=mark(el('div','yc-alert'),key);b.setAttribute('role','alert');b.append(el('strong',null,title),el('span',null,text));return b}
@@ -1257,6 +1280,7 @@ function render(){
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
  if(kind!=='basket')basketUi=null;
  if(kind!=='receipt')settleUi=null;
+ if(stale&&kind!=='waiting'){const host=node.matches('.yc')?node:[...node.children].filter(n=>n.matches('.yc')).at(-1);if(host&&!host.querySelector('[data-role=refresh-app]'))host.append(refreshLine())}
  const old=[...root.children].find(c=>!c.classList.contains('outgoing'))??null;
  const ghosts=[...root.children].filter(c=>c.classList.contains('outgoing'));
  const moving=!REDUCED&&!!old&&old.getBoundingClientRect().height>0;
