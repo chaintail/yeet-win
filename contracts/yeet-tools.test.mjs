@@ -123,8 +123,49 @@ test('sign_request: one Solana transaction may pay up to 5 legs (`legs`, `leg_su
   assert.ok(bad({...five, leg_summaries: [{...sum(0), extra: 1}]}), 'strict summary');
   assert.ok(bad({...five, leg_summaries: [{...sum(0), amount_raw: '01'}]}), 'amount pattern');
   assert.ok(bad({...five, leg_summaries: [{...sum(0), side: 'hold'}]}), 'side enum');
-  assert.ok(!contract.$defs.sign_request.required.includes('legs') && !contract.$defs.sign_request.required.includes('leg_summaries'), 'optional: Base requests never carry them');
+  assert.ok(!contract.$defs.sign_request.required.includes('legs') && !contract.$defs.sign_request.required.includes('leg_summaries'), 'optional: legacy requests never carry them');
   assert.match(deref(tools.submit_trade_signature.inputSchema).properties.leg.description, /legs\[0\]/);
+});
+
+test('sign_request evm_7702: one Calibur batch per Base basket, the authorization only while not delegated', () => {
+  const sr = {$ref: '#/$defs/sign_request'};
+  const h = (s) => s.repeat(64);
+  const wallet = '0x8dC686928241E69D693A7a7A7a7270429e3c6c50', usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+  const calibur = '0x000000005c84F8Fd50b21CAC312528A64437030e';
+  const dep = (leg) => `0x${String(leg + 1).repeat(40)}`;
+  const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+  const sum = (leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: dep(leg)});
+  const f = (list) => list.map(([name, type]) => ({name, type}));
+  const typed = (legs) => ({
+    domain: {name: 'Calibur', version: '1.0.0', chainId: 8453, verifyingContract: wallet, salt: `0x${'0'.repeat(24)}${calibur.slice(2).toLowerCase()}`},
+    types: {EIP712Domain: f([['name', 'string'], ['version', 'string'], ['chainId', 'uint256'], ['verifyingContract', 'address'], ['salt', 'bytes32']]),
+      SignedBatchedCall: f([['batchedCall', 'BatchedCall'], ['nonce', 'uint256'], ['keyHash', 'bytes32'], ['executor', 'address'], ['deadline', 'uint256']]),
+      BatchedCall: f([['calls', 'Call[]'], ['revertOnFailure', 'bool']]), Call: f([['to', 'address'], ['value', 'uint256'], ['data', 'bytes']])},
+    primary_type: 'SignedBatchedCall',
+    message: {batchedCall: {calls: legs.map((l) => ({to: usdc, value: '0', data: `0xa9059cbb${word(dep(l))}${word(3000000)}`})), revertOnFailure: true},
+      nonce: (2n ** 100n).toString(), keyHash: `0x${'0'.repeat(64)}`, executor: '0x9f3e1b6d2c4a5e7f8091a2b3c4d5e6f708192a3b', deadline: '1794571380'},
+  });
+  const req = (legs, authorization) => ({trade_id: 't_abcdefghij0123456789', leg: legs[0], attempt_id: h('a'), kind: 'evm_7702', chain: 'base', wallet,
+    payload: {type: 'calibur_batch', typed_data: typed(legs), authorization}, payload_sha256: h('b'), expires_at: '2026-11-13T12:01:00Z',
+    summary: (({leg, ...s}) => s)(sum(legs[0])), legs, leg_summaries: legs.map(sum)});
+  const first = req([0, 1], {contract: calibur, chain_id: 8453, nonce: 0});
+  assert.deepEqual(validate(sr, first), []);
+  assert.deepEqual(validate(sr, req([0, 1, 2, 3, 4], null)), []);
+  const bad = (mut) => { const r = structuredClone(first); mut(r); return validate(sr, r).length > 0; };
+  assert.ok(bad((r) => { r.payload.authorization.chain_id = 1; }), 'authorization on another chain');
+  assert.ok(bad((r) => { r.payload.authorization.nonce = -1; }), 'negative nonce');
+  assert.ok(bad((r) => { r.payload.authorization.extra = 1; }), 'strict authorization');
+  assert.ok(bad((r) => { r.payload.typed_data.primary_type = 'BatchedCall'; }), 'primary type');
+  assert.ok(bad((r) => { r.payload.typed_data.message.batchedCall.calls[0].data += '00'; }), 'transfer calldata only');
+  assert.ok(bad((r) => { r.payload.typed_data.message.batchedCall.calls = Array(6).fill(r.payload.typed_data.message.batchedCall.calls[0]); }), 'six calls');
+  assert.ok(bad((r) => { r.payload.typed_data.message.extra = 1; }), 'strict message');
+  assert.ok(bad((r) => { delete r.payload.typed_data.domain; }), 'domain required');
+  assert.ok(bad((r) => { r.payload.type = 'eip1559'; }), 'payload type');
+  assert.ok(bad((r) => { r.kind = 'evm_batch'; }), 'kind enum');
+  const signed = deref(tools.submit_trade_signature.inputSchema).properties.signed;
+  for (const s of [`0x${'ab'.repeat(65)}`, `0x${'ab'.repeat(130)}`, 'unsupported']) assert.deepEqual(validate(signed, s), []);
+  assert.match(signed.description, /evm_7702/);
+  assert.match(contract.$defs.sign_request.properties.legs.description, /Base 7702 batch/);
 });
 
 test('text gate: no internal or staging words anywhere in the contract', () => {

@@ -11,13 +11,19 @@
 // Phases: preparing -> signing -> sending -> done | failed. `step` says where inside a phase the trade is.
 // The person's wallet signs only; YEET sends. Each request is signed once, and once more when it expired. On Solana one
 // request may pay several legs (`legs`, one transaction): one signature and one submit move all its legs together.
+// A Base basket (kind evm_7702) is one request too: the wallet signs the 7702 authorization when asked (`part`
+// authorize), then the Calibur batch (`part` batch), and the card submits both as one `signed`. When the wallet refuses
+// the 7702 method the card submits `unsupported` once and signs the per-leg evm_tx requests the answer carries.
 const POLL_MS=5000,PAGE_POLL_MS=3000,POLL_FOR_MS=1800000,PAGE_FOR_MS=900000,SKEW_MS=1500;
 const END={success:'done',partial:'done',refunded:'failed',failed:'failed'};
 const OUT=new Set(['failed','not_sent']);
 // A leg YEET already took from a signed request (the sign page's SENT): never signed again, never marked back.
 const SENT=new Set(['signing','awaiting_gas','sent']);
 const HEX64=/^[0-9a-f]{64}$/;
-const sameAddress=(req,a)=>typeof a==='string'&&typeof req.wallet==='string'&&(req.kind==='evm_tx'?a.toLowerCase()===req.wallet.toLowerCase():a===req.wallet);
+const sameAddress=(req,a)=>typeof a==='string'&&typeof req.wallet==='string'&&(req.chain==='base'||req.kind==='evm_tx'?a.toLowerCase()===req.wallet.toLowerCase():a===req.wallet);
+const KINDS=new Set(['solana_tx','evm_tx','evm_7702']);
+// Refusals the card answers with one re-sign: the request ran out, or the 7702 authorization nonce went stale.
+const RESIGN=new Set(['SIGN_EXPIRED','AUTH_NONCE_STALE']);
 /** Every leg one request pays: `legs` (one Solana transaction for several coins), else just its own leg. */
 const legsOf=r=>Array.isArray(r?.legs)?r.legs:[r?.leg];
 const legOk=l=>Number.isInteger(l)&&l>=0&&l<=4;
@@ -28,12 +34,12 @@ const coverOk=r=>r.legs===undefined||(Array.isArray(r.legs)&&r.legs.length>=1&&r
 function requestsOf(list,trade_id){
  const seen=new Set();
  return (Array.isArray(list)?list:[]).filter(r=>r&&r.trade_id===trade_id&&legOk(r.leg)&&HEX64.test(r.attempt_id??'')
-  &&(r.kind==='solana_tx'||r.kind==='evm_tx')&&typeof r.wallet==='string'&&Number.isFinite(Date.parse(r.expires_at))&&coverOk(r))
+  &&KINDS.has(r.kind)&&typeof r.wallet==='string'&&Number.isFinite(Date.parse(r.expires_at))&&coverOk(r))
   .filter(r=>{const ls=legsOf(r);if(ls.some(l=>seen.has(l)))return false;for(const l of ls)seen.add(l);return true}).slice(0,5);
 }
 const tagged=(code,e)=>Object.assign(e instanceof Error?e:Error(String(e?.message??e??code)),{code:e?.code??code});
 function createTradeRun(d){
- const st={phase:'preparing',step:'session',trade_id:null,first:null,leg:null,legs:null,symbol:null,done_legs:0,total_legs:0,send:{},t0:d.now(),settle_t0:null,status:null,answer:null,page:null,reason:null,error:null,ended:null};
+ const st={phase:'preparing',step:'session',part:null,trade_id:null,first:null,leg:null,legs:null,symbol:null,done_legs:0,total_legs:0,send:{},t0:d.now(),settle_t0:null,status:null,answer:null,page:null,reason:null,error:null,ended:null};
  const up=p=>{Object.assign(st,p);try{d.update({...st,send:{...st.send}})}catch{/* the card repaints on the next update */}};
  const stop=(phase,reason,extra={})=>{up({phase,reason,ended:d.now(),...extra});return {kind:phase,reason,data:st.answer}};
  async function status(id){
@@ -65,10 +71,26 @@ function createTradeRun(d){
   }
   return stop('failed','page_timeout');
  }
+ // One or two wallet calls (privyRpcBodies), then one `signed`. An evm_7702 batch that is not exactly the request's
+ // transfers is refused before any call (BATCH_REFUSED), and so is a wallet answer for another authorization.
  async function sign(s,req){
+  let bodies;
+  try{bodies=wr.privyRpcBodies(req)}catch(e){throw req.kind==='evm_7702'?tagged('BATCH_REFUSED',e):e}
   const w=(await s.wallets()).find(x=>sameAddress(req,x?.address));
   if(!w)throw tagged('WALLET_MISMATCH',Error('No wallet of this sign-in matches the trade'));
-  return wr.signedFromWallet(req,await s.rpc(w.id,wr.privyRpcBody(req)));
+  const answers=[];
+  for(const b of bodies){
+   const auth=b.method==='eth_sign7702Authorization';
+   if(req.kind==='evm_7702')up({part:auth?'authorize':'batch'});
+   try{answers.push(await s.rpc(w.id,b))}
+   catch(e){
+    // The wallet or SDK refusing the 7702 method itself (not a timeout, not the frame): this wallet goes per-leg.
+    if(auth&&e?.code!=='TIMEOUT'&&!/^FRAME_/.test(String(e?.code??'')))throw Object.assign(tagged('WALLET_METHOD_REFUSED',e),{code:'WALLET_METHOD_REFUSED'});
+    throw e;
+   }
+  }
+  if(req.kind!=='evm_7702')return wr.signedFromWallets(req,answers);
+  try{return wr.signedFromWallets(req,answers)}catch(e){throw tagged('ANSWER_REFUSED',e)}
  }
  async function run(args){
   let s=null,inline=null;
@@ -102,39 +124,61 @@ function createTradeRun(d){
    if(replayed)return [];replayed=true;
    try{const r=await d.call('execute_trade',args,30000);return covering(r?.data?.sign_requests,ls)}catch{return []}
   };
+  // `unsupported` is answered once per trade; after it the card signs only per-leg requests.
+  let no7702=false;
+  const unsupported=async(i,req,ls)=>{
+   no7702=true;
+   up({phase:'sending',step:'submit',part:null});
+   let b=null;
+   try{b=(await d.call('submit_trade_signature',{trade_id:id,leg:req.leg,attempt_id:req.attempt_id,signed:'unsupported'},30000))?.data}catch{b=null}
+   let next=[];
+   if(b&&!b.error){
+    const send={...st.send};for(const l of Array.isArray(b.legs)?b.legs:[])if(Number.isInteger(l?.leg)&&typeof l.send_status==='string'&&!SENT.has(send[l.leg]))send[l.leg]=l.send_status;
+    up({send});next=covering(b.sign_requests,ls);
+   }
+   else if(!b)next=await fresh(ls);
+   next=next.filter(x=>x.kind!=='evm_7702'&&!legsOf(x).every(l=>SENT.has(st.send[l])));
+   if(!next.length){mark(ls,'not_sent',{error:b?.error??'WALLET_METHOD_REFUSED'});return}
+   supersede(i,next);reqs.push(...next);
+  };
   for(let i=0;i<reqs.length;i++){
    let req=reqs[i];
    if(legsOf(req).every(l=>SENT.has(st.send[l])))continue;
+   if(no7702&&req.kind==='evm_7702'){mark(legsOf(req),'not_sent',{error:'WALLET_METHOD_REFUSED'});continue}
    if(d.now()>Date.parse(req.expires_at)-SKEW_MS){
     const n=(await fresh(legsOf(req))).filter(x=>!legsOf(x).every(l=>SENT.has(st.send[l])));
     if(!n.length){mark(legsOf(req),'expired');continue}
     supersede(i,n);req=n[0];reqs.push(...n.slice(1));
    }
    const ls=legsOf(req);
-   up({phase:'signing',step:'wallet',leg:req.leg,legs:ls,symbol:symbols[req.leg]??null});
+   up({phase:'signing',step:'wallet',part:null,leg:req.leg,legs:ls,symbol:symbols[req.leg]??null});
    let signed;
    try{signed=await sign(s,req)}
    catch(e){
     if(e?.code==='WALLET_MISMATCH')return stop('failed','wallet');
+    // Refused in the card (a batch that is not the request's transfers, an answer for another authorization):
+    // nothing is submitted, its legs read not sent.
+    if(e?.code==='BATCH_REFUSED'||e?.code==='ANSWER_REFUSED'){mark(ls,'not_sent',{part:null,error:e.code});continue}
+    if(e?.code==='WALLET_METHOD_REFUSED'&&req.kind==='evm_7702'){await unsupported(i,req,ls);continue}
     return viaPage(id,e);
    }
-   up({phase:'sending',step:'submit'});
+   up({phase:'sending',step:'submit',part:null});
    let r;
    try{r=await d.call('submit_trade_signature',{trade_id:id,leg:req.leg,attempt_id:req.attempt_id,signed},30000)}
    catch{return settle(id,null)}
    const b=r?.data;
    if(b?.error){
-    if(b.error==='SIGN_EXPIRED'&&!again.has(req.leg)){
+    if(RESIGN.has(b.error)&&!again.has(req.leg)){
      again.add(req.leg);const n=await fresh(ls);
      if(n.length){for(const x of n)again.add(x.leg);supersede(i,n);reqs.push(...n);continue}
     }
-    mark(ls,b.error==='SIGN_EXPIRED'?'expired':'not_sent',{error:b.error});continue;
+    mark(ls,RESIGN.has(b.error)?'expired':'not_sent',{error:b.error});continue;
    }
    const send={...st.send};for(const l of Array.isArray(b?.legs)?b.legs:[])if(Number.isInteger(l?.leg)&&typeof l.send_status==='string')send[l.leg]=l.send_status;
    up({send,done_legs:Object.values(send).filter(v=>v!=='awaiting_signature'&&v!=='expired').length});
    const next=covering(b?.sign_requests,ls);
    if(next.length){
-    // SIGN_EXPIRED: the request ran out before it reached YEET. Sign the new one(s), once.
+    // SIGN_EXPIRED or AUTH_NONCE_STALE: the request ran out before it reached YEET. Sign the new one(s), once.
     if(!again.has(req.leg)){again.add(req.leg);for(const x of next)again.add(x.leg);supersede(i,next);reqs.push(...next)}
     else mark(next.flatMap(legsOf).filter(l=>ls.includes(l)),'expired');
    }

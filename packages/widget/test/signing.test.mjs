@@ -43,7 +43,10 @@ const statusAnswer = (status, legs) => ({trade_id: TRADE, direction: 'yeet', sta
   legs: legs.map(([symbol, s]) => ({symbol, status: s, amount_in: '8', amount_out: s === 'SUCCESS' ? '4.4' : null, origin_tx: null, destination_tx: null, refund_reason: null}))});
 
 /** A fake Privy wallet: records every RPC body, answers like Privy's wallet RPC (data.signed_transaction). */
-function fakeWallet({session = true, wallets, fail = null} = {}) {
+// evm_7702: eth_sign7702Authorization answers data.authorization (the request echoed, r, s, y_parity; `echo` overrides
+// fields), eth_signTypedData_v4 answers data.signature; `refuse7702` is thrown by the authorization call only.
+const BATCH_SIG = '0x' + 'ab'.repeat(64) + '1b', AUTH_R = '0x' + '11'.repeat(32), AUTH_S = '0x' + '22'.repeat(32);
+function fakeWallet({session = true, wallets, fail = null, refuse7702 = null, echo = {}} = {}) {
   const calls = [];
   return {
     calls, signedIn: session,
@@ -54,6 +57,11 @@ function fakeWallet({session = true, wallets, fail = null} = {}) {
     async rpc(walletId, body) {
       calls.push({walletId, body});
       if (fail) throw fail;
+      if (body.method === 'eth_sign7702Authorization') {
+        if (refuse7702) throw refuse7702;
+        return {method: body.method, data: {authorization: {...body.params, r: AUTH_R, s: AUTH_S, y_parity: 1, ...echo}}};
+      }
+      if (body.method === 'eth_signTypedData_v4') return {method: body.method, data: {signature: BATCH_SIG}};
       if (body.method === 'signTransaction') return {method: 'signTransaction', data: {signed_transaction: Buffer.from(`signed by ${walletId} #${calls.length}`).toString('base64'), encoding: 'base64'}};
       return {method: 'eth_signTransaction', data: {signed_transaction: `0x02f8${String(calls.length).padStart(4, '0')}ab`}};
     },
@@ -554,6 +562,269 @@ test('card: a 5-coin basket in one transaction shows every row "Signing…" at o
     await card.fire(5000);
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Landed', 'Refunded', 'Landed', 'Refunded']);
     assert.match(card.$('.yc-h .tt').textContent, /^3 of 5 landed$/);
+  } finally { await card.close(); }
+});
+
+// ---- One Base transaction for the whole basket (kind evm_7702: Calibur batch + EIP-7702 authorization) ----------
+const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', CALIBUR = '0x000000005c84F8Fd50b21CAC312528A64437030e';
+const GAS_WALLET = '0x9f3e1b6d2c4a5e7f8091a2b3c4d5e6f708192a3b';
+const AUTH0 = {contract: CALIBUR, chain_id: 8453, nonce: 0};
+const word = (v) => BigInt(v).toString(16).padStart(64, '0');
+const dep = (leg) => `0x4c1e8a92d6b3f5071e2c9d8a7b6f5e4d3c2b1a0${leg}`;
+const fields = (list) => list.map(([name, type]) => ({name, type}));
+/** A Base basket in one transaction, shaped like the spike's privyTypedData; `authorization` null once delegated. */
+function baseBasket(legs, n, expiresAt, {authorization = AUTH0} = {}) {
+  const sums = legs.map((leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: String(3000000 + leg), decimals: 6, to: dep(leg)}));
+  const typed_data = {
+    domain: {name: 'Calibur', version: '1.0.0', chainId: 8453, verifyingContract: EVM_WALLET, salt: `0x${'0'.repeat(24)}${CALIBUR.slice(2).toLowerCase()}`},
+    types: {EIP712Domain: fields([['name', 'string'], ['version', 'string'], ['chainId', 'uint256'], ['verifyingContract', 'address'], ['salt', 'bytes32']]),
+      SignedBatchedCall: fields([['batchedCall', 'BatchedCall'], ['nonce', 'uint256'], ['keyHash', 'bytes32'], ['executor', 'address'], ['deadline', 'uint256']]),
+      BatchedCall: fields([['calls', 'Call[]'], ['revertOnFailure', 'bool']]), Call: fields([['to', 'address'], ['value', 'uint256'], ['data', 'bytes']])},
+    primary_type: 'SignedBatchedCall',
+    message: {batchedCall: {calls: sums.map((s) => ({to: USDC, value: '0', data: `0xa9059cbb${word(s.to)}${word(s.amount_raw)}`})), revertOnFailure: true},
+      nonce: ((2n ** 130n) + 7n).toString(), keyHash: `0x${'0'.repeat(64)}`, executor: GAS_WALLET, deadline: String(Math.floor(expiresAt / 1000) + 120)},
+  };
+  const {leg: _l, ...summary} = sums[0];
+  return {trade_id: TRADE, leg: legs[0], attempt_id: attempt(n), kind: 'evm_7702', chain: 'base', wallet: EVM_WALLET,
+    payload: {type: 'calibur_batch', typed_data, authorization}, payload_sha256: attempt(`p${n}`), expires_at: iso(expiresAt), summary, legs, leg_summaries: sums};
+}
+const FIRST_SIGNED = (BATCH_SIG + AUTH_R.slice(2) + AUTH_S.slice(2) + '01').toLowerCase();
+const rpcsOf = (w) => w.calls.filter((c) => c.body);
+const THREE_B = ['WIF', 'BOME', 'PENGU'];
+
+test('evm_7702: requests match the contract; checkBatch accepts the batch and refuses every misstatement before any call', () => {
+  const at = T0 + 60_000, ok = baseBasket([0, 1], 1, at);
+  assert.deepEqual(validate(contract.tools.execute_trade.outputSchema, executeAnswer(['WIF', 'BOME'], [ok])), []);
+  assert.deepEqual(validate({$ref: '#/$defs/sign_request'}, baseBasket([0, 1, 2, 3, 4], 2, at, {authorization: null})), []);
+  for (const signed of [FIRST_SIGNED, BATCH_SIG, 'unsupported']) assert.deepEqual(validate(contract.tools.submit_trade_signature.inputSchema, {trade_id: TRADE, leg: 0, attempt_id: attempt(1), signed}), []);
+  assert.equal(FIRST_SIGNED.length, 262);
+  assert.equal(wr.checkBatch(ok), true);
+  assert.deepEqual(SIGNING.requestsOf([ok], TRADE), [ok]);
+  const call = (r, i = 0) => r.payload.typed_data.message.batchedCall.calls[i];
+  const refusals = {
+    'a call that is not to USDC': (r) => { call(r).to = '0x4200000000000000000000000000000000000006'; },
+    'a changed amount': (r) => { call(r, 1).data = `0xa9059cbb${word(dep(1))}${word(9000000)}`; },
+    'a changed recipient': (r) => { call(r).data = `0xa9059cbb${word(GAS_WALLET)}${word(3000000)}`; },
+    'a call with ETH value': (r) => { call(r).value = '1'; },
+    'an extra call': (r) => { r.payload.typed_data.message.batchedCall.calls.push(call(r)); },
+    'a zero executor': (r) => { r.payload.typed_data.message.executor = '0x' + '0'.repeat(40); },
+    'no executor': (r) => { delete r.payload.typed_data.message.executor; },
+    'no deadline': (r) => { delete r.payload.typed_data.message.deadline; },
+    'a deadline before expires_at': (r) => { r.payload.typed_data.message.deadline = String(Math.floor(at / 1000) - 60); },
+    'a wrong verifyingContract': (r) => { r.payload.typed_data.domain.verifyingContract = GAS_WALLET; },
+    'another chain': (r) => { r.payload.typed_data.domain.chainId = 1; },
+    'a non-root keyHash': (r) => { r.payload.typed_data.message.keyHash = '0x' + '1'.repeat(64); },
+    'revertOnFailure false': (r) => { r.payload.typed_data.message.batchedCall.revertOnFailure = false; },
+    'changed types': (r) => { r.payload.typed_data.types.Call[2].type = 'bytes32'; },
+    'a non-Calibur authorization': (r) => { r.payload.authorization.contract = GAS_WALLET; },
+    'an authorization on another chain': (r) => { r.payload.authorization.chain_id = 1; },
+    'a summary in another asset': (r) => { r.leg_summaries[0].asset = 'WETH'; },
+  };
+  for (const [why, mut] of Object.entries(refusals)) {
+    const r = structuredClone(ok); mut(r);
+    assert.throws(() => wr.privyRpcBodies(r), (e) => e.code === 'BATCH_REFUSED', why);
+  }
+  // privyRpcBody stays for solana_tx / evm_tx, byte for byte, and refuses evm_7702.
+  assert.throws(() => wr.privyRpcBody(ok), /privyRpcBodies/);
+  const sol = solRequest(0, 1, at), evm = evmRequest(0, 2, at);
+  assert.deepEqual(wr.privyRpcBodies(sol), [wr.privyRpcBody(sol)]);
+  assert.equal(JSON.stringify(wr.privyRpcBodies(evm)), JSON.stringify([{method: 'eth_signTransaction', chain_type: 'ethereum', params: {transaction: {to: USDC, data: '0xa9059cbb' + '0'.repeat(128), value: '0x0', chain_id: 8453, nonce: 7, type: 2, gas_limit: '0xfde8', max_fee_per_gas: '0x77359400', max_priority_fee_per_gas: '0xf4240'}}}]));
+  assert.equal(JSON.stringify(wr.privyRpcBodies(sol)), JSON.stringify([{method: 'signTransaction', chain_type: 'solana', params: {transaction: SOL_TX, encoding: 'base64'}}]));
+});
+
+test('evm_7702 not yet delegated: authorization then batch, one 262-character submit, every leg moves together', async () => {
+  const wallet = fakeWallet();
+  const submits = [];
+  let req;
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [req = baseBasket([0, 1], 1, T0 + t + 120_000)]),
+    submit_trade_signature: (a) => { submits.push(a); return submitAnswer('signing', [['WIF', 'signing'], ['BOME', 'signing']]); },
+    trade_status: (() => { const seq = ['submitted', 'success']; return () => statusAnswer(seq.length > 1 ? seq.shift() : seq[0], [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]); })(),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  const rpcs = rpcsOf(wallet);
+  assert.deepEqual(rpcs.map((c) => c.walletId), ['w-evm', 'w-evm']);
+  assert.deepEqual(rpcs.map((c) => c.body), [
+    {method: 'eth_sign7702Authorization', chain_type: 'ethereum', params: {contract: CALIBUR, chain_id: 8453, nonce: 0}},
+    {method: 'eth_signTypedData_v4', chain_type: 'ethereum', params: {typed_data: req.payload.typed_data}},
+  ]);
+  assert.equal(rpcs[1].body.params.typed_data, req.payload.typed_data, 'the typed data goes to the wallet unchanged');
+  assert.deepEqual(submits, [{trade_id: TRADE, leg: 0, attempt_id: attempt(1), signed: FIRST_SIGNED}]);
+  assert.equal(submits[0].signed.length, 262);
+  assert.deepEqual(h.updates.filter((u) => u.step === 'wallet').map((u) => u.part), [null, 'authorize', 'batch']);
+  assert.ok(h.updates.filter((u) => u.step === 'wallet').every((u) => u.leg === 0 && u.legs.join() === '0,1'));
+  const moved = h.updates.find((u) => Object.values(u.send).includes('signing'));
+  assert.deepEqual(Object.values(moved.send), ['signing', 'signing'], 'both legs in one step');
+  assert.ok(!rpcs.some((c) => /send/i.test(c.body.method)), 'sign only, never send');
+});
+
+test('evm_7702 already delegated: one batch signature, a 132-character submit', async () => {
+  const wallet = fakeWallet();
+  const submits = [];
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(THREE_B, [baseBasket([0, 1, 2], 1, T0 + t + 120_000, {authorization: null})]),
+    submit_trade_signature: (a) => { submits.push(a); return submitAnswer('signing', THREE_B.map((s) => [s, 'signing'])); },
+    trade_status: () => statusAnswer('success', THREE_B.map((s) => [s, 'SUCCESS'])),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(rpcsOf(wallet).map((c) => c.body.method), ['eth_signTypedData_v4']);
+  assert.equal(submits.length, 1);
+  assert.equal(submits[0].signed, BATCH_SIG.toLowerCase());
+  assert.equal(submits[0].signed.length, 132);
+});
+
+test('evm_7702 refused in the card: altered typed data is never signed, a wallet answer for another authorization is never submitted', async () => {
+  const altered = (_a, t) => { const r = baseBasket([0, 1], 1, T0 + t + 120_000); r.payload.typed_data.message.batchedCall.calls[1].data = `0xa9059cbb${word(GAS_WALLET)}${word(3000001)}`; return executeAnswer(['WIF', 'BOME'], [r]); };
+  const wallet = fakeWallet();
+  const h = harness({execute_trade: altered, submit_trade_signature: () => { throw Error('never submitted'); }, trade_status: () => { throw Error('not polled'); }}, {signer: wallet});
+  assert.deepEqual(await h.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'not_sent']);
+  assert.equal(rpcsOf(wallet).length, 0, 'no wallet call at all');
+  assert.deepEqual(Object.values(h.updates.at(-1).send), ['not_sent', 'not_sent']);
+  assert.equal(h.updates.at(-1).error, 'BATCH_REFUSED');
+  assert.deepEqual(h.opened, []);
+
+  for (const echo of [{nonce: 5}, {contract: GAS_WALLET}, {chain_id: 1}, {y_parity: 2}, {r: 'nope'}]) {
+    const w = fakeWallet({echo});
+    const b = harness({
+      execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], 1, T0 + t + 120_000)]),
+      submit_trade_signature: () => { throw Error('never submitted'); },
+    }, {signer: w});
+    assert.deepEqual(await b.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'not_sent'], JSON.stringify(echo));
+    assert.equal(b.updates.at(-1).error, 'ANSWER_REFUSED');
+  }
+});
+
+test('evm_7702 the wallet refuses the 7702 method: one `unsupported` submit, then the per-leg requests in the answer', async () => {
+  const wallet = fakeWallet({refuse7702: Object.assign(Error('Unsupported method: eth_sign7702Authorization'), {code: 'unsupported_method'})});
+  const submits = [];
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], 1, T0 + t + 120_000)]),
+    submit_trade_signature: (a, t) => {
+      submits.push(a);
+      if (a.signed === 'unsupported') return submitAnswer('signing', [['WIF', 'awaiting_signature'], ['BOME', 'awaiting_signature']], {sign_requests: [evmRequest(0, 2, T0 + t + 300_000), evmRequest(1, 3, T0 + t + 300_000)]});
+      return submitAnswer('signing', [['WIF', 'awaiting_gas'], ['BOME', a.leg === 1 ? 'awaiting_gas' : 'awaiting_signature']]);
+    },
+    trade_status: () => statusAnswer('success', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(submits.map((s) => [s.leg, s.attempt_id, s.signed === 'unsupported' ? 'unsupported' : s.signed.slice(0, 4)]),
+    [[0, attempt(1), 'unsupported'], [0, attempt(2), '0x02'], [1, attempt(3), '0x02']]);
+  assert.deepEqual(rpcsOf(wallet).map((c) => c.body.method), ['eth_sign7702Authorization', 'eth_signTransaction', 'eth_signTransaction'], 'no batch signature after the refusal');
+  assert.ok(h.updates.some((u) => u.send[0] === 'awaiting_gas'));
+  assert.deepEqual(h.opened, []);
+
+  // Not a refusal of the method (a timeout, the frame): the signing page, never `unsupported`.
+  for (const code of ['TIMEOUT', 'FRAME_ANCESTOR']) {
+    const w = fakeWallet({refuse7702: Object.assign(Error('no answer'), {code})});
+    const p = harness({
+      execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], 1, T0 + t + 120_000)]),
+      submit_trade_signature: () => { throw Error('the page submits, not the card'); },
+      trade_status: (_a, t) => statusAnswer(t < 9_000 ? 'signing' : 'success', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]),
+    }, {signer: w});
+    assert.equal((await p.run.run(ARGS)).kind, 'done', code);
+    assert.equal(p.opened.length, 1, code);
+    assert.ok(!p.names().includes('submit_trade_signature'), code);
+  }
+
+  // The answer to `unsupported` carries no per-leg request: the legs read not sent, and nothing is signed.
+  const w2 = fakeWallet({refuse7702: Object.assign(Error('Unsupported method'), {code: 'unsupported_method'})});
+  const none = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], 1, T0 + t + 120_000)]),
+    submit_trade_signature: () => submitAnswer('signing', [['WIF', 'not_sent'], ['BOME', 'not_sent']]),
+  }, {signer: w2});
+  assert.deepEqual(await none.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'not_sent']);
+  assert.equal(none.calls.filter((c) => c.name === 'submit_trade_signature').length, 1);
+});
+
+test('evm_7702 SIGN_EXPIRED / AUTH_NONCE_STALE: one re-sign of the whole batch; a second expiry ends with every leg not sent', async () => {
+  const wallet = fakeWallet();
+  let n = 0;
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], 1, T0 + t + 120_000)]),
+    submit_trade_signature: (a, t) => (++n === 1
+      ? submitAnswer('signing', [['WIF', 'awaiting_signature'], ['BOME', 'awaiting_signature']], {sign_requests: [baseBasket([0, 1], 2, T0 + t + 120_000)]})
+      : submitAnswer('signing', [['WIF', 'signing'], ['BOME', 'signing']])),
+    trade_status: () => statusAnswer('success', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(h.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => [c.args.leg, c.args.attempt_id, c.args.signed.length]), [[0, attempt(1), 262], [0, attempt(2), 262]]);
+  assert.equal(rpcsOf(wallet).length, 4);
+
+  const twice = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], 1, T0 + t + 120_000)]),
+    submit_trade_signature: (a, t) => submitAnswer('signing', [['WIF', 'awaiting_signature'], ['BOME', 'awaiting_signature']], {sign_requests: [baseBasket([0, 1], 9, T0 + t + 120_000)]}),
+    trade_status: () => { throw Error('not polled'); },
+  });
+  assert.deepEqual(await twice.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'expired']);
+  assert.equal(twice.calls.filter((c) => c.name === 'submit_trade_signature').length, 2, 'one re-sign, not a loop');
+  assert.deepEqual(Object.values(twice.updates.at(-1).send), ['expired', 'expired']);
+
+  // The refusal forms: execute_trade with the same code answers the trade again with a fresh batch.
+  for (const error of ['SIGN_EXPIRED', 'AUTH_NONCE_STALE']) {
+    let k = 0;
+    const refused = harness({
+      execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], ++k, T0 + t + 120_000, {authorization: {...AUTH0, nonce: k - 1}})]),
+      submit_trade_signature: (a) => (a.attempt_id === attempt(1) ? {error} : submitAnswer('signing', [['WIF', 'signing'], ['BOME', 'signing']])),
+      trade_status: () => statusAnswer('success', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]),
+    });
+    assert.equal((await refused.run.run(ARGS)).kind, 'done', error);
+    assert.deepEqual(refused.names().slice(0, 4), ['execute_trade', 'submit_trade_signature', 'execute_trade', 'submit_trade_signature'], error);
+    const twiceRefused = harness({
+      execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [baseBasket([0, 1], ++k, T0 + t + 120_000)]),
+      submit_trade_signature: () => ({error}),
+    });
+    assert.deepEqual(await twiceRefused.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'expired'], error);
+    assert.equal(twiceRefused.calls.filter((c) => c.name === 'submit_trade_signature').length, 2, error);
+  }
+});
+
+test('card: a Base basket in one transaction shows every row "Signing…" through both wallet calls, one submit, then "n of N landed"', async () => {
+  const start = basketWithSigner();
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const wallet = fakeWallet();
+  const rpc = wallet.rpc.bind(wallet);
+  wallet.rpc = async (id, body) => { await gate; return rpc(id, body); };
+  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+    execute_trade: () => ({structuredContent: executeAnswer(THREE_B, [baseBasket([0, 1, 2], 1, Date.now() + 120_000)])}),
+    submit_trade_signature: () => ({structuredContent: submitAnswer('signing', THREE_B.map((s) => [s, 'signing']))}),
+    trade_status: () => ({structuredContent: statusAnswer('partial', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS'], ['PENGU', 'REFUNDED']])}),
+  }});
+  card.win.YeetSigner = {create: () => wallet};
+  try {
+    await card.click(card.$('button[data-role=trade]'));
+    await flush(12);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Signing…', 'Signing…', 'Signing…']);
+    release();
+    await flush(16);
+    assert.deepEqual(rpcsOf(wallet).map((c) => c.body.method), ['eth_sign7702Authorization', 'eth_signTypedData_v4']);
+    assert.deepEqual(card.calls.map((c) => c.name), ['execute_trade', 'submit_trade_signature']);
+    assert.equal(card.calls[1].args.signed, FIRST_SIGNED);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Sending', 'Sending', 'Sending']);
+    assert.match(card.$('.yc-h .meta').textContent, /^0 of 3 landed · \d+:\d\d$/);
+    await card.fire(5000);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Landed', 'Refunded']);
+    assert.match(card.$('.yc-h .tt').textContent, /^2 of 3 landed$/);
+  } finally { await card.close(); }
+});
+
+test('card: the wallet refuses 7702, the card answers `unsupported` and signs each coin; rows read "Network fee on its way"', async () => {
+  const start = basketWithSigner();
+  const wallet = fakeWallet({refuse7702: Object.assign(Error('Unsupported method'), {code: 'unsupported_method'})});
+  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+    execute_trade: () => ({structuredContent: executeAnswer(THREE_B, [baseBasket([0, 1, 2], 1, Date.now() + 120_000)])}),
+    submit_trade_signature: (a) => ({structuredContent: a.signed === 'unsupported'
+      ? submitAnswer('signing', THREE_B.map((s) => [s, 'awaiting_signature']), {sign_requests: [0, 1, 2].map((l) => evmRequest(l, l + 2, Date.now() + 300_000))})
+      : submitAnswer('signing', THREE_B.map((s, i) => [s, i <= a.leg ? 'awaiting_gas' : 'awaiting_signature']))}),
+    trade_status: () => ({structuredContent: statusAnswer('signing', THREE_B.map((s) => [s, 'PENDING_DEPOSIT']))}),
+  }});
+  card.win.YeetSigner = {create: () => wallet};
+  try {
+    await card.click(card.$('button[data-role=trade]'));
+    await flush(16);
+    assert.deepEqual(card.calls.map((c) => [c.name, c.args.signed === 'unsupported' ? 'unsupported' : c.args.leg ?? null]),
+      [['execute_trade', null], ['submit_trade_signature', 'unsupported'], ['submit_trade_signature', 0], ['submit_trade_signature', 1], ['submit_trade_signature', 2]]);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Network fee on its way', 'Network fee on its way', 'Network fee on its way']);
   } finally { await card.close(); }
 });
 
