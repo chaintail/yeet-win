@@ -98,7 +98,7 @@ function createTradeRun(d){
   try{s=await d.signer()}catch(e){inline=tagged('SIGNER_LOAD',e)}
   if(s){
    let who=null;try{who=await s.session()}catch(e){inline=tagged('SIGNER_LOAD',e);s=null}
-   if(s&&!who){up({step:'signin'});try{await d.signIn(s)}catch(e){return stop('idle','cancelled')}}
+   if(s&&!who){up({step:'signin'});try{await d.signIn(s)}catch(e){if(e?.code!=='no_email')return stop('idle','cancelled')}}
   }
   up({phase:'preparing',step:'execute'});
   const first=await d.call('execute_trade',args,30000);

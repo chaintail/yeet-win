@@ -268,6 +268,8 @@ test('an error card renders for every catalogue code', async () => {
       : await mount('portfolio', {bridge, initial: fixture('portfolio').result, tools: {skeet_propose: () => result}});
     try {
       if (bridge === 'openai') await card.click(card.$('button[aria-label="SKEET WIF"]'));
+      // Terms not accepted is a waiting line, never an error card (test/terms.test.mjs).
+      if (code === 'TERMS_REQUIRED') { assert.ok(card.$('[data-role=terms-required]'), bridge); assert.equal(card.$('.problem'), null); continue; }
       const box = card.$('.problem');
       assert.ok(box, `${bridge} ${code}`);
       assert.equal(box.dataset.code, code);

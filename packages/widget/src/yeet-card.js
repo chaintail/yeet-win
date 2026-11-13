@@ -27,7 +27,7 @@ const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
 const EVM_TX=/^0x[0-9a-fA-F]{64}$/,SOL_TX=/^[1-9A-HJ-NP-Za-km-z]{43,90}$/;
 const EXPLORERS=new Set(['basescan.org','solscan.io','explorer.near-intents.org','nearblocks.io']);
-const WAITING={fund:'Reading your balance…',wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
+const WAITING={fund:'Reading your balance…',wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…',referral:'Opening the win code…'};
 
 const root=document.getElementById('root');
 const pending=new Map();let sequence=0;
@@ -71,9 +71,49 @@ function markStale(){
  tell('refresh','refresh',`This card comes from an older version of YEET than the server runs. Refresh: ${APP.manage_url} (${APP.refresh_steps}).`);
 }
 function takeBuild(meta){const b=meta?.[BUILD_KEY];if(BUILD&&typeof b==='string'&&SHA.test(b)&&b!==BUILD){markStale();return true}return false}
+// ---- Terms not accepted (a card from an older conversation, or a new version of the terms): every tool answers
+// TERMS_REQUIRED with the terms. The card shows one line and tells the model once; the terms themselves are shown by
+// ChatGPT (mode chat) or on the YEET terms page (mode page), never in a card. ----
+let termsDue=null;
+// ---- The connected account, from the server in card-only _meta['yeet/account']: its Privy user id, its email (the
+// card emails the code there; the person never types an address), a masked form to show, and its wallet addresses. ----
+const ACCOUNT_KEY='yeet/account';
+let account=null;
+function takeAccount(meta){
+ const v=meta?.[ACCOUNT_KEY];if(!v||typeof v!=='object')return;
+ account={user:typeof v.user==='string'?v.user:null,email:typeof v.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)?v.email:null,
+  masked:typeof v.masked==='string'?v.masked.slice(0,80):null,google:v.google===true,wallets:Array.isArray(v.wallets)?v.wallets.filter(x=>typeof x==='string').map(x=>x.toLowerCase()):[]};
+}
+/** The device session belongs to the connected account: the same Privy user, and one of its wallets when both sides name wallets. */
+async function sameAccount(s,u){
+ if(!account)return true;
+ if(account.user&&typeof u?.id==='string'&&u.id!==account.user)return false;
+ if(account.wallets.length&&typeof s?.wallets==='function'){try{const w=(await s.wallets()).map(x=>String(x?.address??'').toLowerCase()).filter(Boolean);if(w.length&&!w.some(a=>account.wallets.includes(a)))return false}catch{/* the user id decided */}}
+ return true;
+}
+const otherAccount=()=>`This device was unlocked with a different YEET account. Use ${account?.masked??'the email of your YEET account'}.`;
+function markTerms(t){
+ const first=!termsDue,page=t?.mode==='page'&&typeof t?.page_url==='string';
+ termsDue={mode:page?'page':'chat',page_url:page?t.page_url:null};
+ if(!first)return;
+ tell('terms','terms',page
+  ?'The person has not accepted the current YEET terms, so this card is waiting. The card links to the YEET terms page, where they accept. Nothing that touches money works until then.'
+  :'The person has not accepted the current YEET terms, so this card is waiting. The statements are in yeet_terms; yeet_accept_terms records the acceptance.');
+}
+function takeTerms(r){
+ if(r?.isError===true){const v=errorEnvelope(r);if(v?.error==='TERMS_REQUIRED'){markTerms(v.terms);return true}return false}
+ if(termsDue&&r&&typeof r==='object'){termsDue=null;return true}
+ return false;
+}
+function renderTerms(){
+ const c=el('div','yc terms');c.dataset.role='terms-required';c.setAttribute('role','status');
+ c.append(el('p','msg',termsDue.mode==='page'?'Accept the YEET terms to continue.':'Accept the YEET terms in the chat to continue'));
+ if(termsDue.mode==='page'){const a=link('Open the YEET terms',termsDue.page_url);a.dataset.role='terms-link';c.append(a)}
+ return c;
+}
 const unknownTool=e=>/unknown tool|tool not found|tool .* not found|no such tool/i.test(String(e?.message??e??''));
 async function callTool(name,args,timeoutMs=20000){
- try{const r=await callHost(name,BUILD?{...args,card_build:BUILD}:args,timeoutMs);if(takeBuild(r?._meta))render();return r}
+ try{const r=await callHost(name,BUILD?{...args,card_build:BUILD}:args,timeoutMs);const t=takeTerms(r);if(takeBuild(r?._meta)||t)render();return r}
  catch(e){if(unknownTool(e)){markStale();render()}throw e}
 }
 async function callHost(name,args,timeoutMs){
@@ -101,7 +141,7 @@ function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{wind
 // replaces the last, so the last six events ride together; widget state carries the same text as modelContent).
 // The kinds in SAY also post one chat message so ChatGPT answers right away (window.openai.sendFollowUpMessage, else
 // ui/message). One report per event: `told` survives a reload of the card through widget state.
-const SAY=new Set(['spin','refused','trade','funds']);
+const SAY=new Set(['spin','refused','trade','funds','referral']);
 const told=new Set(state.told??[]);let events=[];
 const eventText=()=>events.map(e=>`YEET card: ${e}`).join('\n');
 function tell(kind,key,text){
@@ -133,6 +173,7 @@ function errorEnvelope(r){
  const text=Array.isArray(r?.content)?r.content.find(c=>c&&c.type==='text'&&typeof c.text==='string')?.text:undefined;
  if(typeof text!=='string'||text.length>ERROR_TEXT_MAX)return null;
  try{const v=JSON.parse(text);if(!v||typeof v!=='object'||typeof v.error!=='string'||!/^[A-Z_]{1,40}$/.test(v.error))return null;const fund=fundUrl(v.fund_url);const out=fund?{error:v.error,fund_url:fund}:{error:v.error};
+ if(v.error==='TERMS_REQUIRED'&&v.terms&&typeof v.terms==='object'){const page=fundUrl(v.terms.page_url);out.terms={mode:v.terms.mode==='page'&&page?'page':'chat',page_url:page}}
  // LIMIT_EXCEEDED names the person's tier and numbers: the server's sentence replaces the catalogue copy.
  if(OWN_MESSAGE.has(v.error)&&typeof v.message==='string'&&v.message.length>0&&v.message.length<=500)out.message=v.message;return out}catch{return null}
 }
@@ -155,6 +196,7 @@ function kindOf(d){
  if(d.solana&&d.base&&has(d,'priced_at'))return 'portfolio';
  if(Array.isArray(d.rows)&&d.me)return 'leaderboard';
  if(VIEW==='fund'&&Array.isArray(d.presets)&&has(d,'usdc'))return 'fund';
+ if(VIEW==='referral'&&typeof d.status==='string'&&has(d,'default_code'))return 'referral';
  if(d.checkin&&typeof d.checkin==='object'&&Number.isInteger(d.checkin.total))return 'checkin';
  // The lucky wheel is its own card (a trading offer); the daily wheel never shows it.
  if(VIEW==='lucky'&&WheelCard.logic.normalizeLucky(d))return 'lucky';
@@ -186,6 +228,7 @@ async function freshen(p){
 }
 function show(data,meta){
  let kind=kindOf(data);
+ if(data?.error==='TERMS_REQUIRED')markTerms(data.terms);else if(kind&&kind!=='error')termsDue=null;
  if(kind==='basket'){
   const cur=current?.kind==='basket'?current.data:null;
   if(cur&&cur.proposal_id===data.proposal_id&&data.revision<cur.revision)return;
@@ -221,7 +264,7 @@ function show(data,meta){
 function receive(structured,meta,isError,raw){
  if(structured===undefined&&!isError)return;
  const data=isError?(errorEnvelope(raw)||{error:'TEMPORARILY_UNAVAILABLE'}):structured;
- takeSigner(meta);takeBuild(meta);
+ takeSigner(meta);takeAccount(meta);takeBuild(meta);
  const c=meta?.[CONFIRM_KEY];
  const key=JSON.stringify([data,typeof c?.expires_at==='string'?c.expires_at:null,!!isError]);
  if(key===lastKey)return;lastKey=key;
@@ -307,7 +350,9 @@ async function tap(){
    const u=unwrap(await callTool(name,args,ms));takeSigner(u.meta);return u;
   },
   signer:loadSigner,
-  signIn:s=>new Promise((resolve,reject)=>{signin={stage:'email',email:'',code:'',error:null,wait:false,s,resolve,reject};render()}),
+  signIn:s=>new Promise((resolve,reject)=>{
+   if(account&&!account.email){reject(Object.assign(Error('no email'),{code:'no_email'}));return}
+   signin={stage:'email',email:'',code:'',error:null,wait:false,s,resolve,reject};render()}),
   openPage,
   pageUrl:id=>signerCfg.page?`${signerCfg.page}${signerCfg.page.includes('?')?'&':'?'}trade_id=${encodeURIComponent(id)}`:null,
   now,sleep:ms=>new Promise(r=>window.setTimeout(r,ms)),
@@ -345,7 +390,7 @@ function onRun(s,p){
 }
 async function signinSend(){
  const g=signin;if(!g||g.wait)return;const email=g.email.trim();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){g.error='Enter the email of your YEET account.';render();return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){g.error='Type the email of your YEET account.';render();return}
  g.wait=true;g.error=null;render();
  try{await g.s.sendCode(email);g.stage='code';g.email=email}catch{g.error='The code couldn’t be sent. Check the email and try again.'}
  g.wait=false;render();
@@ -354,24 +399,41 @@ async function signinCode(){
  const g=signin;if(!g||g.wait)return;const code=g.code.trim();
  if(!/^[0-9]{6}$/.test(code)){g.error='Enter the 6-digit code from the email.';render();return}
  g.wait=true;g.error=null;render();
- try{await g.s.login(g.email,code);signin=null;g.resolve();return}
- catch{g.error='That didn’t work. Check the code, or use the email of your YEET account.'}
+ try{const u=await g.s.login(g.email,code);
+  if(!(await sameAccount(g.s,u))){try{await g.s.logout?.()}catch{/* the session is not used either way */}
+   g.stage='email';g.code='';g.error=otherAccount();g.wait=false;
+   tell('signin','mismatch','wallet_unlocked: false. This device was unlocked with a different YEET account than the one connected to ChatGPT. The card logged it out and asks for the connected account.');render();return}
+  signin=null;if(!g.fixed){note='This device is trusted. Trading is unlocked in ChatGPT.';tell('signin','unlocked-trade','wallet_unlocked: true. This device is now trusted: the person confirmed it with the emailed code, trading is unlocked in ChatGPT and their trade is continuing.')}g.resolve();return}
+ catch{g.error='That didn’t work. Check the code, or use a different email.'}
  g.wait=false;render();
 }
 function signinCancel(){const g=signin;signin=null;g?.reject(Error('cancelled'))}
+const HINT='place'+'holder';   // the input's hint attribute
+const DEVICE_CHECK='For your security, confirm this device once.';
 function signinBox(){
  const g=signin,b=mark(el('div','signin'),`signin:${g.stage}`);b.dataset.role='signin';
- b.append(el('strong',null,g.fixed?'Sign in to YEET':'Sign in to your YEET wallet'),el('p','next',g.stage==='email'?'Use the email of your YEET account. We send you a 6-digit code.':`Enter the code we sent to ${g.email}.`));
- const f=el('input');const code=g.stage==='code';
- if(code){f.inputMode='numeric';f.maxLength=6;f.autocomplete='one-time-code';f.value=g.code;f.oninput=()=>{g.code=f.value}}
- else{f.type='email';f.autocomplete='email';f.value=g.email;f.oninput=()=>{g.email=f.value}}
- f.dataset.role=code?'signin-code':'signin-email';f.setAttribute('aria-label',code?'Code from the email':'Email');f.disabled=g.wait;
+ const code=g.stage==='code',known=!!account?.email,shown=known?(account.masked??'your email'):g.email;
+ if(known)g.email=account.email;
+ // An account without an email (Google only): no code can be emailed, and the card cannot open Google here.
+ const title=g.fixed?'Unlock your wallet':'First trade on this device';
+ if(!code&&account&&!known){b.append(el('strong',null,title),mark(el('p','next','This YEET account has no email to send a code to. Your trades open the YEET page, where you finish them.'),'no-email'));return b}
+ b.append(el('strong',null,title));
+ b.append(mark(el('p','next',code?`We emailed a 6-digit code to ${shown}.`:known?(g.fixed?`We email a 6-digit code to ${shown}.`:`${DEVICE_CHECK} We’ll email a code to ${shown}.`):(g.fixed?'':`${DEVICE_CHECK} `)+'Type the email of your YEET account and we email you a 6-digit code.'),'unlock-lead'));
+ if(!code&&known){const go=button('ink sm',g.wait?'Sending…':'Email me a code',signinSend);go.disabled=g.wait;go.dataset.role='signin-send';const row=el('div','signin-row');row.append(go);b.append(row);
+  if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}
+  if(!g.fixed){const acts=el('div','acts-row'),x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x);b.append(acts)}
+  return b}
+ const f=el('input');f.id=code?'yc-unlock-code':'yc-unlock-email';
+ const lab=el('label','signin-label',code?(g.fixed?'6-digit code from your email':'Enter the 6-digit code'):'Your email');lab.htmlFor=f.id;b.append(lab);
+ if(code){f.type='text';f.inputMode='numeric';f.maxLength=6;f.autocomplete='one-time-code';f.setAttribute(HINT,'123456');f.value=g.code;f.oninput=()=>{g.code=f.value}}
+ else{f.type='email';f.inputMode='email';f.autocomplete='email';f.setAttribute(HINT,'you@example.com');f.value=g.email;f.oninput=()=>{g.email=f.value}}
+ f.dataset.role=code?'signin-code':'signin-email';f.disabled=g.wait;
  f.onkeydown=e=>{if(e.key==='Enter')code?signinCode():signinSend()};
- const go=button('ink sm',g.wait?(code?'Signing in…':'Sending…'):(code?'Sign in':'Send code'),code?signinCode:signinSend);go.disabled=g.wait;go.dataset.role=code?'signin-go':'signin-send';
+ const go=button('ink sm',g.wait?(code?'Unlocking…':'Sending…'):(code?'Unlock':'Email me a code'),code?signinCode:signinSend);go.disabled=g.wait;go.dataset.role=code?'signin-go':'signin-send';
  const row=el('div','signin-row');row.append(f,go);b.append(row);
  if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}
  const acts=el('div','acts-row');
- if(code){const o=button('ghost xs','Use another email',()=>{g.stage='email';g.code='';g.error=null;render()});acts.append(o)}
+ if(code){const again=button('ghost xs','Send again',async()=>{if(g.wait)return;g.wait=true;g.error=null;render();try{await g.s.sendCode(g.email);note='We sent a new code.'}catch{g.error='The code couldn’t be sent. Try again.'}g.wait=false;render()});again.dataset.role='signin-again';again.disabled=g.wait;acts.append(again)}
  if(!g.fixed){const x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x)}
  if(acts.childElementCount)b.append(acts);
  return b;
@@ -1032,7 +1094,8 @@ function renderReceipt(t){
 //#if overview
 // ---- Overview: the small welcome card. While this device is signed out it is the sign-in card (email, then code),
 // so sign-in happens at the first message and never in the middle of a trade. ----
-const SIGNED_IN='The person is signed in to YEET on this device.';
+const SIGNED_IN='wallet_unlocked: true. Their wallet is unlocked on this device, so trades go out from their cards here.';
+const LOCKED='wallet_unlocked: false. Their wallet is not unlocked on this device yet. The card is showing the one-time step: a 6-digit code to their email.';
 let device='checking',deviceAsked=false;   // checking | in | out | off (no signer in this window: a trade signs in when needed)
 function checkDevice(){
  if(deviceAsked)return;deviceAsked=true;
@@ -1040,18 +1103,21 @@ function checkDevice(){
  if(!signerCfg.app_id||!signerCfg.script){device='off';return}
  loadSigner().then(async s=>{
   if(!s)return off();
-  if(await s.session()){device='in';tell('signin','signin',SIGNED_IN);render();return}
-  device='out';tell('signin','signin-needed','This device is not signed in to YEET yet. The card is showing the sign-in: their email, then a 6-digit code.');
-  signin={stage:'email',email:'',code:'',error:null,wait:false,s,fixed:true,resolve(){device='in';tell('signin','signin',SIGNED_IN);render()},reject(){}};
+  let u=await s.session(),other=false;
+  if(u&&!(await sameAccount(s,u))){try{await s.logout?.()}catch{/* the session is not used either way */}u=null;other=true}
+  if(u){device='in';tell('signin','signin',SIGNED_IN);render();return}
+  device='out';tell('signin','signin-needed',LOCKED);
+  signin={stage:'email',email:'',code:'',error:other?otherAccount():null,wait:false,s,fixed:true,resolve(){device='in';tell('signin','signin',SIGNED_IN);render()},reject(){}};
   render();
  }).catch(off);
 }
 function renderOverview(d){
  const c=card('overview',null,null);const tier=TIERS.has(d.tier)?d.tier:null,out=device==='out'&&!!signin;
  const hd=mark(el('div','yc-h'),'head',true);const logo=el('h1','home-logo');logo.append(el('span','sr','YEET'),brandMark('logo','wordmark'));
- hd.append(logo,el('span','meta',out?'Sign in':''));c.append(hd);
+ hd.append(logo,el('span','meta',out?'One-time setup':''));c.append(hd);
  const name=typeof d.username==='string'?d.username.slice(0,32):'';
- if(out){c.append(mark(el('p','ov-hi',`Hi ${name}`),'hi',true),signinBox(),el('p','fine','One sign-in on this device, then YEET stays ready.'));return c}
+ if(out){c.append(mark(el('p','ov-lead',`You’re connected as ${name}. Unlock your wallet on this device to trade.`),'hi',true),signinBox());if(note)c.append(noteLine(note));c.append(el('p','fine','Do this once here and the full YEET experience is ready in all your future ChatGPT chats.'));return c}
+ if(device==='in'){c.append(mark(el('p','ov-lead',`Your wallet is unlocked on this device, ${name}. You’re ready to YEET.`),'unlocked',true));return c}
  c.append(mark(el('p','ov-hi',name),'name',true));
  const grid=mark(el('dl','ov'),'ov');
  const cell=(dt,v,k,sub)=>{const b=el('div'),dd=el('dd');dd.append(num(null,v,k));if(sub)dd.append(el('small',null,sub));b.append(el('dt',null,dt),dd);return b};
@@ -1116,6 +1182,34 @@ function renderFund(d){
  else if(!url)said='Ask in the chat for the funding page.';
  if(said){const n=noteLine(said);if(fundGot!==null)n.dataset.role='arrived';c.append(n)}
  c.append(el('p','fine','Send USDC or pay by card on the YEET page.'));
+ return c;
+}
+//#end
+//#if referral
+// ---- The win code: one input that starts with WIN, Apply and Skip. apply_referral is a card-only tool. ----
+let refDraft=null,refBusy=false;
+const REF_CODE=/^[A-Za-z0-9]{1,6}$/;
+async function referralSend(args,key){
+ if(refBusy||!canCall())return;refBusy=true;note=null;render();
+ let u;try{u=unwrap(await callTool('apply_referral',args))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
+ refBusy=false;
+ if(kindOf(u.data)!=='referral'){if(u.data?.error!=='TERMS_REQUIRED')note=u.data?.error==='INVALID_ARGUMENT'?'Use up to 6 letters or numbers.':'That didn’t go through. Try again.';render();return}
+ if(u.data.status==='applied')tell('referral',`referral:${key}`,`The person applied the win code ${u.data.code}.`);
+ else if(u.data.status==='skipped')tell('referral',`referral:${key}`,'The person skipped the win code.');
+ show(u.data,u.meta);
+}
+function renderReferral(d){
+ const c=card('referral','Got a win code?',null);
+ if(d.status==='applied'){c.append(mark(el('p','msg',`Win code ${d.code} is on your account.`),'ref-done'));return c}
+ const start=typeof d.default_code==='string'?d.default_code:'WIN';
+ if(refDraft===null)refDraft=start;
+ c.append(el('p','msg',d.status==='skipped'?'No win code yet. Type one any time.':'Type a friend’s code, or keep WIN.'));
+ const row=el('div','ref-row');const inp=el('input');inp.type='text';inp.value=refDraft;inp.maxLength=6;inp.autocomplete='off';inp.autocapitalize='characters';inp.spellcheck=false;
+ inp.setAttribute('aria-label','Win code');inp.dataset.role='ref-code';inp.disabled=refBusy;inp.oninput=()=>{refDraft=inp.value.toUpperCase();inp.value=refDraft};
+ const apply=button('yeet sm',refBusy?'Applying…':'Apply',()=>{const v=(refDraft??'').trim();if(!REF_CODE.test(v)){note='Use up to 6 letters or numbers.';render();return}referralSend({code:v.toUpperCase()},'applied')});apply.dataset.role='ref-apply';apply.disabled=refBusy||!canCall();
+ row.append(inp,apply);c.append(row);
+ if(d.status==='open'){const skip=button('ghost sm','Skip',()=>referralSend({skip:true},'skipped'));skip.dataset.role='ref-skip';skip.disabled=refBusy||!canCall();const box=el('div','acts-row');box.append(skip);c.append(box)}
+ if(note)c.append(noteLine(note));
  return c;
 }
 //#end
@@ -1274,10 +1368,11 @@ function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
-  node=current.kind==='overview'?renderOverview(current.data):current.kind==='fund'?renderFund(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
+  node=current.kind==='overview'?renderOverview(current.data):current.kind==='fund'?renderFund(current.data):current.kind==='referral'?renderReferral(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :current.kind==='lucky'?renderLucky(current.data):current.kind==='checkin'?renderCheckin(current.data):renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
+ if(termsDue&&kind!=='waiting')node=renderTerms();
  if(kind!=='basket')basketUi=null;
  if(kind!=='receipt')settleUi=null;
  if(stale&&kind!=='waiting'){const host=node.matches('.yc')?node:[...node.children].filter(n=>n.matches('.yc')).at(-1);if(host&&!host.querySelector('[data-role=refresh-app]'))host.append(refreshLine())}

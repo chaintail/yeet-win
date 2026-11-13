@@ -39,12 +39,12 @@ The router in this repo is the planning and tracking half. The person's wallet s
 | `yeet_propose` | yes | yes | `yeet:write` | proposal (basket card); code in `_meta` only |
 | `yeet_quote` | yes | yes | `yeet:write` | new revision of a proposal; code in `_meta` only |
 | `skeet_propose` | yes | yes | `yeet:write` | sell proposal (basket card); code in `_meta` only |
-| `execute_trade` | no | yes, with the code | `yeet:trade` | `trade_id`, `status` (`submitted` or `requote_required`), `legs`, `requote` |
+| `execute_trade` | no | yes, with the code | `yeet:prepare` | `trade_id`, `status` (`submitted` or `requote_required`), `legs`, `requote` |
 | `trade_status` | yes | yes | `yeet:read` | `status`, per-leg 1Click status, `received`, `xp_award` |
 | `yeet_portfolio` | yes | yes | `yeet:read` | `solana`, `base`, `total_usd`, `priced_at` |
 | `yeet_leaderboard` | yes | yes | `yeet:read` | `rows`, `me` |
 | `daily_spin` | no | yes | `yeet:write` | `xp_won`, `streak_days`, `next_spin_at` |
-| `submit_trade_signature` | no | yes | `yeet:trade` | takes the transfer the wallet signed for one coin of a trade; YEET checks it, adds the network fee and sends it |
+| `submit_trade_signature` | no | yes | `yeet:prepare` | takes the transfer the wallet signed for one coin of a trade; YEET checks it, adds the network fee and sends it |
 | `lucky_wheel` | yes | yes | `yeet:read` | today's lucky wheel: five hot coins; a YEET into the coin it lands on earns a bonus daily spin |
 | `lucky_spin` | no | yes | `yeet:write` | spins today's lucky wheel; one spin per wheel, a repeat returns the same coin |
 

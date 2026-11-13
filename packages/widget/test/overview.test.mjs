@@ -30,38 +30,12 @@ for (const bridge of ['apps', 'openai']) {
     } finally { await card.close(); }
   });
 
-  test(`${bridge}: signed out on this device, the card is the sign-in (email, then code); signing in tells the model, once`, async () => {
-    const signer = fakeSigner(null);
-    const card = await mount('overview', {bridge, initial: withSigner('overview'), signer});
-    try {
-      assert.ok(card.$('[data-role=signin]'), 'the sign-in box');
-      assert.match(card.text(), /Hi Lucky Otter 42/); assert.match(card.text(), /Sign in to YEET/);
-      assert.equal(card.$('[data-k=usdc]'), null, 'the numbers wait for the sign-in');
-      assert.equal(card.$('[data-role=signin-cancel]'), null, 'the sign-in cannot be dismissed');
-      assert.match(card.reports().context.at(-1), /^YEET card: This device is not signed in to YEET yet\./);
-      const email = card.$('[data-role=signin-email]'); email.value = 'me@yeet.win'; email.dispatchEvent(new card.win.Event('input'));
-      await card.click(card.$('[data-role=signin-send]'));
-      assert.deepEqual(signer.log, [['sendCode', 'me@yeet.win']]);
-      const code = card.$('[data-role=signin-code]'); code.value = '000000'; code.dispatchEvent(new card.win.Event('input'));
-      await card.click(card.$('[data-role=signin-go]'));
-      assert.match(card.text(), /That didn’t work/); assert.ok(card.$('[data-role=signin]'));
-      const again = card.$('[data-role=signin-code]'); again.value = '123456'; again.dispatchEvent(new card.win.Event('input'));
-      await card.click(card.$('[data-role=signin-go]'));
-      assert.equal(card.$('[data-role=signin]'), null);
-      assert.equal(card.$('[data-k=usdc]').textContent, '$42.50');
-      const {context, said} = card.reports();
-      assert.match(context.at(-1), /YEET card: The person is signed in to YEET on this device\.$/);
-      assert.equal(context.filter((t) => t.endsWith('signed in to YEET on this device.')).length, 1, 'reported once');
-      assert.deepEqual(said, [], 'sign-in is context only: no chat message');
-    } finally { await card.close(); }
-  });
-
-  test(`${bridge}: already signed in on this device, the overview shows at once and the model is told`, async () => {
+  test(`${bridge}: already unlocked on this device, the card is one line and the model is told`, async () => {
     const card = await mount('overview', {bridge, initial: withSigner('overview-new'), signer: fakeSigner({id: 'u'})});
     try {
       assert.equal(card.$('[data-role=signin]'), null);
-      assert.equal(card.$('[data-k=usdc]').textContent, '$0.00'); assert.match(card.text(), /Noob/);
-      assert.match(card.reports().context.at(-1), /signed in to YEET on this device\.$/);
+      assert.ok(card.$('[data-k=unlocked]')); assert.equal(card.$('[data-k=usdc]'), null);
+      assert.match(card.reports().context.at(-1), /wallet is unlocked on this device/);
     } finally { await card.close(); }
   });
 }

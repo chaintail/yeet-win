@@ -7,14 +7,14 @@ import {contract, deref, lint, validate} from './validate.mjs';
 const tools = contract.tools;
 const errors = contract['x-yeet-errors'];
 const cards = contract['x-yeet-cards'];
-const SCOPES = ['yeet:read', 'yeet:write', 'yeet:trade'];
+const SCOPES = ['yeet:read', 'yeet:write', 'yeet:prepare'];
 
-test('tool list: P0 and P1 are 11 tools, everything is 17', () => {
+test('tool list: P0 and P1 are 16 tools, everything is 22', () => {
   assert.deepEqual(Object.keys(tools), [
-    'yeet_overview', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
+    'yeet_overview', 'yeet_unlock', 'yeet_terms', 'yeet_accept_terms', 'yeet_referral', 'apply_referral', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
     'yeet_portfolio', 'yeet_fund', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
   ]);
-  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 11);
+  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 16);
 });
 
 test('every $ref resolves and only the supported schema keywords are used', () => {
@@ -50,11 +50,11 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
   }
   // Only the person's tap runs money: the trade tool is hidden from the model and needs the trade scope.
   assert.equal(tools.execute_trade.visible, false);
-  assert.equal(tools.execute_trade.scope, 'yeet:trade');
+  assert.equal(tools.execute_trade.scope, 'yeet:prepare');
   assert.equal(tools.execute_trade.annotations.destructiveHint, true);
   // The person's own wallet signs every transfer: execute_trade answers sign requests, submit_trade_signature takes the
   // signed bytes. Both are card-only trade tools.
-  assert.deepEqual(Object.values(tools).filter((t) => t.scope === 'yeet:trade').map((t) => t.title), [tools.execute_trade.title, tools.submit_trade_signature.title]);
+  assert.deepEqual(Object.values(tools).filter((t) => t.scope === 'yeet:prepare').map((t) => t.title), [tools.execute_trade.title, tools.submit_trade_signature.title]);
   assert.equal(tools.submit_trade_signature.visible, false);
   assert.equal(tools.submit_trade_signature.widgetAccessible, true);
   assert.deepEqual(deref(tools.submit_trade_signature.inputSchema).required, ['trade_id', 'leg', 'attempt_id', 'signed']);

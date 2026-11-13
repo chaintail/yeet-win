@@ -29,7 +29,7 @@ npm run verify
 | typecheck | The router compiles under `tsc`; the card sources parse |
 | build, card sizes | The router and the cards build; each card template in `packages/widget/dist` is under 300 KB |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is open or paused, and serves the tiers in [Limits](#limits) |
-| server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` refuses calls without sign-in and offers the `yeet:trade` OAuth scope |
+| server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` refuses calls without sign-in and offers the `yeet:prepare` OAuth scope (`yeet:trade` before the rename) |
 | server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it) |
 | landing (live) | [yeet.win](https://yeet.win) answers 200 |
 | receipt origin tx (live) | The [first settled trade](#the-first-settled-trade)'s transfer is on Solana mainnet with no error, YEET's fee payer paid the fee, the wallet signed it, and the wallet's SOL balance did not change |

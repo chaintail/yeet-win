@@ -150,7 +150,7 @@ const live = [
     if (r.status === 0) return {detail: `${serverPin.slice(0, 7)} found in this clone`};
     return {status: 'WARN', detail: `${serverPin.slice(0, 7)} not in this clone (shallow clone, or a newer commit than this checkout)`};
   }],
-  ['server: MCP endpoint asks for sign-in (OAuth, yeet:trade scope)', async () => {
+  ['server: MCP endpoint asks for sign-in (OAuth, the scope that prepares trades)', async () => {
     const res = await fetchRetry(`${SERVER}/`, {
       method: 'POST',
       headers: {'content-type': 'application/json', accept: 'application/json, text/event-stream'},
@@ -158,7 +158,7 @@ const live = [
     });
     must(res.status === 401, `unauthenticated initialize got HTTP ${res.status}, expected 401`);
     const meta = await (await fetchRetry(`${SERVER}/.well-known/oauth-protected-resource`)).json();
-    must((meta.scopes_supported ?? []).includes('yeet:trade'), `scopes ${JSON.stringify(meta.scopes_supported)}`);
+    must((meta.scopes_supported ?? []).some((s) => s === 'yeet:prepare' || s === 'yeet:trade'), `scopes ${JSON.stringify(meta.scopes_supported)}`);
     return {detail: `401 without sign-in, scopes ${meta.scopes_supported.join(' ')}`};
   }],
   ['landing: GET yeet.win is 200', async () => {

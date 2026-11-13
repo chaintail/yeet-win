@@ -348,6 +348,9 @@ h1{margin:0}
 .hold-hint.nudge{color:var(--yc-accent);animation:holdnudge .45s var(--spring,ease-out)}
 .hold-hint.warn{color:var(--rose)}
 @keyframes holdnudge{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+.signin-label{display:block;margin:10px 0 4px;font-size:12.5px;font-weight:600;color:var(--yc-mute)}.ov-lead{margin:6px 0 10px;font-size:14.5px;line-height:1.4}
+/*#if referral*/.ref-row{display:flex;gap:8px;margin:10px 0 4px}.ref-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--yc-bg);color:var(--yc-fg);font:700 16px var(--mono);letter-spacing:.12em;text-transform:uppercase;box-sizing:border-box}.ref-row input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--yc-accent)}.ref-row .btn{flex:0 0 auto}/*#end*/
+.yc.terms .msg{margin:0}.yc.terms .tx{display:inline-block;margin-top:8px}
 /*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}/*#end*/
 .fine.refresh{flex-wrap:wrap}.fine.refresh .tx{color:var(--yc-accent);font-weight:700}
 .signin{display:grid;gap:8px;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}

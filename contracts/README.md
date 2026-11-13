@@ -20,7 +20,7 @@ card runtime (`packages/widget`) reads its error copy from it.
 ## Rules
 
 - **Who can trade.** Only the person's tap moves money. `execute_trade` is hidden from the model
-  (`visible: false`) and needs the `yeet:trade` scope plus a one-time code. `yeet_propose`, `yeet_quote` and
+  (`visible: false`) and needs the `yeet:prepare` scope (`yeet:trade` is its old name and is still accepted) plus a one-time code. `yeet_propose`, `yeet_quote` and
   `skeet_propose` return that code only in result `_meta["yeet/confirm"] = {code, expires_at}`. No output schema
   contains it, so it never reaches the model.
 - **Schema subset.** Schemas use only `$ref` (to `#/$defs/*`), `description`, `const`, `enum`, `oneOf`, `anyOf`,
