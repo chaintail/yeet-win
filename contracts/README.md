@@ -12,7 +12,7 @@ card runtime (`packages/widget`) reads its error copy from it.
 | `tools.<name>` | `priority` (P0/P1/P2), `title`, `description` (written for the model), `inputSchema`, `outputSchema` (the `structuredContent`), `resultMeta` (card-only result `_meta`), `annotations`, `scope`, `card`, `visible` (the model can see and call it), `widgetAccessible` (the card can call it), `errors` (codes it may return). |
 | `x-yeet-cards` | Card id to versioned template URI (`ui://yeet/<id>-v1.html`), title and description. |
 | `x-yeet-meta` | Result `_meta` keys: `yeet/confirm` carries the one-time confirm code. |
-| `x-yeet-spin` | The daily spin's draw table, mirrored from the server: `base_xp` paid on every spin, the weighted `bonus_xp` values the draw picks from, and `streak_bonus_xp` added on streak milestones. The card draws one wheel slice per `base_xp + bonus_xp` value and lands on the slice the server's `xp_won` names. |
+| `x-yeet-spin` | The daily spin's draw table, mirrored from the server: `base_xp` paid on every spin, the weighted `bonus_xp` values the draw picks from, and `streak_bonus_xp` added on streak milestones. The card draws one wheel slice per `base_xp + bonus_xp` value and lands on the slice the server's `xp_won` names. The server checks its own table against this block at boot with `assertSpinTable` from `@yeet/router`. |
 | `x-yeet-scopes` | What each OAuth scope allows. |
 | `x-yeet-errors` | One entry per failure code: a short `title` and one-sentence `message` for the card, and `retryable`. Its keys equal `$defs.failure.properties.error.enum`. |
 
@@ -28,6 +28,10 @@ card runtime (`packages/widget`) reads its error copy from it.
   Times and URLs are checked by `pattern`, not by `format`.
 - **Amounts** are decimal strings, so no amount ever passes through a float.
 - **Failures** come back as tool errors whose text content is `{error, message, retryable}` (`$defs.failure`).
+  A `BALANCE_LOW` failure may add `fund_url`; `yeet_home` may carry `fund_url` while `ready` is `needs_funds`. The card
+  shows an **Add funds** button that opens it through the host.
+- **Streak milestone.** `yeet_home.xp.next_streak_milestone` is the next streak length that pays a bonus and its
+  fixed XP, or null. It is optional; the home card shows it in one line.
 
 ## Checks
 

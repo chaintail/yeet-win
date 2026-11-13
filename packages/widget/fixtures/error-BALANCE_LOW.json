@@ -5,7 +5,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"error\":\"BALANCE_LOW\",\"message\":\"Your YEET wallet doesn’t hold enough for this trade, so add funds or lower the amount.\",\"retryable\":false}"
+        "text": "{\"error\":\"BALANCE_LOW\",\"message\":\"Your YEET wallet doesn’t hold enough for this trade, so add funds or lower the amount.\",\"retryable\":false,\"fund_url\":\"https://chatgpt.yeet.win/fund\"}"
       }
     ]
   }

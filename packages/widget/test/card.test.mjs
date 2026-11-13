@@ -406,3 +406,56 @@ test('without a tool bridge the card says so and never enables the button', asyn
     assert.match(card.text(), /Open this card in the chat to trade/);
   } finally { await card.close(); }
 });
+
+test('home: the next streak milestone shows in one line, and only while it is ahead', async () => {
+  const card = await mount('home', {bridge: 'apps', initial: fixture('home').result});
+  try {
+    assert.equal(card.$$('.streak.next').length, 1);
+    assert.equal(card.$('.streak.next').textContent, 'Day 7: +25 XP streak bonus');
+  } finally { await card.close(); }
+  const behind = fixture('home').result; behind.structuredContent.xp.next_streak_milestone = {days: 4, xp: 25};
+  const none = fixture('home').result; none.structuredContent.xp.next_streak_milestone = null;
+  for (const initial of [behind, none, fixture('home-spun').result]) {
+    const c = await mount('home', {bridge: 'apps', initial});
+    try { assert.ok(!c.$('.streak.next')); } finally { await c.close(); }
+  }
+});
+
+test('needs funds: Add funds opens fund_url through the host on both bridges', async () => {
+  const url = fixture('home-new').result.structuredContent.fund_url;
+  const apps = await mount('home', {bridge: 'apps', initial: fixture('home-new').result});
+  try {
+    const a = apps.$('a[data-role=fund]');
+    assert.equal(a.textContent, 'Add funds');
+    assert.equal(a.getAttribute('href'), url);
+    await apps.click(a);
+    assert.equal(apps.outbound.find(({msg}) => msg.method === 'ui/open-link').msg.params.url, url);
+  } finally { await apps.close(); }
+  const openai = await mount('home', {bridge: 'openai', initial: fixture('home-new').result});
+  try {
+    await openai.click(openai.$('a[data-role=fund]'));
+    assert.deepEqual(openai.outbound.at(-1), {via: 'openExternal', msg: {href: url}});
+  } finally { await openai.close(); }
+});
+
+test('needs funds: no button without a safe https fund_url or outside the needs-funds state', async () => {
+  const withUrl = (name, url) => { const r = fixture(name).result; r.structuredContent.fund_url = url; return r; };
+  const plain = fixture('home-new').result; plain.structuredContent = Object.fromEntries(Object.entries(plain.structuredContent).filter(([k]) => k !== 'fund_url'));
+  const cases = [plain, withUrl('home-new', 'http://chatgpt.yeet.win/fund'), withUrl('home-new', 'https://a:b@chatgpt.yeet.win/fund'), withUrl('home', 'https://chatgpt.yeet.win/fund')];
+  for (const initial of cases) {
+    const card = await mount('home', {bridge: 'apps', initial});
+    try { assert.ok(!card.$('a[data-role=fund]')); } finally { await card.close(); }
+  }
+});
+
+test('BALANCE_LOW: the error card offers Add funds when the error names fund_url', async () => {
+  const card = await mount('basket', {bridge: 'apps', initial: fixture('error-BALANCE_LOW').result});
+  try {
+    const a = card.$('.problem a[data-role=fund]');
+    assert.equal(a.getAttribute('href'), 'https://chatgpt.yeet.win/fund');
+    await card.click(a);
+    assert.equal(card.outbound.find(({msg}) => msg.method === 'ui/open-link').msg.params.url, 'https://chatgpt.yeet.win/fund');
+  } finally { await card.close(); }
+  const other = await mount('basket', {bridge: 'apps', initial: fixture('error-LIMIT_EXCEEDED').result});
+  try { assert.ok(!other.$('a[data-role=fund]')); } finally { await other.close(); }
+});

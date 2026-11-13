@@ -15,7 +15,11 @@
       "xp": {
         "total": 1240,
         "streak_days": 4,
-        "spin_available": true
+        "spin_available": true,
+        "next_streak_milestone": {
+          "days": 7,
+          "xp": 25
+        }
       },
       "recent_wins": [
         {

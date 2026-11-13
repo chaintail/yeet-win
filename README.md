@@ -137,6 +137,24 @@ Refresh: `npm run refresh-catalog -w @yeet/router` (`scripts/refresh-catalog.ts`
 
 Sign-in (OAuth with the chat host), the YEET wallet code that holds keys and signs the USDC transfer, the confirm-code issuer and its limits, and the connector host live in a separate private repo. Key custody and session handling should not be public. It consumes this repo at a pinned commit, so the router, the tool contract and the cards you read here are what runs.
 
+## What is reused from Folio and what is new
+
+YEET is built on Folio, our earlier app for trading stocks from a chat assistant.
+
+Reused from Folio:
+
+- **The private package** is Folio's existing ChatGPT connector and its sign-in (OAuth with the chat host, accounts, sessions). It is carried over and adapted to YEET's tools and scopes, and stays private for the reasons above.
+- **The prize wheel engine** (`packages/widget/src/wheel.js`) is lifted from Folio's event app, then re-skinned for the daily spin and set to land on the server's draw.
+
+New for this hackathon:
+
+- **The NEAR Intents router** (`packages/router`): token catalogue, typed 1Click client, weighted basket plans, receipts and the CLI.
+- **The trade cards** (`packages/widget`): basket, receipt, home, portfolio, leaderboard and the in-chat spin.
+- **The trade engine contract** (`contracts/yeet-tools.json`): tools, schemas, error catalogue, the confirm-code rule and the spin table.
+- **The YEET and SKEET flows**: USDC on Base into a meme-coin basket on Solana, and back to USDC, each run only by your tap.
+
+Build window: the hackathon counts work from 2026-10-19. Every commit in this repo is new work inside that window: its git history starts with "Workspace scaffold for @yeet/router" on 2026-11-12, and the private repo's starts the same day with the import of the kept Folio connector files (`git log --reverse --format='%ad %s' --date=short`). The Folio pieces listed above were written before the window and are the baseline.
+
 ## Licence
 
 All rights reserved until a licence is added.
