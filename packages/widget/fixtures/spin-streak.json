@@ -3,6 +3,8 @@
   "result": {
     "structuredContent": {
       "xp_won": 37,
+      "draw_xp": 7,
+      "streak_xp": 25,
       "total": 1277,
       "streak_days": 7,
       "next_spin_at": "2026-11-13T00:00:00Z"

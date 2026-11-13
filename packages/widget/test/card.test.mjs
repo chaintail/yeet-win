@@ -316,6 +316,36 @@ test('a streak milestone lands on the base slice and says the streak bonus is in
   } finally { await card.close(); }
 });
 
+test('a streak milestone with its own draw lands on the daily draw slice and shows the whole streak part apart', async () => {
+  // 5 base + 9 daily draw + 25 streak bonus + 12 streak draw = 51: no slice is +51, +45 or +26; the wheel shows +14.
+  const card = await mount('home', {bridge: 'apps', initial: fixture('home').result, tools: {daily_spin: () => fixture('spin-streak-draw').result}});
+  try {
+    await card.click(hub(card));
+    await card.frames(17000);
+    assert.equal(wheelState(card), 'won');
+    assert.equal(sliceUnderPointer(card), `+${SPIN.base_xp + 9} XP`);
+    assert.equal(card.$('.wheel-hub-main').textContent, '+51');
+    assert.match(card.text(), /Includes a 37 XP streak bonus/);
+  } finally { await card.close(); }
+});
+
+for (const bridge of BRIDGES) {
+  test(`${bridge}: a draw the host never answers times out after 20 s; the wheel stops and the person can try again`, async () => {
+    const card = await mount('home', {bridge, initial: fixture('home').result, tools: {daily_spin: () => new Promise(() => {})}});
+    try {
+      await card.click(hub(card));
+      await card.frames(1000);
+      assert.equal(wheelState(card), 'free');
+      assert.ok(card.pendingDelays().includes(20000), 'the call carries a 20 s deadline');
+      await card.fire(20000);
+      await card.frames(5000);
+      assert.equal(wheelState(card), 'ready');
+      assert.match(card.text(), new RegExp(contract['x-yeet-errors'].TEMPORARILY_UNAVAILABLE.title));
+      assert.equal(hub(card).disabled, false);
+    } finally { await card.close(); }
+  });
+}
+
 test('a failed draw coasts the wheel to a stop, shows the error and lets the person try again', async () => {
   const card = await mount('home', {bridge: 'apps', initial: fixture('home').result});
   try {

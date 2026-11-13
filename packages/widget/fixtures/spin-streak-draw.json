@@ -1,0 +1,13 @@
+{
+  "tool": "daily_spin",
+  "result": {
+    "structuredContent": {
+      "xp_won": 51,
+      "draw_xp": 9,
+      "streak_xp": 37,
+      "total": 1291,
+      "streak_days": 14,
+      "next_spin_at": "2026-11-13T00:00:00Z"
+    }
+  }
+}
