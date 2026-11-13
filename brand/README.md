@@ -9,12 +9,14 @@ One page. Tokens are in `tokens.css`. Every part is on `kit.html` (open it from 
 | `logo.svg` | The yeet.win wordmark in white. On ink and on blue. |
 | `logo-ink.svg` | The wordmark in ink. On yellow and on light surfaces. |
 | `mark.svg` | The Y that ends in a bolt, yellow. Small spaces: chips, wheel hub, watermarks. |
-| `app-icon.svg` | The mark on blue, rounded. Favicon, home screen, the connector tile in ChatGPT. |
+| `app-icon.svg` | The mark on blue, rounded. The logo chip on the site, the connector tile in ChatGPT. |
+| `favicon.svg` | The favicon. Square, full bleed, no rounded corners. Yellow on blue in a dark browser theme, blue on yellow in a light one. The mark fills the height but 1 px top and bottom at 16 px. |
 | `app-icon-maskable.svg` | The same, full bleed, for maskable PWA icons. |
 
 - The wordmark is lowercase "yeet" with ".win" at half size on the same baseline. Do not redraw it, recolour it beyond white or ink, outline it, or put it on a photo.
 - Keep clear space of one "e" height around it. Smallest size: 20 px tall.
-- The app icon is always yellow on blue. No border, no drop shadow.
+- The app icon is yellow on blue. No border, no drop shadow. The favicon alone swaps to blue on yellow in a light browser theme.
+- Home-screen and PWA icons are one version, yellow on blue, square and opaque (the OS rounds them).
 - The wordmark is outlined from Archivo Italic (wdth 125, wght 900). No font file ships. `tools/outline.py` rebuilds the wordmark and the display outlines in `apps/landing/type-data.js` from the Archivo variable font.
 
 ## Colour
@@ -74,3 +76,5 @@ The chat cards (`packages/widget`) are built from these parts. `index.mjs` reads
 ## Files the site serves
 
 `apps/landing/tokens.css` is a copy of `brand/tokens.css`. `apps/landing/icons/logo.svg`, `mark.svg` and `app-icon.svg` are copies of the files here. Edit here, then copy.
+
+`tools/icons.py` builds `favicon.svg` and every raster icon: `favicon.ico`, `favicon-16/32.png` and their `-light` twins, `apple-touch-icon.png`, `icon-192/512.png`, `icon-maskable-512.png`. Run `python3 -I brand/tools/icons.py` (needs rsvg-convert and Pillow).

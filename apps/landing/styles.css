@@ -55,7 +55,10 @@
 html.hit main, html.hit .top { animation: hit .16s steps(4, end); }
 @keyframes hit { 0% { transform: translate(3px, -2px); } 33% { transform: translate(-3px, 2px); } 66% { transform: translate(2px, 2px); } 100% { transform: none; } }
 html.gone, html.gone body { background: #fff !important; }
-html.gone body > :not(#shatter) { display: none !important; }
+html.gone body > :not(#shatter):not(.poor) { display: none !important; }
+.poor-back { pointer-events: auto; color: #2B33FF; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; opacity: 0; animation: poorIn .8s ease-out 2.4s forwards; }
+.poor { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; margin: 0; padding: 24px; color: #8C8C96; font: 500 15px/1.4 var(--font-body); text-align: center; pointer-events: none; opacity: 0; animation: poorIn 1.2s ease-out 1s forwards; }
+@keyframes poorIn { to { opacity: 1; } }
 html.gone.soft body { animation: none; }
 
 @media (min-width: 900px) {

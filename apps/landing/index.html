@@ -10,20 +10,22 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://yeet.win/">
 <meta name="theme-color" content="#06071C">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32-light.png" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16-light.png" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="ui.css">
-<link rel="stylesheet" href="wheel.css">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="tokens.css?v=6">
+<link rel="stylesheet" href="ui.css?v=6">
+<link rel="stylesheet" href="wheel.css?v=6">
+<link rel="stylesheet" href="styles.css?v=6">
 <script>document.documentElement.className = "js";</script>
 <noscript><style>.scene[hidden] { display: block !important; }</style></noscript>
 </head>
@@ -47,6 +49,7 @@
   <div class="stars" data-tw="30"></div>
 </div>
 
+<div class="scroller" id="scroller" tabindex="-1" autofocus>
 <header class="top">
   <a class="logo" href="/" aria-label="yeet.win"><img class="appmark" src="/icons/app-icon.svg" alt="" width="30" height="30"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
 </header>
@@ -136,10 +139,11 @@
 <footer class="foot">
   <nav aria-label="More"><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
 </footer>
+</div>
 
-<script src="type-data.js"></script>
-<script src="ui.js"></script>
-<script src="wheel.js"></script>
-<script src="app.js"></script>
+<script src="type-data.js?v=6"></script>
+<script src="ui.js?v=6"></script>
+<script src="wheel.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

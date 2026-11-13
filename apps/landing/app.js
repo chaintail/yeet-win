@@ -43,7 +43,7 @@
   }
 
   // ---------- scenes ----------
-  var ask = $("#ask"), how = $("#how");
+  var ask = $("#ask"), how = $("#how"), scroller = $("#scroller");
   function order(scene) {
     $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
   }
@@ -58,7 +58,7 @@
     root.classList.add("s-how");
     function swap() {
       ask.hidden = true;
-      window.scrollTo(0, 0);
+      if (scroller) scroller.scrollTop = 0;
       enter(how);
       startComposer();
       var h = $("#how-h");
@@ -205,7 +205,20 @@
     if (broken || root.classList.contains("s-how")) return;
     broken = true;
     var theme = $('meta[name="theme-color"]');
-    function white() { root.classList.add("gone"); if (theme) theme.setAttribute("content", "#FFFFFF"); }
+    function white() {
+      root.classList.add("gone");
+      if (theme) theme.setAttribute("content", "#FFFFFF");
+      var poor = doc.createElement("p");
+      poor.className = "poor";
+      poor.appendChild(doc.createTextNode("Have fun staying poor."));
+      var back = doc.createElement("a");
+      back.className = "poor-back";
+      back.href = location.pathname;
+      back.textContent = "wait, I don't want to be poor!";
+      back.addEventListener("click", function (e) { e.preventDefault(); location.href = location.pathname; });
+      poor.appendChild(back);
+      doc.body.appendChild(poor);
+    }
     if (RM) { white(); return; }
     var W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, W < 600 ? 2 : 1.5);
     var snap = snapshot(W, H, dpr);
