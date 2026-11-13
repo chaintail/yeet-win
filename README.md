@@ -144,7 +144,7 @@ The home card carries a prize wheel (`packages/widget/src/wheel.js`). A tap or a
 
 ## What is in the private repo
 
-Sign-in (OAuth with the chat host), the wallet code that signs the USDC transfer through Privy, the confirm-code issuer and its limits, XP storage, and the connector host live in a separate private repo, because key handling and session code should not be public. It vendors the router, the tool contract and the cards from a pinned commit of this repo (e109037 at the time of writing) and does not yet report that commit publicly. [docs/safety.md](docs/safety.md) describes what it enforces.
+Sign-in (OAuth with the chat host), the wallet code that signs the USDC transfer through Privy, the confirm-code issuer and its limits, XP storage, and the connector host live in a separate private repo, because key handling and session code should not be public. It vendors the router, the tool contract and the cards from a pinned commit of this repo; the live pin is reported at [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) (`yeet_win_commit`). [docs/safety.md](docs/safety.md) describes what it enforces.
 
 ## What is new and what is reused
 

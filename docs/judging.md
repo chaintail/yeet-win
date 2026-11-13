@@ -62,5 +62,5 @@ Track: "Something we haven't seen ... new ways for money, intelligence and owner
 ## What a judge cannot check from this repo
 
 - The private server (sign-in, signer, confirm-code issuer, limits). `docs/safety.md` describes it; the code is not public.
-- Which commit of this repo the live connector runs. The connector vendors a pinned commit (e109037 at the time of writing) but does not report it publicly yet.
+- Whether the live connector really runs the commit it reports. The live pin can be read at [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) (`yeet_win_commit`, with the trading state and limits); the server's build is not public.
 - A settled trade. None has been executed yet; see the README "Status" section.
