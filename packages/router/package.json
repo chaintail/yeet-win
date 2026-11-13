@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:live": "RUN_LIVE=1 vitest run test/live.test.ts",
     "cli": "tsx src/cli.ts",
-    "refresh-catalog": "tsx scripts/refresh-catalog.ts"
+    "refresh-catalog": "tsx scripts/refresh-catalog.ts",
+    "example-receipt": "tsx scripts/example-receipt.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
@@ -29,5 +30,6 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
-  }
+  },
+  "license": "SEE LICENSE IN LICENSE"
 }

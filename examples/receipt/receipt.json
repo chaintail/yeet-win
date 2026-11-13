@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "planId": "yeet_ef4769e7357bd32449f82d88",
+  "direction": "yeet",
+  "recipient": "G4Xr9SPQWYmkXnTB7r4tienHXYU19TYfsff7wfScjNRt",
+  "refundTo": "0x17602fd697f91d31fe551b26a3b12b113789477e",
+  "planCreatedAt": "2026-11-12T08:00:00.000Z",
+  "trackingStartedAt": "2026-11-12T08:01:01.000Z",
+  "writtenAt": "2026-11-12T08:01:04.000Z",
+  "complete": true,
+  "timedOut": false,
+  "legs": [
+    {
+      "index": 0,
+      "symbol": "WIF",
+      "depositAddress": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "SUCCESS",
+      "final": true,
+      "updatedAt": "2026-11-12T07:00:00.000Z",
+      "quote": {
+        "amountIn": "12000000",
+        "amountOut": "11998599",
+        "minAmountOut": "11878613",
+        "correlationId": "cid-ba.omft.near",
+        "signature": "ed25519:3etbsQv7ZWoycSnSY4Q3mCJ7gJfVbJDukHVQXhc3e6kRJeFP4sbRaZLYWQNeD4R83USqYBZwh6qRVQpCayEJ9CRP"
+      },
+      "settled": {
+        "amountIn": "25000000",
+        "amountInFormatted": "25.0",
+        "amountOut": "24777000",
+        "amountOutFormatted": "24.777",
+        "amountOutUsd": "24.76",
+        "slippage": 12
+      },
+      "originTxHashes": [
+        "0x1111111111111111111111111111111111111111111111111111111111111111"
+      ],
+      "destinationTxHashes": [
+        "5VfYmGBjvQKe3xgLtTQPkMeAZJcMBdkdhtQ1WtABpbQV3Q6yZ8NnHcRmw7pS4u9vKcXbNfLwDtYr2aE6hJ1gMxoP"
+      ],
+      "nearTxHashes": [
+        "Hs3u"
+      ],
+      "correlationIds": [
+        "cid-ba.omft.near",
+        "c0000000-0000-4000-8000-000000000003"
+      ],
+      "history": [
+        {
+          "status": "SUCCESS",
+          "observedAt": "2026-11-12T08:01:02.000Z",
+          "updatedAt": "2026-11-12T07:00:00.000Z"
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "index": 1,
+      "symbol": "BOME",
+      "depositAddress": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "status": "REFUNDED",
+      "final": true,
+      "updatedAt": "2026-11-12T07:00:00.000Z",
+      "quote": {
+        "amountIn": "8000000",
+        "amountOut": "7999066",
+        "minAmountOut": "7919075",
+        "correlationId": "cid-68.omft.near",
+        "signature": "ed25519:3etbsQv7ZWoycSnSY4Q3mCJ7gJfVbJDukHVQXhc3e6kRJeFP4sbRaZLYWQNeD4R83USqYBZwh6qRVQpCayEJ9CRP"
+      },
+      "settled": {
+        "refundedAmount": "20000000",
+        "refundReason": "PARTIAL_DEPOSIT"
+      },
+      "originTxHashes": [
+        "0x2222222222222222222222222222222222222222222222222222222222222222"
+      ],
+      "destinationTxHashes": [],
+      "nearTxHashes": [],
+      "correlationIds": [
+        "cid-68.omft.near",
+        "c0000000-0000-4000-8000-000000000004"
+      ],
+      "history": [
+        {
+          "status": "REFUNDED",
+          "observedAt": "2026-11-12T08:01:03.000Z",
+          "updatedAt": "2026-11-12T07:00:00.000Z"
+        }
+      ],
+      "anomalies": []
+    }
+  ]
+}
