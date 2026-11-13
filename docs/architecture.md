@@ -6,7 +6,7 @@
 |---|---|---|
 | Router | `packages/router` | Validates a request, splits USDC by parts in base units, quotes every leg on 1Click, tracks status, writes receipts |
 | Tool contract | `contracts/yeet-tools.json` | The one source of truth for tools, scopes, cards and errors; `contracts/validate.mjs` checks the schema subset |
-| Cards | `packages/widget` | Basket, receipt, home, portfolio, leaderboard; each a single HTML file, text rendered with `textContent` only |
+| Cards | `packages/widget` | Basket, receipt, home, portfolio, leaderboard; each a single HTML file styled from `brand/`, text rendered with `textContent` only, no network access |
 | Landing | `apps/landing` | Static page for yeet.win |
 | Connector host, sign-in, wallet custody | private repo | Issues the confirm code, enforces limits, signs and sends the USDC transfer; consumes this repo at a pinned commit |
 | NEAR Intents 1Click | external | Quotes, deposit addresses, solver execution, status |

@@ -6,6 +6,7 @@
 import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {brandTokens, winCode} from '../index.mjs';
 
 const root = new URL('../', import.meta.url);
 const out = process.argv[2] ? pathToFileURL(resolve(process.argv[2]) + '/') : new URL('dist/preview/', root);
@@ -39,7 +40,39 @@ callTool:(name)=>new Promise((resolve)=>setTimeout(()=>resolve({structuredConten
   writeFileSync(new URL(`${page}.html`, out), html);
   pages.push(`${page}.html`);
 }
-const index = `<!doctype html><meta charset="utf-8"><title>YEET cards</title><body style="background:#0b0814;color:#f6f3ff;font-family:system-ui">
-<h1>YEET cards</h1><ul>${pages.map((p) => `<li><a style="color:#3ee8ff" href="${p}">${p}</a></li>`).join('')}</ul>`;
+// Cards after a tap or at another amount: the same fixtures, with one change or one click each.
+const preview = ({page, view, output, meta = null, tools = '() => new Promise(() => {})', click = null}) => {
+  const tap = click ? `addEventListener('load',()=>setTimeout(()=>document.querySelector(${json(click)})?.click(),700));` : '';
+  const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+3600e3).toISOString();
+const fresh=(r)=>{const m=r._meta&&r._meta['yeet/confirm'];if(m)m.expires_at=new Date(Date.now()+3600e3).toISOString();return r};
+window.openai={theme:'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
+callTool:(${tools})};window.yeetFresh=fresh;${tap}})();</script>`;
+  const html = readFileSync(new URL(`dist/${view}-v1.html`, root), 'utf8').replace('<script>', () => `${boot}<script>`);
+  writeFileSync(new URL(`${page}.html`, out), html);
+  pages.push(`${page}.html`);
+};
+const fx = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, root), 'utf8')).result;
+for (const [page, usdc] of [['basket-low', '9'], ['basket-high', '25']]) {
+  const r = fx('basket'); r.structuredContent.amount_usdc = usdc; r.structuredContent.totals.in_usd = usdc;
+  preview({page, view: 'basket', output: r.structuredContent, meta: r._meta});
+}
+{
+  const one = fx('basket'); one.structuredContent.amount_usdc = '5'; one.structuredContent.totals.in_usd = '5';
+  one.structuredContent.legs = [{...one.structuredContent.legs[0], parts: 1}];
+  preview({page: 'portfolio-yeet-more', view: 'portfolio', output: fx('portfolio').structuredContent, click: 'button[aria-label="YEET more WIF"]',
+    tools: `(name)=>name==='yeet_propose'?new Promise((done)=>setTimeout(()=>done(window.yeetFresh(${json(one)})),300)):new Promise(()=>{})`});
+  preview({page: 'portfolio-share', view: 'portfolio', output: fx('portfolio').structuredContent, click: 'button[data-role=share]'});
+  const done = fx('receipt-success');
+  preview({page: 'receipt-share', view: 'receipt', output: done.structuredContent, click: 'button[data-role=share]'});
+  const b = fx('basket');
+  preview({page: 'basket-sending', view: 'basket', output: b.structuredContent, meta: b._meta, click: 'button[data-role=trade]'});
+}
+// The six-slot win-code box on the brand's ground.
+writeFileSync(new URL('win-code.html', out), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Win code</title>
+<style>${brandTokens()}${winCode()['win-code.css']}body{margin:0;padding:20px;background:var(--ink-950);color:var(--text);font:400 1rem/1.5 var(--font-body)}label{display:block;margin:0 0 10px;font-weight:700}</style>
+<label for="code">Got a win code?</label><input id="code" data-win-code name="referral_code" value="WIN"><script>${winCode()['win-code.js']}</script></html>`);
+pages.push('win-code.html');
+const index = `<!doctype html><meta charset="utf-8"><title>YEET cards</title><body style="background:#06071C;color:#F4F5FF;font-family:system-ui">
+<h1>YEET cards</h1><ul>${pages.map((p) => `<li><a style="color:#FFE03A" href="${p}">${p}</a></li>`).join('')}</ul>`;
 writeFileSync(new URL('index.html', out), index);
 console.log(`${pages.length} previews in ${out.pathname}`);

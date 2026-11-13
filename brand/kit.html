@@ -6,6 +6,7 @@
 <title>YEET brand parts</title>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="../apps/landing/ui.css">
+<link rel="stylesheet" href="../packages/widget/src/win-code.css">
 <style>
   body { padding: 28px clamp(16px, 5vw, 56px) 80px; }
   .kit { max-width: 1100px; margin: 0 auto; display: grid; gap: 44px; }
@@ -88,7 +89,7 @@
         <div class="row" style="color:var(--yellow)"><svg width="26" height="26"><use href="#i-bolt"/></svg><svg width="26" height="26"><use href="#i-skeet"/></svg><svg width="26" height="26"><use href="#i-wheel"/></svg><svg width="26" height="26"><use href="#i-flame"/></svg><svg width="26" height="26"><use href="#i-crown"/></svg><svg width="26" height="26"><use href="#i-bag"/></svg><svg width="26" height="26"><use href="#i-route"/></svg><svg width="22" height="22"><use href="#i-check"/></svg></div>
       </div>
       <div class="box edge" style="--ed:-6s"><h3>Win code, six slots</h3>
-        <div class="code" aria-label="Code WIN"><span style="--n:0">W</span><span style="--n:1">I</span><span style="--n:2">N</span><span class="e" style="--n:3"></span><span class="e" style="--n:4"></span><span class="e" style="--n:5"></span></div>
+        <input data-win-code name="code" value="WIN" aria-label="Win code, up to six letters or numbers">
       </div>
       <div class="box edge" style="--ed:-1s"><h3>Streak</h3>
         <span class="stchip" style="justify-self:start"><svg><use href="#i-flame"/></svg>4-day streak</span>
@@ -115,6 +116,7 @@
 
 <script src="../apps/landing/type-data.js"></script>
 <script src="../apps/landing/ui.js"></script>
+<script src="../packages/widget/src/win-code.js"></script>
 <script>window.YeetUI.init(document);</script>
 </body>
 </html>

@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import {readdirSync} from 'node:fs';
 import {test} from 'node:test';
-import {fixture, fixtureDir, mount, withExpiry} from './fake-host.mjs';
-import {contract} from '../../../contracts/validate.mjs';
+import {fixture, fixtureDir, flush, mount, withExpiry} from './fake-host.mjs';
+import {contract, validate} from '../../../contracts/validate.mjs';
 
 const BRIDGES = ['apps', 'openai'];
 const VALID_MS = 110_000;
@@ -67,7 +67,7 @@ for (const bridge of BRIDGES) {
       const asked = quotes().length;
       const hold = card.$('[data-role=hold]');
       assert.ok(hold, 'the hold message shows');
-      assert.match(hold.textContent, /PENGU \(\$2\.50\) is under the \$3\.00 minimum per coin\. Give PENGU more parts, set it to 0, or ask in the chat for at least \$24\.00 in total\./);
+      assert.match(hold.textContent, /PENGU \(\$2\.50\) is under the \$3\.00 minimum per coin\. Give PENGU more parts, set it to 0, or raise the amount to at least \$24\.00\./);
       assert.equal(primary(card).disabled, true, 'no trade while held');
       // Down to 0: PENGU is dimmed, out of the trade, and the quote sends it at 0.
       await card.click(less(2));
@@ -121,7 +121,7 @@ for (const bridge of BRIDGES) {
     const noCode = structuredClone(fixture('basket').result); delete noCode._meta;
     let card = await mount('basket', {bridge, initial: noCode});
     try {
-      assert.equal(primary(card).textContent, '⚡ YEET');
+      assert.equal(primary(card).textContent, 'YEET', 'the label is the word alone');
       assert.equal(primary(card).disabled, true);
       await card.click(primary(card));
       assert.ok(!toolCalls(card).includes('execute_trade'));
@@ -287,7 +287,107 @@ test('execute_trade refused: CONFIRMATION_REQUIRED shows its card with Refresh q
   } finally { await card.close(); }
 });
 
-test('portfolio: each holding has SKEET, which quotes skeet_propose at 100% and shows a SKEET basket', async () => {
+test('portfolio: each holding has YEET more and SKEET, side by side; YEET more opens a buy for that coin', async () => {
+  const bought = withExpiry(fixture('basket').result, VALID_MS);
+  bought.structuredContent.amount_usdc = '5'; bought.structuredContent.legs = [{...bought.structuredContent.legs[0], parts: 1}];
+  const card = await mount('portfolio', {bridge: 'apps', initial: fixture('portfolio').result, tools: {yeet_propose: () => bought}});
+  try {
+    const pairs = card.$$('.row .pair');
+    assert.equal(pairs.length, 4, 'one pair per coin, none on the USDC row');
+    for (const pair of pairs) assert.deepEqual([...pair.querySelectorAll('button')].map((b) => b.textContent), ['YEET more', 'SKEET']);
+    await card.click(card.$('button[aria-label="YEET more WIF"]'));
+    const call = card.calls.at(-1);
+    assert.equal(call.name, 'yeet_propose');
+    assert.deepEqual(validate(contract.tools.yeet_propose.inputSchema, call.args), [], 'the call fits the contract as it stands');
+    assert.deepEqual({amount_usdc: call.args.amount_usdc, legs: call.args.legs}, {amount_usdc: '5', legs: [{symbol: 'WIF', parts: 1}]});
+    assert.equal(primary(card).textContent, 'YEET');
+    assert.equal(primary(card).disabled, false);
+    assert.ok(card.$('input[data-role=amount]'), 'the amount slider is on the basket');
+    assert.ok(!toolCalls(card).includes('execute_trade'), 'YEET more never trades');
+    // Back returns to the holdings.
+    await card.click(card.$('button[data-role=back]'));
+    assert.ok(card.$('.portfolio'));
+    assert.equal(card.$$('.row .pair').length, 4);
+  } finally { await card.close(); }
+});
+
+for (const bridge of BRIDGES) {
+  test(`${bridge}: the amount slider runs from 3 USDC per coin to 25, repaints shares live, re-quotes on release, and the word YEET widens with it`, async () => {
+    const start = withExpiry(fixture('basket').result, VALID_MS);
+    const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: (args) => {
+      const p = quoteHost(start)(args); if (args.amount_usdc) p.structuredContent.amount_usdc = args.amount_usdc; return p;
+    }}});
+    const word = () => primary(card).querySelector('.lbl path').getAttribute('d');
+    const move = async (el, value, type) => { el.value = value; el.dispatchEvent(new card.win.Event(type, {bubbles: true})); await flush(); };
+    try {
+      const range = card.$('input[data-role=amount]'), field = card.$('.amount input[type=number]');
+      assert.deepEqual([range.min, range.max, range.value, field.value], ['9', '25', '20', '20']);
+      const at20 = word();
+      // Dragging: the shares and the word follow, nothing is asked of the server, and the button waits.
+      await move(range, '25', 'input');
+      assert.deepEqual(shares(card), ['40% · $10.00', '30% · $7.50', '30% · $7.50']);
+      assert.equal(field.value, '25');
+      assert.equal(card.calls.length, 0, 'no quote while the slider moves');
+      assert.equal(primary(card).disabled, true);
+      const at25 = word();
+      await move(range, '9', 'input');
+      const at9 = word();
+      const span = (d) => { const xs = d.match(/-?\d+(?:\.\d+)? /g).map(Number); return Math.max(...xs) - Math.min(...xs); };
+      assert.ok(span(at9) < span(at20) && span(at20) < span(at25), 'narrow at the low end, wide at the top');
+      // Letting go asks for one quote at the new amount; the parts are untouched.
+      await move(range, '12', 'input'); await move(card.$('input[data-role=amount]'), '12', 'change');
+      assert.deepEqual(card.calls, [{name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', amount_usdc: '12'}}]);
+      assert.deepEqual(validate(contract.tools.yeet_quote.inputSchema, card.calls[0].args), []);
+      assert.deepEqual(shares(card), ['40% · $4.80', '30% · $3.60', '30% · $3.60']);
+      assert.equal(card.$('input[data-role=amount]').value, '12');
+      assert.equal(primary(card).disabled, false, 'the new quote re-arms the button');
+      // A typed amount is held to the same range, and a stepped part rides along with it.
+      await move(card.$('.amount input[type=number]'), '40', 'change');
+      assert.equal(card.calls.at(-1).args.amount_usdc, '25');
+      assert.ok(!toolCalls(card).includes('execute_trade'), 'the amount never trades');
+    } finally { await card.close(); }
+  });
+}
+
+test('the share picture carries the logo, the coins and yeet.win, and never an address or a balance', async () => {
+  for (const [view, name] of [['portfolio', 'portfolio'], ['receipt', 'receipt-success']]) {
+    const card = await mount(view, {bridge: 'apps', initial: fixture(name).result});
+    try {
+      const texts = [], paths = []; const shared = [];
+      const ctx = new Proxy({}, {get: (t, k) => k === 'fillText' ? (s) => texts.push(String(s)) : k === 'fill' ? (p) => { if (p) paths.push(p.d); }
+        : k === 'createLinearGradient' ? () => ({addColorStop() {}}) : typeof k === 'string' ? (t[k] ?? (() => {})) : undefined, set: () => true});
+      card.win.Path2D = class { constructor(d) { this.d = d; } };
+      card.win.HTMLCanvasElement.prototype.getContext = () => ctx;
+      card.win.HTMLCanvasElement.prototype.toBlob = function (done) { done(new card.win.Blob(['png'], {type: 'image/png'})); };
+      Object.defineProperty(card.win.navigator, 'canShare', {value: () => true, configurable: true});
+      Object.defineProperty(card.win.navigator, 'share', {value: async (d) => { shared.push(d); }, configurable: true});
+      assert.equal(card.$('.share-panel'), null, 'closed until asked for');
+      await card.click(card.$('button[data-role=share]'));
+      const canvas = card.$('.share-panel canvas');
+      assert.deepEqual([canvas.width, canvas.height], [1200, 630]);
+      assert.ok(paths.length >= 4, 'logo, mark, headline and yeet.win are drawn as outlines');
+      const coins = view === 'portfolio' ? ['WIF', 'BOM', 'PEN', 'NEA'] : ['WIF', 'BOM', 'PEN'];
+      assert.deepEqual(texts.slice().sort(), coins.slice().sort(), 'the only words drawn are the coin tickers');
+      assert.doesNotMatch(canvas.getAttribute('aria-label'), /\$|0x|7Xq3/);
+      await card.click(card.$('button[data-role=share-send]'));
+      assert.equal(shared.length, 1);
+      assert.deepEqual([shared[0].files.length, shared[0].files[0].name, shared[0].files[0].type, shared[0].text], [1, 'yeet-win.png', 'image/png', 'yeet.win']);
+      assert.equal(card.calls.length, 0, 'sharing calls no tool');
+    } finally { await card.close(); }
+  }
+  // A trade that is still running has nothing to share.
+  const running = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-settling').result});
+  try { assert.equal(running.$('button[data-role=share]'), null); } finally { await running.close(); }
+});
+
+test('a running trade shows the wire from USDC through NEAR Intents to the wallet; a finished one stops it', async () => {
+  const running = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-settling').result});
+  try { assert.equal(running.$('.route').dataset.state, 'run'); assert.match(running.$('.route').textContent, /USDCBase.*NEARIntents.*Solana/); } finally { await running.close(); }
+  const done = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-success').result});
+  try { assert.equal(done.$('.route').dataset.state, 'done'); } finally { await done.close(); }
+});
+
+test('portfolio: SKEET quotes skeet_propose at 100% and shows a SKEET basket', async () => {
   const card = await mount('portfolio', {bridge: 'apps', initial: fixture('portfolio').result, tools: {skeet_propose: () => withExpiry(fixture('basket-skeet').result, VALID_MS)}});
   try {
     const rows = card.$$('.row');
@@ -321,6 +421,9 @@ test('home: readiness, XP, streak and the wheel ready to spin', async () => {
     assert.match(card.text(), /\$42\.50/);
     assert.match(card.text(), /1,240 XP/);
     assert.match(card.text(), /4-day streak/);
+    // One square per day up to the next streak bonus: four done, today's waiting, the bonus on day 7.
+    assert.deepEqual(card.$$('.days .dd').map((d) => d.className.replace('dd', '').trim() || '-'), ['on', 'on', 'on', 'on', 'today', '-', 'goal']);
+    assert.equal(card.$$('.days .dd').at(-1).textContent, '+25');
     assert.equal(wheelState(card), 'ready');
     assert.equal(hub(card).disabled, false);
     assert.equal(card.calls.length, 0, 'opening never spins');
@@ -440,8 +543,11 @@ test('a reopened card shows today\'s spin at rest: from widget state without a c
 test('leaderboard: ranks, shared ranks and my place', async () => {
   const card = await mount('leaderboard', {bridge: 'apps', initial: fixture('leaderboard').result});
   try {
-    assert.deepEqual(card.$$('.rank').map((r) => r.textContent), ['#1', '#2', '#2', '#4', '#5', '#6']);
-    assert.match(card.$('.me').textContent, /You: #6 · 1,290 XP/);
+    assert.deepEqual(card.$$('ol.lb .rk').map((r) => r.textContent), ['1', '2', '2', '4', '5', '6']);
+    assert.deepEqual(card.$$('ol.lb .lr.top').length, 3, 'ranks 1 to 3 are marked, a shared rank included');
+    assert.equal(card.$('ol.lb .pts').textContent, '4,820 XP');
+    const me = card.$('.lr.me');
+    assert.deepEqual([me.querySelector('.rk').textContent, me.querySelector('.nm').textContent, me.querySelector('.pts').textContent], ['6', 'You', '1,290 XP']);
   } finally { await card.close(); }
 });
 
@@ -516,4 +622,24 @@ test('BALANCE_LOW: the error card offers Add funds when the error names fund_url
   } finally { await card.close(); }
   const other = await mount('basket', {bridge: 'apps', initial: fixture('error-LIMIT_EXCEEDED').result});
   try { assert.ok(!other.$('a[data-role=fund]')); } finally { await other.close(); }
+});
+
+test('the win-code box has six slots: WIN stays, filled slots sit on the left, the rest are empty', async () => {
+  const {Window} = await import('happy-dom');
+  const {winCode} = await import('../index.mjs');
+  const win = new Window({url: 'https://code.local/'});
+  try {
+    win.document.write('<form><input data-win-code name="referral_code" value="WIN"></form>');
+    new Function('window', winCode()['win-code.js'])(win);
+    const input = win.document.querySelector('input'), slots = () => [...win.document.querySelectorAll('.win-code > span')];
+    assert.equal(slots().length, 6);
+    assert.equal(input.value, 'WIN', 'the prefilled value stays');
+    assert.deepEqual(slots().map((s) => [s.textContent, s.className.split(' ')[0]]), [['W', 'f'], ['I', 'f'], ['N', 'f'], ['', 'e'], ['', 'e'], ['', 'e']]);
+    assert.equal(input.name, 'referral_code', 'the input is still the form field');
+    input.value = 'win-9 zzzz'; input.dispatchEvent(new win.Event('input'));
+    assert.equal(input.value, 'WIN9ZZ', 'capitals and digits only, six at most');
+    assert.deepEqual(slots().map((s) => s.textContent), ['W', 'I', 'N', '9', 'Z', 'Z']);
+    input.value = 'A'; input.dispatchEvent(new win.Event('input'));
+    assert.deepEqual(slots().map((s) => s.textContent || '_').join(''), 'A_____');
+  } finally { await win.happyDOM.close(); }
 });

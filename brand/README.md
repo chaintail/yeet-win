@@ -60,6 +60,17 @@ Nothing sits still, and nothing shouts.
 - **Press.** A button moves down 2 px and shrinks 1.5%. No bouncing buttons.
 - **Reduced motion.** With `prefers-reduced-motion`, loops stop, entrances are instant, and SKEET goes straight to the white page.
 
+## Cards in ChatGPT
+
+The chat cards (`packages/widget`) are built from these parts. `index.mjs` reads `tokens.css`, the display outlines, `logo.svg` and `mark.svg` when it builds a card. A card loads no font, no image and nothing from the network.
+
+- Headings are display outlines, with one yellow word at most.
+- YEET is green and SKEET is pink, both with the living fill. On a YEET basket the word gets wider as the amount goes up and narrower as it goes down.
+- Each holding has two buttons side by side: YEET more, then SKEET.
+- A running trade shows the wire. A finished trade and the holdings card can make the share picture, 1200 by 630. It carries the logo, the coins and yeet.win, and never an address or a balance.
+- The win code has six slots (`packages/widget/src/win-code.js` and `win-code.css`, for any page). Filled slots sit on the left. The rest stay empty.
+- A card enters from the left with a lean. What leaves fades out. With reduced motion nothing moves.
+
 ## Files the site serves
 
 `apps/landing/tokens.css` is a copy of `brand/tokens.css`. `apps/landing/icons/logo.svg`, `mark.svg` and `app-icon.svg` are copies of the files here. Edit here, then copy.
