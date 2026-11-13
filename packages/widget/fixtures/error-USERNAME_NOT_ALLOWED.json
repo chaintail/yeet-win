@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_set_username",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"USERNAME_NOT_ALLOWED\",\"message\":\"That username is reserved, so pick another one.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

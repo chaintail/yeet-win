@@ -10,7 +10,7 @@ This maps the hackathon rules and each track YEET entered to the code that answe
 | Reproducible | `npm test` (3 suites), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` | `package.json` scripts |
 | Build window and pre-existing work (Q-001 to Q-005) | Every commit is dated 2026-11-12. The one file group lifted from earlier work (the prize wheel engine) is named with its commit. Libraries and AI-written code are listed. | README, "What is new and what is reused" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc. | `LICENSE` |
-| Demo post and video (Q-012) | Not yet published | README, "Status" |
+| Video and X post (Q-012) | Not yet published | README, "Status" |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; HACKATHON.md Q-006 says 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
 
 ## Unstoppable DeFi (`defi`)

@@ -19,7 +19,7 @@ The problem it solves: buying a Solana meme coin from a chat today means a separ
 | Connector at chatgpt.yeet.win (private repo) | Deployed; `/health` and the OAuth metadata respond; sign-in is being enabled |
 | Trading on the connector | Switched off until the first supervised live trade |
 | Real trades executed | None yet. The first receipt will be committed under `docs/receipts/` with its explorer links and a `replay` command |
-| Demo video and X post | Not published yet |
+| Video and X post | Not published yet |
 
 ## Verify in 60 seconds
 

@@ -266,7 +266,9 @@
             "REQUOTE_REQUIRED",
             "TRADING_PAUSED",
             "REAUTH_REQUIRED",
-            "TEMPORARILY_UNAVAILABLE"
+            "TEMPORARILY_UNAVAILABLE",
+            "USERNAME_TAKEN",
+            "USERNAME_NOT_ALLOWED"
           ]
         },
         "message": {
@@ -1371,6 +1373,57 @@
         "REAUTH_REQUIRED",
         "TEMPORARILY_UNAVAILABLE"
       ]
+    },
+    "yeet_set_username": {
+      "priority": "P2",
+      "title": "Set YEET username",
+      "description": "Replaces the person's YEET display name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 16,
+            "pattern": "^[A-Za-z0-9_]{3,16}$"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 16
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:write",
+      "card": null,
+      "visible": true,
+      "widgetAccessible": false,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "USERNAME_TAKEN",
+        "USERNAME_NOT_ALLOWED"
+      ]
     }
   },
   "x-yeet-cards": {
@@ -1493,6 +1546,16 @@
       "title": "Try again in a minute",
       "message": "YEET couldn’t reach a service it needs and nothing was traded.",
       "retryable": true
+    },
+    "USERNAME_TAKEN": {
+      "title": "Username taken",
+      "message": "That username is taken, so pick another one.",
+      "retryable": false
+    },
+    "USERNAME_NOT_ALLOWED": {
+      "title": "Username reserved",
+      "message": "That username is reserved, so pick another one.",
+      "retryable": false
     }
   }
 }
