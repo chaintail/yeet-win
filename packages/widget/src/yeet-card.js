@@ -6,6 +6,7 @@ const document=window.document;
 const VIEW=__VIEW__;
 const ERRORS=__ERRORS__;
 const COINS=__COINS__;
+const LOGOS=__LOGOS__;     // {SYMBOL: data URI}: each coin's own logo (src/coin-logos.json)
 const SPIN=__SPIN__;
 const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow (brand/tools/outline.py)
 const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
@@ -74,6 +75,14 @@ function spinToday(v){return v&&Number.isInteger(v.xp_won)&&Number.isInteger(v.t
 function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{window.openai?.setWidgetState?.(state)}catch{/* The card still works without persistence. */}}
 function reportHeight(){if(heightFrame!==null)return;heightFrame=window.requestAnimationFrame(()=>{heightFrame=null;const h=Math.ceil(root.getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;if(window.parent!==window)notify('ui/notifications/size-changed',{height:h});try{window.openai?.notifyIntrinsicHeight?.(h)}catch{/* optional */}}})}
 function applyInsets(insets){if(!insets)return;for(const edge of ['top','right','bottom','left']){const v=insets[edge];document.documentElement.style.setProperty(`--host-${edge}`,`${typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0}px`)}}
+/** Light or dark, as the chat is: window.openai.theme (Apps SDK) or hostContext.theme (MCP Apps); the system's when the host says nothing. */
+let hostTheme=null;
+function applyTheme(t){
+ if(t==='light'||t==='dark')hostTheme=t;
+ const v=hostTheme??(window.matchMedia?.('(prefers-color-scheme: light)')?.matches?'light':'dark');
+ document.documentElement.dataset.theme=v;document.body.dataset.theme=v;document.documentElement.style.colorScheme=v;
+}
+try{window.matchMedia?.('(prefers-color-scheme: light)')?.addEventListener?.('change',()=>applyTheme(null))}catch{/* older engines: the host's theme still applies */}
 
 // ---- Results -----------------------------------------------------------------------------------
 const ERROR_TEXT_MAX=4096;
@@ -105,7 +114,7 @@ function kindOf(d){
 function takeConfirm(p,meta){
  const c=meta?.[CONFIRM_KEY];const key=`${p.proposal_id}:${p.revision}`;
  const expires=typeof c?.expires_at==='string'?Date.parse(c.expires_at):NaN;
- if(c&&typeof c.code==='string'&&CODE.test(c.code)&&Number.isFinite(expires)&&!spent.has(key))confirm={proposal_id:p.proposal_id,revision:p.revision,code:c.code,expires};
+ if(c&&typeof c.code==='string'&&CODE.test(c.code)&&Number.isFinite(expires)&&!spent.has(key))confirm={proposal_id:p.proposal_id,revision:p.revision,code:c.code,expires,at:now()};
  else if(confirm&&(confirm.proposal_id!==p.proposal_id||confirm.revision!==p.revision))confirm=null;
  window.clearTimeout(expiryTimer);
  if(confirm){const left=confirm.expires-SKEW_MS-now();if(left>0)expiryTimer=window.setTimeout(render,Math.min(left+50,2147483000))}
@@ -117,8 +126,10 @@ function show(data,meta){
   if(cur&&cur.proposal_id===data.proposal_id&&data.revision<cur.revision)return;
   if(state.trade_id&&state.proposal_id===data.proposal_id){current={kind:'receipt',data:{trade_id:state.trade_id,direction:data.direction,status:'submitted',legs:[]}};render();poll(0);return}
   takeConfirm(data,meta);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
+  // A new quote, or a new revision of it, starts with an idle trade button.
+  if(TRADE.key!==`${data.proposal_id}:${data.revision}`&&!busy){TRADE.phase='idle';TRADE.key=null}
  }
- if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. Check the new quote, then tap again.';return show(data.requote,meta)}
+ if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. This is the new quote.';return show(data.requote,meta)}
  if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status))poll(POLL_MS);else window.clearTimeout(pollTimer)}
  if(kind==='spin'){spinWon=data;saveState({spin:spinToday(data)??undefined});if(current?.kind==='home'){const x=current.data.xp||{};const m=x.next_streak_milestone&&x.next_streak_milestone.days>data.streak_days?x.next_streak_milestone:null;current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:false,next_streak_milestone:m}};render();return}}
  if(kind!=='basket'&&kind!=='receipt'){confirm=null;window.clearTimeout(expiryTimer)}
@@ -143,13 +154,16 @@ function receive(structured,meta,isError,raw){
 function canTap(p){return !!confirm&&confirm.proposal_id===p.proposal_id&&confirm.revision===p.revision&&now()<confirm.expires-SKEW_MS&&!busy&&!quoting&&!draft&&amountDraft===null&&canCall()}
 async function tap(){
  const p=current?.data;if(current?.kind!=='basket'||!canTap(p))return;
- const c=confirm;confirm=null;window.clearTimeout(expiryTimer);spent.add(`${c.proposal_id}:${c.revision}`);
- busy=true;note=null;render();
+ const c=confirm;confirm=null;window.clearTimeout(expiryTimer);const key=`${c.proposal_id}:${c.revision}`;spent.add(key);
+ note=null;setTrade('preparing',key);
+ // One call today: execute_trade prepares, signs and sends. The user-signed path goes preparing → signing → sending here.
+ setTrade('sending',key);
  let r;
  try{r=await callTool('execute_trade',{proposal_id:c.proposal_id,revision:c.revision,confirm:c.code},30000)}
- catch{busy=false;note='No answer yet. Ask in the chat for your trade status before you try again.';render();return}
- busy=false;const u=unwrap(r);
- if(kindOf(u.data)==='error'){current={kind:'error',data:u.data,proposal_id:p.proposal_id};render();return}
+ catch{note='No answer yet. Ask in the chat for your trade status before you try again.';setTrade('failed',key);return}
+ const u=unwrap(r);
+ if(kindOf(u.data)==='error'){TRADE.phase='idle';TRADE.key=null;busy=false;current={kind:'error',data:u.data,proposal_id:p.proposal_id};render();return}
+ TRADE.phase='done';busy=false;
  show(u.data,u.meta);
 }
 async function requestQuote(args){
@@ -220,7 +234,7 @@ function onStep(i,delta){
  if(hold){queuedQuote=null;render();return}
  requestQuote(quoteArgs(p));
 }
-// ---- Amount: a field and a slider, 3 USDC per coin up to 25. The word on the button gets wider with the amount. ----
+// ---- Amount: chips and a field, 3 USDC per coin up to 25. ----------------------------------------------------
 const amountOf=p=>amountDraft??p.amount_usdc;
 /** The estimates at the amount and parts on the card. Until the new quote comes back, each coin's quoted estimate is
  *  scaled by its new USDC over its quoted USDC; a coin that had no USDC in the quote shows a dash. */
@@ -245,27 +259,24 @@ function amountBounds(p,parts){
  let min=Math.ceil(leg*coins);if(cur>0&&cur<min)min=Math.max(1,Math.floor(cur));
  return {min,max:Math.max(AMOUNT_MAX,Math.ceil(cur),min)};
 }
-const widthAt=(v,b)=>b.max>b.min?Math.min(1,Math.max(0,(v-b.min)/(b.max-b.min))):1;
 function touchAmount(){confirm=null;window.clearTimeout(expiryTimer);inlineError=null;note=null}
-/** While the slider moves or digits are typed: repaint the shares and the word in place. No quote yet. */
-function onAmountInput(raw,from){
+/** While digits are typed in the amount chip: repaint each coin's dollars, the total and what you get, in place. No quote yet. */
+function onAmountInput(raw){
  const p=current?.data,ui=basketUi;if(current?.kind!=='basket'||p.direction==='skeet'||busy||!ui||!roster)return;
  const n=Number(raw);if(raw===''||!Number.isFinite(n))return;
  const v=Math.min(ui.bounds.max,Math.max(ui.bounds.min,Math.round(n*100)/100));
- touchAmount();amountDraft=trimAmount(v);
- if(from==='field'&&v!==n){ui.trade.disabled=true;return}
- if(from!=='field')ui.num.value=amountDraft;
- if(from!=='range')ui.range.value=String(Math.round(v));
- paintRange(ui.range,ui.bounds);ui.range.setAttribute('aria-valuetext',`${amountDraft} USDC`);
- const parts=partsOf(p),sum=parts.reduce((a,c)=>a+c,0),shares=split(micro(amountDraft),parts);
- ui.shares.forEach((node,i)=>{if(node&&parts[i]>0)node.textContent=`${pct(sum>0?parts[i]*100/sum:NaN)??'—'} · ${shares?usdMicro(shares[i]):'—'}`});
- const e=estimates(p,parts);ui.est.forEach((n,i)=>{if(n&&e.rows[i]){n.amt.textContent=`≈ ${e.rows[i].amt??'—'}`;n.usd.textContent=e.rows[i].usd??'—'}});
- ui.get.textContent=`Get ≈ ${e.get??'—'}`;
- ui.trade.disabled=true;ui.spend.textContent=`Spend ${usdFmt.format(v)}`;ui.totals.classList.add('stale');
- stretchTo(ui.word,widthAt(v,ui.bounds),from==='field');
- if(ui.note)ui.note.textContent='New amount. The quote updates when you let go.';
+ touchAmount();amountDraft=trimAmount(v);ui.trade.disabled=true;
+ for(const [c,x] of ui.chips)x.setAttribute('aria-pressed','false');ui.label?.classList.add('on');
+ if(v!==n){if(ui.note)ui.note.textContent=`Pick an amount from ${ui.bounds.min} to ${ui.bounds.max} USDC.`;return}
+ const parts=partsOf(p),shares=split(micro(amountDraft),parts),dir=Math.sign(v-(numIn(ui.total?.textContent)||0));
+ const set=(node,text)=>{if(node&&node.textContent!==text){node.textContent=text;pulse(node,dir)}};
+ ui.rows.forEach((r,i)=>{if(r&&parts[i]>0)set(r.usd,shares?usdMicro(shares[i]):'—')});
+ set(ui.total,usdFmt.format(v));set(ui.pay,`${v.toFixed(2)} USDC`);
+ const e=estimates(p,parts),syms=roster.symbols;
+ for(const g of ui.gets?.children??[]){const k=g.dataset.k?.slice(4);const i=syms.indexOf(k);if(i>=0&&e.rows[i])set(g,`≈ ${e.rows[i].amt??'—'} ${k}`)}
+ if(ui.note)ui.note.textContent='New amount. The quote updates when you leave the field.';
 }
-/** The slider was let go, or the field was left: ask for a quote at the new amount. */
+/** The field was left, or a chip was picked: ask for a quote at the new amount. */
 function onAmountCommit(raw){
  const p=current?.data,ui=basketUi;if(current?.kind!=='basket'||p.direction==='skeet'||busy||!ui||!roster)return;
  if(raw!==undefined){const n=Number(raw);if(raw===''||!Number.isFinite(n)){amountDraft=null;render();return}
@@ -275,7 +286,7 @@ function onAmountCommit(raw){
  if(hold){queuedQuote=null;render();return}
  requestQuote(quoteArgs(p));
 }
-function paintRange(range,b){const v=Number(range.value);range.style.setProperty('--fill',`${(widthAt(v,b)*100).toFixed(1)}%`)}
+function onAmountPick(v){if(current?.kind!=='basket'||busy)return;if(String(v)===String(amountOf(current.data))&&amountDraft===null)return;onAmountCommit(String(v))}
 function poll(delay){
  window.clearTimeout(pollTimer);
  const id=state.trade_id;if(!id||!canCall()||polls>=POLL_MAX)return;
@@ -299,9 +310,10 @@ const skeet=(symbol,button)=>fromHolding('skeet_propose',{legs:[{symbol,percent:
 const yeetMore=(symbol,button)=>fromHolding('yeet_propose',{amount_usdc:MORE_USDC,legs:[{symbol,parts:1}]},button);
 function goBack(){if(!back||busy)return;current=back;back=null;draft=null;amountDraft=null;hold=null;note=null;inlineError=null;window.clearTimeout(expiryTimer);render()}
 // ---- Daily spin: the wheel starts on the tap, the server draws, the wheel lands on the slice it names --------
-const WHEEL_COLORS=[{color:'#2430FF',deep:'#141A9E',ink:'#ffffff'},{color:'#EEF0FF',deep:'#AEB5F2',ink:'#0F1240'},{color:'#FF4D8D',deep:'#B3205A',ink:'#0F1240'},
- {color:'#4A55FF',deep:'#1820C4',ink:'#ffffff'},{color:'#22E27A',deep:'#0B8C47',ink:'#0F1240'}];
-const WHEEL_TOP={color:'#FFE03A',deep:'#C79A00',ink:'#0F1240'};
+// Marlin's wheel colours: volt, ultra, night and cloud, round the wheel in that order.
+const WHEEL_COLORS=[{color:'#6A48FF',deep:'#4A2BE0',ink:'#ffffff'},{color:'#1D1947',deep:'#09071C',ink:'#E5FF3C'},{color:'#F4F2FF',deep:'#D3CDF2',ink:'#6A48FF'},
+ {color:'#E5FF3C',deep:'#CFEA1F',ink:'#09071C'}];
+const WHEEL_TOP={color:'#E5FF3C',deep:'#CFEA1F',ink:'#09071C'};
 /** One slice per base + bonus value from the contract, small and large alternating round the wheel; tier 0..5 by size. */
 const SLICES=(()=>{
  const base=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
@@ -355,20 +367,6 @@ async function recallSpin(){
  let u;try{u=unwrap(await callTool('daily_spin',{}))}catch{return}
  if(kindOf(u.data)==='spin'&&!spinWon)show(u.data,null);
 }
-function spinPanel(h){
- const won=spinWon;const box=el('div','spin');
- const top=el('div','spin-head');top.append(display('h2','Daily spin','spin'));mark(box,'spin');
- box.append(top);
- const node=wheelNode(won);if(!node)return null;
- {const b=button('quiet small sound',wheel.sound.on?'Sound on':'Sound off',null);b.setAttribute('aria-pressed',String(wheel.sound.on));b.onclick=()=>{wheel.sound.set(!wheel.sound.on);render()};top.append(b)}
- wheel.setEnabled(!spinBusy);box.append(node);
- if(won){
-  box.append(el('p','spin-line won',`+${won.xp_won} XP`));
-  const s=sliceFor(won);if(s.streak)box.append(el('p','spin-line',`Includes a ${s.streak} XP streak bonus`));
-  const next=clock(won.next_spin_at);if(next)box.append(el('p','fine',`Next spin after ${next}`));
- }else box.append(el('p','spin-line',spinBusy?'Spinning…':'Tap SPIN or swipe the wheel'));
- return box;
-}
 
 // ---- Formatting: amounts arrive as decimal strings and are only displayed --------------------------
 const usdFmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
@@ -392,33 +390,11 @@ function safeUrl(v){try{const u=new URL(v);return u.protocol==='https:'&&!u.user
 function fundUrl(v){if(typeof v!=='string'||v.length>2048||/\s/.test(v))return null;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
 
 // ---- Brand parts, lifted from apps/landing/ui.js and brand/kit.html: outlines, icons, coin chips, living buttons ----
-const ICONS={
- bolt:[['path',{d:'M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z',fill:'currentColor',stroke:'currentColor','stroke-width':'1.2','stroke-linejoin':'round'}]],
- flame:[['path',{d:'M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-3.8 2.2-4.8.2 1.6.9 2.6 1.8 3.1C10.6 8.4 11 5 12 2z',fill:'currentColor'}]],
- crown:[['path',{d:'M3 18 2 7l5.5 4L12 4l4.5 7L22 7l-1 11z',fill:'currentColor'}]],
- check:[['path',{d:'m4 12.5 5 5L20 6',fill:'none',stroke:'currentColor','stroke-width':'3.2','stroke-linecap':'round','stroke-linejoin':'round'}]],
- share:[['path',{d:'M12 19V5M6 11l6-6 6 6',fill:'none',stroke:'currentColor','stroke-width':'2.8','stroke-linecap':'round','stroke-linejoin':'round'}]],
- // SKEET's own mark (brand/kit.html i-skeet): a target, never the bolt.
- skeet:[['circle',{cx:'12',cy:'12',r:'7.5',fill:'none',stroke:'currentColor','stroke-width':'2.4'}],['path',{d:'M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4',fill:'none',stroke:'currentColor','stroke-width':'2.4','stroke-linecap':'round'}],['circle',{cx:'12',cy:'12',r:'2.6',fill:'currentColor'}]],
-};
-// The brand's rule: the word YEET is always followed by the bolt, and SKEET by its own mark.
-const SIGN={YEET:'bolt',SKEET:'skeet'};
-const SIGNED=/\b(YEET|SKEET)\b/;
-const sign=word=>icon(SIGN[word],`wm ${SIGN[word]}`);
-/** Puts the mark after every YEET and SKEET in the text of a node. Leaves outlines, inputs, canvases and reader-only text alone. */
-function signWords(node){
- for(const child of [...node.childNodes]){
-  if(child.nodeType===1){if(!child.matches('svg,canvas,input,textarea,.sr,.wm'))signWords(child);continue}
-  if(child.nodeType!==3||!SIGNED.test(child.nodeValue))continue;
-  const parts=child.nodeValue.split(/\b(YEET|SKEET)\b/),frag=document.createDocumentFragment();
-  parts.forEach((t,k)=>{if(!t)return;if(k%2){const w=el('span','sw');w.append(document.createTextNode(t),sign(t));frag.append(w)}else frag.append(document.createTextNode(t))});
-  child.replaceWith(frag);
- }
-}
-function icon(name,cls){const s=svg('svg',{viewBox:'0 0 24 24','aria-hidden':'true',focusable:'false'},ICONS[name].map(([t,a])=>svg(t,a)));if(cls)s.setAttribute('class',cls);return s}
+// ---- Parts: the markup of the round-3 Marlin cards (yeet-brand3-marlin, "In ChatGPT"), built as DOM -----------
+const use=(id,cls)=>{const s=svg('svg',{'aria-hidden':'true',focusable:'false'},[svg('use',{href:`#${id}`})]);if(cls)s.setAttribute('class',cls);return s};
+const MARK_OF={yeet:'i-bolt',skeet:'i-target'};
 function brandMark(which,cls){const b=BRAND[which];const s=svg('svg',{viewBox:b.box,'aria-hidden':'true',focusable:'false'},[svg('path',{d:b.d})]);s.setAttribute('class',cls);return s}
-// Display type: Archivo outlines, one svg per word. The words stay in the page as hidden text for readers and tests.
-const NUM=/-?\d+(?:\.\d+)?/g;
+// Display type outlines (Archivo), used by the share picture only.
 function shift(d,dx){return d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,(m,x,y)=>`${Math.round((+x+dx)*10)/10} ${y}`)}
 function setLine(set,text,track,kern){
  let x=0,d='',prev='';
@@ -427,80 +403,74 @@ function setLine(set,text,track,kern){
   d+=shift(g[1],x);x+=g[0]+track;prev=ch}
  return {d,w:x-track};
 }
-function canSet(text){if(!TYPE||!text)return false;for(const c of text)if(c!==' '&&!Object.hasOwn(TYPE.wide,c))return false;return true}
-function display(tag,text,em){
- const h=el(tag,'display');if(!canSet(text)){h.textContent=text;return h}
- const vis=el('span','set');vis.setAttribute('aria-hidden','true');
- for(const w of text.split(' ').filter(Boolean)){
-  const L=setLine(TYPE.wide,w,-34,true);const s=svg('svg',{viewBox:`0 0 ${Math.round(L.w)} ${TYPE.em}`,focusable:'false'},[svg('path',{d:L.d})]);
-  s.style.width=`${(L.w/TYPE.em).toFixed(3)}em`;const span=el('span',em&&w.toLowerCase().replace(/[^a-z]/g,'')===em.toLowerCase()?'yw em':'yw');span.append(s);
-  const bare=w.replace(/[^A-Za-z]/g,'');if(Object.hasOwn(SIGN,bare))span.append(sign(bare));
-  vis.append(span);
- }
- h.append(el('span','sr',text),vis);return h;
-}
-// The word on a button: outlines that run between the narrow cut (0) and the wide cut (1). The button keeps its size.
-const MORPH=new Map();
-function morph(text){
- if(MORPH.has(text))return MORPH.get(text);
- let m=null;
- if(TYPE&&[...text].every(c=>Object.hasOwn(TYPE.wide,c)&&Object.hasOwn(TYPE.narrow,c))){
-  const A=setLine(TYPE.wide,text,-6,true),B=setLine(TYPE.narrow,text,10,false);
-  const dB=shift(B.d,Math.round((A.w-B.w)/2));
-  const wide=A.d.match(NUM).map(Number),narrow=dB.match(NUM).map(Number),glue=A.d.split(NUM);
-  if(wide.length===narrow.length&&dB.split(NUM).join()===glue.join())m={w:Math.round(A.w),nw:B.w,wideD:A.d,narrowD:dB,
-   at:t=>{let d=glue[0];for(let i=0;i<wide.length;i+=1)d+=`${Math.round((narrow[i]+(wide[i]-narrow[i])*t)*10)/10}${glue[i+1]}`;return d}};
- }
- MORPH.set(text,m);return m;
-}
-/** Puts the word on a button as outlines at width t (0 narrow, 1 wide); with `idle` it runs between the two on its own. */
-// The word's mark rides in the same drawing, just after the last letter, so it follows the word as it narrows.
-const MARK_U=620,MARK_GAP=90;
-const markXY=(m,t)=>`${Math.round((m.w+m.nw)/2*(1-t)+m.w*t+MARK_GAP)} ${TYPE.base-350-MARK_U/2}`;
-const markAt=(m,t)=>`translate(${markXY(m,t)})`;
-function wordLabel(b,text,t,idle){
- const m=morph(text);if(!m)return null;
- const path=svg('path',{d:m.at(t)});
- const kind=Object.hasOwn(SIGN,text)?SIGN[text]:null;
- const mk=kind?svg('g',{class:`wm-in ${kind}`,transform:markAt(m,t)},[svg('g',{transform:`scale(${MARK_U/24})`},ICONS[kind].map(([tag,a])=>svg(tag,a)))]):null;
- const w=m.w+(mk?MARK_GAP+MARK_U:0);
- const s=svg('svg',{viewBox:`0 ${TYPE.base-700} ${w} 720`,focusable:'false'},mk?[path,mk]:[path]);s.style.aspectRatio=`${w} / 720`;
- if(idle&&!REDUCED){
-  path.append(svg('animate',{attributeName:'d',dur:'5.2s',begin:'-2.6s',repeatCount:'indefinite',calcMode:'spline',keyTimes:'0;0.5;1',keySplines:'.45 0 .2 1;.45 0 .2 1',values:`${m.wideD};${m.narrowD};${m.wideD}`}));
-  if(mk)mk.append(svg('animateTransform',{attributeName:'transform',type:'translate',dur:'5.2s',begin:'-2.6s',repeatCount:'indefinite',additive:'replace',calcMode:'spline',keyTimes:'0;0.5;1',keySplines:'.45 0 .2 1;.45 0 .2 1',
-   values:[1,0,1].map(k=>markXY(m,k)).join(';')}));
- }
- const wrap=el('span','lbl');wrap.setAttribute('aria-hidden','true');wrap.append(s);
- b.replaceChildren(el('span','sr',text),wrap);
- return {path,mk,m,t,frame:null};
-}
-function setWord(word,t){word.t=t;word.path.setAttribute('d',word.m.at(t));word.mk?.setAttribute('transform',markAt(word.m,t))}
-function stretchTo(word,t,smooth){
- if(!word)return;
- if(word.frame!==null){window.cancelAnimationFrame?.(word.frame);word.frame=null}
- if(!smooth||REDUCED||typeof window.requestAnimationFrame!=='function'){setWord(word,t);return}
- const from=word.t,t0=window.performance?.now?.()??0,ms=220;
- const tick=()=>{const k=Math.min(1,((window.performance?.now?.()??t0+ms)-t0)/ms),e=1-(1-k)*(1-k);setWord(word,from+(t-from)*e);word.frame=k<1?window.requestAnimationFrame(tick):null};
- word.frame=window.requestAnimationFrame(tick);
-}
-/** The living button: breathing glow, a light that runs the border, a moving fill and a glint. All CSS. */
-function liven(b){const fx=el('span','fx');fx.setAttribute('aria-hidden','true');const ring=el('i','fx-ring');ring.append(el('b'));const fill=el('i','fx-fill');fill.append(el('b','fx-flow'),el('b','fx-sheen'));fx.append(el('i','fx-glow'),ring,fill);b.classList.add('zap');b.prepend(fx);return b}
-function coinChip(symbol,cls){
- const usd=symbol==='USDC';const a=el('span',`coin${usd?' usd':''}${cls?` ${cls}`:''}`,usd?'$':symbol?symbol.slice(0,3):'?');a.setAttribute('aria-hidden','true');
- if(!usd){let h=0;for(const ch of symbol||'?')h=(h*31+ch.charCodeAt(0))>>>0;if(h%5)a.classList.add(`c${h%5+1}`)}
- return a;
-}
 const COIN_FILL=['#FFB238','#F27BB3','#9C84FF','#38D1C0','#E3A86B'];
 function coinFill(symbol){let h=0;for(const ch of symbol||'?')h=(h*31+ch.charCodeAt(0))>>>0;return COIN_FILL[h%5]}
+/** A coin's own logo (src/coin-logos.json); a coin without one gets its first letter on a disc. */
+function cv(symbol){
+ const s=el('span','cv');s.setAttribute('aria-hidden','true');const src=symbol&&Object.hasOwn(LOGOS,symbol)?LOGOS[symbol]:null;
+ if(src){const i=el('img');i.src=src;i.alt='';i.decoding='async';s.append(i)}
+ else{s.classList.add('nologo');s.textContent=symbol?symbol.slice(0,1):'?';s.style.background=coinFill(symbol)}
+ return s;
+}
+/** Marlin's button: <button class="btn …"><span class="bl"><span>text</span><svg class="ic"/></span></button>. */
+function button(cls,text,onclick,iconId){
+ const b=el('button',`btn ${cls}`);b.type='button';const bl=el('span','bl');bl.append(el('span',null,text));if(iconId)bl.append(use(iconId,'ic'));b.append(bl);
+ if(onclick)b.onclick=e=>{b.classList.remove('again');void b.offsetWidth;b.classList.add('again');onclick(e)};
+ return b;
+}
 // Add funds: the host opens it (ui/open-link, then window.openai.openExternal); with neither, it is a plain link.
-function fundButton(url){const a=el('a','btn primary fund','Add funds');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';liven(a);
+function fundButton(url){
+ const a=el('a','btn yeet md wide run cta');const bl=el('span','bl');bl.append(el('span',null,'Add funds'),use('i-arrow','ic'));a.append(bl);
+ a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
  a.onclick=async e=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(url)}catch{note='This link couldn’t open here.';render()}};
- const box=el('div','actions');box.append(a);return mark(box,'fund')}
+ const box=el('div','acts-row');box.append(a);return mark(box,'fund');
+}
 function link(text,url){const a=el('a','tx',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.onclick=async e=>{e.preventDefault();try{await openLink(url)}catch{note='This link couldn’t open here.';render()}};return a}
-function button(cls,text,onclick){const b=el('button',`btn ${cls}`,text);b.type='button';if(onclick)b.onclick=onclick;return b}
-function head(title,sub,em){const h=el('div','head');const t=el('div','title');if(!SIGNED.test(title))t.append(brandMark('mark','mark'));t.append(display('h1',title,em));h.append(t);if(sub)h.append(el('span','sub',sub));return mark(h,'head',true)}
-function noteLine(text,cls='note'){const n=el('p',cls,text);n.setAttribute('role','status');return mark(n,'note',true)}
-function xpChip(text){const x=el('p','xp');x.append(icon('bolt'),document.createTextNode(text));return mark(x,'xp',true)}
+/** A card: <section class="yc"> with Marlin's head (title left, the mono meta right). */
+function card(cls,title,meta){
+ const c=el('section',`yc${cls?` ${cls}`:''}`);
+ if(title||meta){const h=el('div','yc-h');if(title)h.append(el('span','tt',title));if(meta)h.append(el('span','meta',meta));c.append(mark(h,'head',true))}
+ return c;
+}
+function noteLine(text){const n=el('p','next note',text);n.setAttribute('role','status');return mark(n,'note',true)}
+function alertBox(title,text,key){const b=mark(el('div','yc-alert'),key);b.setAttribute('role','alert');b.append(el('strong',null,title),el('span',null,text));return b}
+/** A number that pulses when it changes (Marlin's .num). */
+const num=(cls,text,k)=>{const n=el('span',`num${cls?` ${cls}`:''}`,text);if(k)mark(n,k,true);return n};
+function kvRow(dt,...dd){const d=el('div');const v=el('dd');v.append(...dd);d.append(el('dt',null,dt),v);return d}
+/** Marlin's split of the parts into whole percent that add up to 100 (largest remainder). */
+function lr(vals,total){const tot=vals.reduce((a,b)=>a+b,0)||1;const raw=vals.map(v=>v/tot*total),fl=raw.map(Math.floor);let rem=total-fl.reduce((a,b)=>a+b,0);
+ raw.map((r,i)=>[r-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(rem>0&&vals[i]>0){fl[i]++;rem--}});return fl}
+const pctOf=(parts,i)=>`${parts.some(x=>x>0)?lr(parts,100)[i]:0}%`;
+// Marlin's pulse and count-up.
+function pulse(n,dir){n.classList.remove('pu','pd','pz');void n.offsetWidth;n.classList.add(dir>0?'pu':dir<0?'pd':'pz')}
+const numIn=t=>{const m=/-?[0-9][0-9,]*(?:\.[0-9]+)?/.exec(String(t).replace(/−/g,'-'));return m?Number(m[0].replaceAll(',','')):NaN};
+function windup(n,to,o={}){
+ if(REDUCED||typeof window.requestAnimationFrame!=='function')return;
+ const dur=o.dur||1100,pre=o.pre??'+',suf=o.suf||'',final=n.textContent;
+ n.classList.remove('land','pu','pd','pz');n.classList.add('winding');const t0=window.performance?.now?.()??0;
+ const f=t=>{if(!n.isConnected)return;const k=Math.min(1,((t??t0+dur)-t0)/dur);const e=k<1?1-Math.pow(2,-9*k):1;
+  n.textContent=k<1?pre+Math.round(to*e).toLocaleString('en-US')+suf:final;
+  if(k<1)window.requestAnimationFrame(f);else{n.classList.remove('winding');void n.offsetWidth;n.classList.add('land')}};
+ window.requestAnimationFrame(f);
+}
+
+// ---- The trade button: one small state drives its label and look ---------------------------------------------
+// idle → preparing → signing ("Confirm in your wallet") → sending → done | failed. Today execute_trade does the whole trade in
+// one call, so the card goes preparing → sending → done. With user signing the server prepares, the card's wallet signs
+// (setTrade('signing')), and the server relays (setTrade('sending')): only the calls between the steps change.
+const TRADE={phase:'idle',key:null};
+const TRADE_LABEL={preparing:'Getting it ready…',signing:'Confirm in your wallet',sending:'Sending…',done:'Sent',failed:'No answer yet'};
+const IN_FLIGHT=new Set(['preparing','signing','sending']);
+function setTrade(phase,key=TRADE.key){TRADE.phase=phase;TRADE.key=key;busy=IN_FLIGHT.has(phase);render()}
+function tradeButton(p,live){
+ const skeet=p.direction==='skeet',ph=TRADE.phase;
+ const look={preparing:' charging',sending:' charging',signing:' signing',done:' okb',failed:' spent'}[ph]??'';
+ const label=ph==='idle'?(skeet?'SKEET it':'YEET it'):TRADE_LABEL[ph];
+ const b=button(`${skeet?'skeet':'yeet'} lg wide run cta${look}`,label,()=>tap(),ph==='done'?'i-check':MARK_OF[skeet?'skeet':'yeet']);
+ if(look===' charging')b.prepend(el('span','chgbar'));
+ b.disabled=ph==='idle'?!live:true;b.dataset.role='trade';b.dataset.phase=ph;
+ return b;
+}
 
 // ---- Share: a 1200 x 630 picture drawn on a canvas. The logo, the coins and yeet.win; never an address or a balance. ----
 function shareScene(){
@@ -563,322 +533,358 @@ async function sendPicture(mode,cv){
  catch{shareSay='This picture can’t be saved here. Take a screenshot of it.'}
  render();
 }
-function shareButton(){const b=button('quiet small',null,()=>{shareOpen=!shareOpen;shareSay=null;render()});if(!shareOpen)b.append(icon('share','ico'));b.append(document.createTextNode(shareOpen?'Close':'Share'));b.dataset.role='share';b.setAttribute('aria-expanded',String(shareOpen));return b}
+function shareButton(){const b=button('ghost sm',shareOpen?'Close':'Share',()=>{shareOpen=!shareOpen;shareSay=null;render()},shareOpen?null:'i-send');b.dataset.role='share';b.setAttribute('aria-expanded',String(shareOpen));return b}
 function sharePanel(scene){
  const box=mark(el('div','share-panel'),'share');const cv=el('canvas');cv.setAttribute('role','img');cv.setAttribute('aria-label',`YEET share picture: ${scene.lines.join(' ')} ${listOf(scene.coins.slice(0,5))}`);
  box.append(cv);
- if(!paintShare(cv,scene)){cv.remove();box.append(el('p','note','A picture can’t be made in this window.'));return box}
- const acts=el('div','actions');
- if(typeof window.navigator?.share==='function'){const s=button('small','Share picture',()=>sendPicture('share',cv));s.dataset.role='share-send';acts.append(s)}
- const save=button('small','Save picture',()=>sendPicture('save',cv));save.dataset.role='share-save';acts.append(save);
- box.append(acts);if(shareSay)box.append(el('p','note',shareSay));
+ if(!paintShare(cv,scene)){cv.remove();box.append(el('p','next','A picture can’t be made in this window.'));return box}
+ const acts=el('div','acts-row');
+ if(typeof window.navigator?.share==='function'){const s=button('ink sm','Share picture',()=>sendPicture('share',cv));s.dataset.role='share-send';acts.append(s)}
+ const save=button('ink sm','Save picture',()=>sendPicture('save',cv));save.dataset.role='share-save';acts.append(save);
+ box.append(acts);if(shareSay)box.append(el('p','next',shareSay));
  return box;
 }
 
 // ---- Views -------------------------------------------------------------------------------------
 const WARN={COST_HIGH:'Cost is above 3%',LEG_SMALL:'One coin is near the minimum',BALANCE_LOW:'Not enough funds yet',SIGNER_MISSING:'Wallet needs set-up'};
-/** The trade wire: USDC on Base, through NEAR Intents, to the coins on Solana (the other way for a SKEET). */
+/** Marlin's route: USDC on Base, through NEAR Intents, to Solana (the other way for a SKEET). The dashes run while a trade runs. */
 function route(direction,symbols,state){
- const skeet=direction==='skeet';const box=mark(el('div','route'),'route');box.dataset.state=state;box.dataset.direction=skeet?'skeet':'yeet';box.setAttribute('aria-hidden','true');
- const node=(ic,title,sub)=>{const n=el('div','nd');n.append(ic,el('b',null,title),document.createTextNode(sub));return n};
- const usdc=()=>{const i=coinChip('USDC','ic');return node(i,'USDC','Base')};
- const coins=()=>{const i=coinChip(symbols[0]??null,'ic');return node(i,symbols.length===1?symbols[0]:`${symbols.length} coins`,'Solana')};
- const near=el('span','ic');near.style.background=state==='off'?'var(--line-strong)':'var(--yeet)';near.style.color='var(--ink)';near.append(icon(state==='done'?'check':'bolt'));
- box.append(skeet?coins():usdc(),el('div','wire'),node(near,'NEAR','Intents'),el('div','wire'),skeet?usdc():coins());
+ const skeet=direction==='skeet';const box=mark(el('div','route'),'route');box.dataset.state=state;box.dataset.direction=skeet?'skeet':'yeet';
+ const n=symbols.length;box.setAttribute('aria-label',skeet?`${n===1?symbols[0]:`${n} coins`} on Solana, through NEAR Intents, to USDC on Base`:`USDC on Base, through NEAR Intents, to ${n===1?symbols[0]:`${n} coins`} on Solana`);
+ const node=(ic,title,sub)=>{const d=el('div','node');d.append(ic,el('b',null,title),document.createTextNode(sub));return d};
+ const logo=sym=>{const i=el('i','cvi');i.append(cv(sym));return i};
+ const wire=()=>{const w=el('div','wire');w.append(el('i'));return w};
+ const near=el('i');near.append(use('c-near'));
+ const usdc=()=>node(logo('USDC'),'USDC','Base'),coins=()=>node(logo('SOL'),n===1?symbols[0]:`${n} coins`,'Solana');
+ box.append(skeet?coins():usdc(),wire(),node(near,'NEAR','Intents'),wire(),skeet?usdc():coins());
  return box;
 }
+const landsIn=s=>Number.isInteger(s)?(s<120?`~${s} sec`:`~${Math.round(s/60)} min`):'—';
+const holdsFor=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return s<60?`${s}s`:`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 function renderBasket(p){
  const skeet=p.direction==='skeet';
  if(!skeet&&(!roster||roster.proposal_id!==p.proposal_id))keepRoster(p);
  const parts=skeet?[]:partsOf(p);
  const rows=skeet?p.legs.slice(0,5).map(l=>({sym:safeSymbol(l.symbol),leg:l})):roster.symbols.map(s=>({sym:s,leg:legOf(p,s)}));
- const inTrade=skeet?rows.length:parts.filter(x=>x>0).length;
- const sum=parts.reduce((a,b)=>a+b,0);const shares=skeet?null:split(micro(amountOf(p)),parts);
+ const traded=rows.filter((r,i)=>skeet||parts[i]>0).map(r=>r.sym).filter(Boolean);
+ const sum=parts.reduce((a,b)=>a+b,0),amt=amountOf(p),shares=skeet?null:split(micro(amt),parts);
  const ests=skeet?null:estimates(p,parts);
- const card=el('section','card basket');card.dataset.direction=skeet?'skeet':'yeet';
- card.append(head(skeet?'SKEET to USDC':'YEET basket',`${inTrade} coin${inTrade===1?'':'s'}`,skeet?'skeet':'yeet'));
- const ui={shares:[],est:[],bounds:null,num:null,range:null,trade:null,word:null,note:null,spend:null,get:null,totals:null};
- const list=el('ul','rows');
- rows.forEach(({sym,leg:l},i)=>{
-  const off=!skeet&&parts[i]===0;
-  const li=mark(el('li',off?'row off':'row'),`row:${sym}`);li.append(coinChip(sym));
-  const who=el('div','who');who.append(el('span','sym',sym??'?'));
-  if(!skeet){const share=el('span','share',off?'0% · not in this trade':`${pct(sum>0?parts[i]*100/sum:NaN)??'—'} · ${shares?usdMicro(shares[i]):'—'}`);share.dataset.role='share';who.append(share);ui.shares[i]=share}
-  const name=coinName(sym);if(name)who.append(el('span','name',name));li.append(who);
-  const est=el('div',skeet?'est end':'est');
-  if(skeet){est.append(el('span','amt',`${amount(l.amount_in)??'—'} ${sym??''}`.trim()),el('span','usd',`≈ ${money(l.est_out_usd)??'—'}`))}
-  else if(off||!l){est.classList.add('muted');est.append(el('span','amt','—'))}
-  else{const e=ests.rows[i];const a=el('span','amt',`≈ ${e?.amt??'—'}`),u=el('span','usd',e?.usd??'—');est.append(a,u);ui.est[i]={amt:a,usd:u}}
-  li.append(est);
-  if(!skeet&&Number.isInteger(parts[i])){
-   const s=el('div','stepper');s.setAttribute('role','group');s.setAttribute('aria-label',`${sym} parts`);
-   const minus=button('step','−',()=>onStep(i,-1));minus.setAttribute('aria-label',`Less ${sym}`);minus.disabled=busy||!step(parts,i,-1);
-   const plus=button('step','+',()=>onStep(i,1));plus.setAttribute('aria-label',`More ${sym}`);plus.disabled=busy||!step(parts,i,1);
-   const v=el('output','parts',String(parts[i]));v.setAttribute('aria-label',`${parts[i]} of ${sum} parts`);
-   s.append(minus,v,plus);li.append(s);
-  }
-  list.append(li);
- });
- card.append(list);
+ const c=card('basket',skeet?'SKEET to USDC':'Your basket',skeet?'Solana → USDC':'USDC → Solana');c.dataset.direction=skeet?'skeet':'yeet';
+ const ui={rows:[],gets:null,pay:null,total:null,trade:null,note:null,field:null,chips:[],bounds:null,lock:null};
  if(!skeet){
-  // Amount: the field and the slider set the same number. Parts stay as they are; the quote follows on release.
-  const b=amountBounds(p,parts),cur=Number(amountOf(p))||0;ui.bounds=b;
-  const box=mark(el('div','amount'),'amount');
-  const field=el('label','field');const num=el('input');num.type='number';num.inputMode='decimal';num.min=String(b.min);num.max=String(b.max);num.step='0.5';num.value=trimAmount(cur);num.setAttribute('aria-label','Amount in USDC');
-  field.append(num,el('span',null,'USDC'));
-  const slide=el('div','slide');const range=el('input');range.type='range';range.min=String(b.min);range.max=String(b.max);range.step='1';range.value=String(Math.min(b.max,Math.max(b.min,Math.round(cur))));
-  range.setAttribute('aria-label','Amount in USDC, slider');range.setAttribute('aria-valuetext',`${trimAmount(cur)} USDC`);range.dataset.role='amount';paintRange(range,b);
-  const ends=el('div','ends');ends.setAttribute('aria-hidden','true');ends.append(el('span',null,String(b.min)),el('span',null,`${b.max} USDC`));
-  slide.append(range,ends);box.append(field,slide);
-  num.disabled=range.disabled=busy||!canCall();
-  range.oninput=()=>onAmountInput(range.value,'range');range.onchange=()=>onAmountCommit();
-  num.oninput=()=>onAmountInput(num.value,'field');num.onchange=()=>onAmountCommit(num.value);
-  ui.num=num;ui.range=range;card.append(box);
+  // Amount: three of Marlin's chips, the fourth one takes any amount. The parts stay; the quote follows.
+  const b=amountBounds(p,parts),cur=Number(amt)||0;ui.bounds=b;
+  const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount');
+  const presets=[10,15,20,25].filter(v=>v>=b.min&&v<=b.max);if(presets.length>3)presets.splice(presets.indexOf(cur===20?15:20),1);
+  const off=busy||!canCall();
+  for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.setAttribute('aria-pressed',String(v===cur));x.disabled=off;x.onclick=()=>onAmountPick(v);box.append(x);ui.chips.push([v,x])}
+  const lab=el('label',presets.includes(cur)?null:'on');lab.append(el('span',null,'$'));
+  const f=el('input');f.type='number';f.inputMode='decimal';f.min=String(b.min);f.max=String(b.max);f.step='0.5';f.value=presets.includes(cur)?'':trimAmount(cur);
+  const hint=el('span','hint','Other');hint.setAttribute('aria-hidden','true');lab.classList.toggle('empty',f.value==='');
+  f.setAttribute('aria-label','Amount in USDC');f.dataset.role='amount';f.disabled=off;
+  f.oninput=()=>{lab.classList.toggle('empty',f.value==='');onAmountInput(f.value)};f.onchange=()=>onAmountCommit(f.value);
+  lab.append(f,hint);box.append(lab);ui.field=f;ui.label=lab;c.append(box);
  }
- const t=p.totals||{};const totals=mark(el('p','totals'),'totals');if(amountDraft!==null||draft)totals.classList.add('stale');
- const spend=el('span',null,`${skeet?'Sell':'Spend'} ${amountDraft!==null?usdFmt.format(Number(amountDraft)):money(t.in_usd)??'—'}`);
- const get=el('span',null,`Get ≈ ${(skeet?money(t.out_usd):ests.get)??'—'}`);
- totals.append(spend,get,el('span',(p.warnings||[]).includes('COST_HIGH')?'cost high':'cost',`Cost ${pct(t.cost_pct)??'—'}`));
- ui.spend=spend;ui.get=get;ui.totals=totals;card.append(totals);
+ const list=el('div','rows');
+ rows.forEach(({sym,leg:l},i)=>{
+  const zero=!skeet&&parts[i]===0;
+  const r=mark(el('div',zero?'row zero':'row'),`row:${sym}`);r.append(cv(sym));
+  const nm=el('div','nm');nm.append(el('div','tk',sym??'?'));const sub=el('div','sub');
+  if(skeet)sub.append(el('span','pc',`${amount(l.amount_in)??'—'} ${sym??''}`.trim()));
+  else{const pc=num('pc',pctOf(parts,i),`pc:${sym}`),usd=num('usd',shares?usdMicro(shares[i]):'$0.00',`usd:${sym}`);pc.dataset.role='share';sub.append(pc,usd);ui.rows[i]={pc,usd}}
+  nm.append(sub);r.append(nm);
+  if(!skeet&&Number.isInteger(parts[i])){
+   const s=el('div','stp');s.setAttribute('role','group');s.setAttribute('aria-label',`${sym} parts`);
+   const minus=el('button');minus.type='button';minus.append(use('i-minus'));minus.setAttribute('aria-label',`Less ${sym}`);minus.onclick=()=>onStep(i,-1);minus.disabled=busy||!step(parts,i,-1);
+   const plus=el('button');plus.type='button';plus.append(use('i-plus'));plus.setAttribute('aria-label',`More ${sym}`);plus.onclick=()=>onStep(i,1);plus.disabled=busy||!step(parts,i,1);
+   const v=num('v',String(parts[i]),`v:${sym}`);v.dataset.role='parts';v.setAttribute('aria-label',`${parts[i]} of ${sum} parts`);
+   s.append(minus,v,plus);r.append(s);
+  }else if(skeet){const e=el('div','est');e.append(el('b',null,money(l.est_out_usd)?`≈ ${money(l.est_out_usd)}`:'—'));r.append(e)}
+  list.append(r);
+ });
+ c.append(list);
+ const t=p.totals||{};
+ {const f=el('div','bsk-foot');const a=el('span'),z=el('span');
+  if(skeet){a.append(num(null,String(traded.length),'parts'),document.createTextNode(` coin${traded.length===1?'':'s'}`));z.append(document.createTextNode('Get '),mark(el('b','num',`≈ ${money(t.out_usd)??'—'}`),'total',true))}
+  else{a.append(num(null,String(sum),'parts'),document.createTextNode(' parts'));const tb=mark(el('b','num',usdFmt.format(Number(amt)||0)),'total',true);z.append(document.createTextNode('Total '),tb);ui.total=tb}
+  f.append(a,z);c.append(f)}
  const warns=(Array.isArray(p.warnings)?p.warnings:[]).filter(w=>Object.hasOwn(WARN,w)&&w!=='COST_HIGH');
- if(warns.length){const box=mark(el('div','chips'),'warns');for(const w of warns)box.append(el('span','chip plain',WARN[w]));card.append(box)}
- if(hold){const box=mark(el('div','inline-error'),'hold');box.setAttribute('role','alert');box.dataset.role='hold';box.append(el('strong',null,hold.title),el('span',null,hold.text));card.append(box)}
- else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;const box=mark(el('div','inline-error'),'problem');box.setAttribute('role','alert');box.append(el('strong',null,e[0]),el('span',null,e[1]));card.append(box)}
- if(busy)card.append(route(p.direction,rows.filter((r,i)=>skeet||parts[i]>0).map(r=>r.sym).filter(Boolean),'run'));
- const actions=mark(el('div','actions'),'actions');
+ if(warns.length){const box=mark(el('div','chips'),'warns');for(const w of warns)box.append(el('span','chip plain',WARN[w]));c.append(box)}
+ if(hold){const h=alertBox(hold.title,hold.text,'hold');h.dataset.role='hold';c.append(h)}
+ else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;c.append(alertBox(e[0],e[1],'problem'))}
+ c.append(route(p.direction,traded,busy?'run':'idle'));
+ const kv=mark(el('dl','kv'),'kv');
+ if(skeet){
+  const sells=el('dd','gets');for(const r of rows)if(r.sym)sells.append(num(null,`${amount(r.leg.amount_in)??'—'} ${r.sym}`));
+  const d=el('div');d.append(el('dt',null,'You sell'),sells);kv.append(d);
+  kv.append(kvRow('You get',num(null,`≈ ${money(t.out_usd)??'—'}`,'get')));
+ }else{
+  const pay=num(null,`${(Number(amt)||0).toFixed(2)} USDC`,'pay');ui.pay=pay;kv.append(kvRow('You pay',pay));
+  const gets=el('dd','gets');rows.forEach((r,i)=>{if(parts[i]>0&&r.sym)gets.append(num(null,`≈ ${ests.rows[i]?.amt??'—'} ${r.sym}`,`get:${r.sym}`))});
+  const d=el('div');d.append(el('dt',null,'You get'),gets);kv.append(d);ui.gets=gets;
+ }
+ kv.append(kvRow('Cost',num((p.warnings||[]).includes('COST_HIGH')?'cost high':'cost',pct(t.cost_pct)??'—','cost')));
+ kv.append(kvRow('Lands in',document.createTextNode(landsIn(t.time_estimate_s))));
+ if(amountDraft!==null||draft)kv.classList.add('stale');
+ c.append(kv);
  const live=canTap(p);
- const primary=button(`primary ${skeet?'skeet':'yeet'}`,busy?'Sending…':skeet?'SKEET':'YEET',()=>tap());primary.disabled=!live;primary.dataset.role='trade';
- if(!busy)ui.word=wordLabel(primary,skeet?'SKEET':'YEET',skeet?1:widthAt(Number(amountOf(p))||0,ui.bounds),skeet);
- liven(primary);ui.trade=primary;actions.append(primary);
- const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live;
- if(expired&&canCall()){const r=button('quiet','Refresh quote',()=>refresh(p.proposal_id));r.dataset.role='refresh';actions.append(r)}
- if(back&&!busy){const r=button('quiet','Back',goBack);r.dataset.role='back';actions.append(r)}
- card.append(actions);
- let said;
+ if(live&&confirm){
+  // Marlin's price timer: the ring empties as the quote's confirmation runs out.
+  const lock=mark(el('div','lock'),'lock');const span=Math.max(1,confirm.expires-SKEW_MS-confirm.at);
+  const ring=svg('circle',{class:'p',cx:'10',cy:'10',r:'8',fill:'none','stroke-width':'2.6','stroke-linecap':'round','stroke-dasharray':'50.27','stroke-dashoffset':'0',transform:'rotate(-90 10 10)'});
+  lock.append(svg('svg',{viewBox:'0 0 20 20','aria-hidden':'true'},[svg('circle',{cx:'10',cy:'10',r:'8',fill:'none',stroke:'currentColor','stroke-opacity':'.2','stroke-width':'2.6'}),ring]));
+  const s=el('span','num',holdsFor(confirm.expires-SKEW_MS-now()));const say=el('span');say.append(document.createTextNode('Price holds for '),s);lock.append(say);
+  ui.lock={s,ring,span};c.append(lock);paintLock(ui.lock);
+ }
+ const primary=tradeButton(p,live);ui.trade=primary;c.append(primary);
+ const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live&&TRADE.phase==='idle';
+ const acts=el('div','acts-row');
+ if(expired&&canCall()){const r=button('ghost sm','Refresh quote',()=>refresh(p.proposal_id));r.dataset.role='refresh';acts.append(r)}
+ if(back&&!busy){const r=button('ghost sm','Back',goBack);r.dataset.role='back';acts.append(r)}
+ if(acts.childElementCount)c.append(mark(acts,'actions'));
+ let said=null;
  if(note)said=noteLine(note);
  else if(hold)said=noteLine(skeet?'Change the coins to get a new quote.':'Change the parts or the amount to get a new quote.');
  else if(quoting||draft||amountDraft!==null)said=noteLine('Updating quote…');
  else if(busy)said=noteLine('Sending your trade…');
  else if(!canCall())said=noteLine('Open this card in the chat to trade.');
  else if(expired)said=noteLine('Quote expired. Refresh for live numbers.');
- else said=noteLine(`Ready${Number.isInteger(t.time_estimate_s)?` · about ${Math.max(1,Math.round(t.time_estimate_s/60))} min to land`:''}`);
- ui.note=said;card.append(said);
- card.append(el('p','fine','Meme coins can go to zero. Only your tap trades.'));
+ if(said){ui.note=said;c.append(said)}
+ c.append(el('p','fine','Meme coins can go to zero.'));
  basketUi=skeet?null:ui;
- return card;
+ return c;
 }
-const TRADE_TITLE={signing:'Signing',submitted:'Sent',settling:'Swapping',success:'Done',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
+function paintLock(l){if(!l)return;const left=confirm?confirm.expires-SKEW_MS-now():0;l.s.textContent=holdsFor(left);l.ring.setAttribute('stroke-dashoffset',String((50.27*(1-Math.max(0,left)/l.span)).toFixed(2)))}
+const TRADE_TITLE={signing:'Signing',submitted:'Sent',settling:'Swapping',success:'YEETED.',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
 /** Where a leg's funds are at each status: [YEET, SKEET]. FAILED has no line; the refund reason covers it. */
 const FUNDS_AT={not_sent:['still in your Base wallet','still in your Solana wallet'],sent:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],PENDING_DEPOSIT:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],KNOWN_DEPOSIT_TX:['at the 1Click deposit address','at the 1Click deposit address'],INCOMPLETE_DEPOSIT:['at the 1Click deposit address, short of the quote','at the 1Click deposit address, short of the quote'],PROCESSING:['being swapped on NEAR Intents','being swapped on NEAR Intents'],SUCCESS:['in your Solana wallet','in your Base wallet'],REFUNDED:['refunded to your Base wallet','refunded to your Solana wallet']};
 const LEG_STATUS={PENDING_DEPOSIT:['Waiting for deposit','wait'],KNOWN_DEPOSIT_TX:['Deposit seen','wait'],INCOMPLETE_DEPOSIT:['Deposit short','bad'],PROCESSING:['Swapping','wait'],SUCCESS:['Received','ok'],REFUNDED:['Refunded','bad'],FAILED:['Failed','bad'],sent:['Sent','wait'],failed:['Failed','bad'],not_sent:['Not sent','bad']};
-const ROUTE_STATE={success:'done',partial:'part',refunded:'off',failed:'off'};
-function renderReceipt(t){
- const skeet=t.direction==='skeet';const final=FINAL.has(t.status);
- const card=el('section','card receipt');card.dataset.status=t.status??'';
- card.append(head(TRADE_TITLE[t.status]??'Your trade',skeet?'SKEET':'YEET'));
- const legs=Array.isArray(t.legs)?t.legs.slice(0,5):[];
- const syms=legs.map(l=>safeSymbol(l.symbol)).filter(Boolean);
- if(syms.length)card.append(route(t.direction,syms,ROUTE_STATE[t.status]??'run'));
- const list=el('ul','rows');
- for(const l of legs){
-  const sym=safeSymbol(l.symbol);const li=mark(el('li','row'),`row:${sym}`);li.append(coinChip(sym));
-  const who=el('div','who');who.append(el('span','sym',sym??'?'));
-  const [label,tone]=LEG_STATUS[l.status]??['Pending','wait'];const badge=mark(el('span',`status ${tone}`,label),`status:${sym}`,true);who.append(badge);li.append(who);
-  const right=el('div','est end');
-  if(has(l,'amount_out')&&amount(l.amount_out))right.append(el('span','amt',`+${amount(l.amount_out)} ${skeet?'USDC':sym??''}`.trim()));
-  else if(amount(l.amount_in))right.append(el('span','usd',`${amount(l.amount_in)} ${skeet?sym??'':'USDC'} in`.trim()));
-  const links=el('span','links');
+const ROUTE_STATE={success:'done',partial:'done',refunded:'off',failed:'off'};
+function legRows(t){
+ const skeet=t.direction==='skeet';const list=el('div','rows');
+ for(const l of (Array.isArray(t.legs)?t.legs.slice(0,5):[])){
+  const sym=safeSymbol(l.symbol);const r=mark(el('div','row'),`row:${sym}`);r.append(cv(sym));
+  const nm=el('div','nm');nm.append(el('div','tk',sym??'?'));const sub=el('div','sub');
+  const [label,tone]=LEG_STATUS[l.status]??['Pending','wait'];sub.append(mark(el('span',`stat ${tone}`,label),`status:${sym}`,true));nm.append(sub);r.append(nm);
+  const right=el('div','est');
+  if(has(l,'amount_out')&&amount(l.amount_out))right.append(mark(el('b','num',`+${amount(l.amount_out)} ${skeet?'USDC':sym??''}`.trim()),`out:${sym}`,true));
+  else if(amount(l.amount_in))right.append(el('span',null,`${amount(l.amount_in)} ${skeet?sym??'':'USDC'} in`.trim()));
   const origin=skeet?'solana':'base',dest=skeet?'base':'solana';
   const u1=l.explorer_url?safeUrl(l.explorer_url):(l.tx_hash?txUrl(l.tx_hash,origin):(l.origin_tx?txUrl(l.origin_tx,origin):null));
   const u2=l.destination_tx?txUrl(l.destination_tx,dest):null;
-  if(u1)links.append(link('Deposit',u1));if(u2)links.append(link('Swap',u2));
-  if(links.childElementCount)right.append(links);
-  li.append(right);
+  const links=el('span','links');if(u1)links.append(link('Deposit',u1));if(u2)links.append(link('Swap',u2));if(links.childElementCount)right.append(links);
+  r.append(right);
   const at=Object.hasOwn(FUNDS_AT,l.status)?FUNDS_AT[l.status][skeet?1:0]:null;
-  if(at)li.append(mark(el('p','where',`Funds ${at}`),`where:${sym}`,true));
-  if(typeof l.refund_reason==='string'&&l.refund_reason)li.append(el('p','reason',l.refund_reason.slice(0,200)));
-  list.append(li);
+  if(at)r.append(mark(el('p','where',`Funds ${at}`),`where:${sym}`,true));
+  if(typeof l.refund_reason==='string'&&l.refund_reason)r.append(el('p','reason',l.refund_reason.slice(0,200)));
+  list.append(r);
  }
- if(legs.length)card.append(list);
+ return list;
+}
+function xpLine(t,cls){
+ // Marlin's XP plate: the points count up on arrival; the total rides beside the flame.
+ const x=mark(el('div',cls||'done-xp'),'xp');const big=el('span','xp-big');const n=el('span','num',`+${t.xp_award.points}`);n.dataset.countTo=String(t.xp_award.points);
+ big.append(n,el('small',null,'XP'));const st=el('span','st');st.append(use('i-flame'),document.createTextNode(`${Number(t.xp_award.total).toLocaleString('en-US')} total`));x.append(big,st);return x;
+}
+function renderReceipt(t){
+ const skeet=t.direction==='skeet';const final=FINAL.has(t.status);const legs=Array.isArray(t.legs)?t.legs.slice(0,5):[];
+ const syms=legs.map(l=>safeSymbol(l.symbol)).filter(Boolean);
  const got=(Array.isArray(t.received)?t.received:[]).filter(r=>safeSymbol(r?.symbol)&&amount(r?.amount));
- if(got.length){const p=mark(el('p','got'),'got');p.append(el('span','label','You got'));for(const r of got)p.append(el('strong',null,`${amount(r.amount)} ${r.symbol}`));card.append(p)}
- if(t.xp_award&&Number.isInteger(t.xp_award.points))card.append(xpChip(`+${t.xp_award.points} XP · ${Number(t.xp_award.total).toLocaleString('en-US')} total`));
+ const xp=t.xp_award&&Number.isInteger(t.xp_award.points);
+ let c;
+ if(t.status==='success'){
+  // Marlin's YEETED card: the word, the coins popping in, the XP.
+  const when=clock(t.updated_at);c=card('receipt done',null,`Landed on ${skeet?'Base':'Solana'}${when?` · ${when}`:''}`);c.querySelector('.meta').style.marginLeft='0';
+  const h=mark(el('div','done-h'),'done',true);h.append(el('span','shim',skeet?'SKEETED.':'YEETED.'));c.append(h);
+  const coins=el('div','done-coins go');coins.setAttribute('aria-hidden','true');
+  (skeet?['USDC']:got.map(r=>r.symbol)).slice(0,6).forEach((s,i)=>{const sp=el('span');sp.style.animationDelay=`${(i*.08).toFixed(2)}s`;sp.append(cv(s));coins.append(sp)});
+  c.append(coins);
+  if(got.length){const kv=mark(el('dl','kv'),'got');const g=el('dd','gets');for(const r of got)g.append(el('span','num',`${amount(r.amount)} ${r.symbol}`));const d=el('div');d.append(el('dt',null,'You got'),g);kv.append(d);c.append(kv)}
+  if(xp)c.append(xpLine(t));
+  c.append(legRows(t));
+ }else{
+  c=card('receipt',TRADE_TITLE[t.status]??'Your trade',skeet?'SKEET':'YEET');
+  if(syms.length)c.append(route(t.direction,syms,ROUTE_STATE[t.status]??'run'));
+  if(legs.length)c.append(legRows(t));
+  if(got.length){const kv=mark(el('dl','kv'),'got');kv.style.marginTop='12px';const g=el('dd','gets');for(const r of got)g.append(el('span','num',`${amount(r.amount)} ${r.symbol}`));const d=el('div');d.append(el('dt',null,'You got'),g);kv.append(d);c.append(kv)}
+  if(xp)c.append(xpLine(t));
+ }
+ c.dataset.status=t.status??'';
  const scene=final?shareScene():null;
- if(scene){const acts=mark(el('div','actions'),'actions');acts.append(shareButton());card.append(acts);if(shareOpen)card.append(sharePanel(scene))}
- if(note)card.append(noteLine(note));
- else if(!final)card.append(noteLine(canCall()?'Updating every 5 s…':'Ask in the chat for your trade status.'));
- const when=clock(t.updated_at);if(when)card.append(el('p','fine',`Updated ${when}`));
- return card;
+ if(scene){const acts=mark(el('div','acts-row'),'actions');acts.append(shareButton());c.append(acts);if(shareOpen)c.append(sharePanel(scene))}
+ if(note)c.append(noteLine(note));
+ else if(!final)c.append(noteLine(canCall()?'Updating every 5 s…':'Ask in the chat for your trade status.'));
+ const when=clock(t.updated_at);if(when&&t.status!=='success')c.append(el('p','fine',`Updated ${when}`));
+ return c;
 }
 const READY={ready:['Ready to YEET','ok'],needs_signer:['Finish wallet set-up','wait'],needs_funds:['Add USDC on Base','wait'],paused:['Trading paused','bad']};
 /** XP, the streak chip and one square per day up to the next streak bonus (seven days when none is ahead). */
 function streakBox(xp){
  const box=mark(el('div','xpbox'),'xpbox');const top=el('div','top');
- top.append(mark(el('span','xpnum',`${xp.total.toLocaleString('en-US')} XP`),'xpnum',true));
+ const total=mark(el('span','xpnum num',`${xp.total.toLocaleString('en-US')} XP`),'xpnum',true);top.append(total);
  const days=Number.isInteger(xp.streak_days)?xp.streak_days:0;
- if(days>0){const chip=mark(el('span','stchip'),'stchip',true);chip.append(icon('flame'),document.createTextNode(`${days}-day streak`));top.append(chip)}
+ if(days>0){const chip=mark(el('span','stchip'),'stchip',true);chip.append(use('i-flame'),document.createTextNode(`${days}-day streak`));top.append(chip)}
  box.append(top);
  const m=xp.next_streak_milestone;const ahead=m&&Number.isInteger(m.days)&&Number.isInteger(m.xp)&&m.days>days&&m.xp>0;
  const slots=ahead&&m.days<=10?m.days:7,first=ahead&&m.days<=10?1:Math.max(1,days-(xp.spin_available?5:6));
  const strip=el('div','days');strip.setAttribute('aria-hidden','true');
  for(let d=first;d<first+slots;d+=1){
   const on=d<=days,today=d===days+1&&xp.spin_available===true,goal=ahead&&d===m.days;
-  const cell=el('div',`dd${on?' on':''}${today?' today':''}${goal?' goal':''}`);const sq=el('i');if(on)sq.append(icon('flame'));
+  const cell=el('div',`dd${on?' on':''}${today?' today':''}${goal?' goal':''}`);const sq=el('i');if(on)sq.append(use('i-flame'));
   cell.append(sq,document.createTextNode(goal?`+${m.xp}`:String(d)));strip.append(cell);
  }
  box.append(strip);
  if(ahead)box.append(el('span','streak next',`Day ${m.days}: +${m.xp} XP streak bonus`));
  return box;
 }
+/** Marlin's wheel card around the cards' own wheel. The Spin button taps the wheel's hub, so the wheel spins its own way. */
+function spinCard(days){
+ const won=spinWon;const node=wheelNode(won);if(!node)return null;
+ const c=card('wheel-card spin','Daily spin',Number.isInteger(days)&&days>0?`Day ${days}`:null);mark(c,'spin');
+ const wc=el('div','wc');const side=el('div','wc-side');
+ if(won){
+  const b=button('yeet md wide spent',`+${won.xp_won} XP`,null,'i-wheel');b.disabled=true;b.dataset.role='spin';side.append(b);
+  const s=sliceFor(won);if(s.streak)side.append(el('div','next',`Includes a ${s.streak} XP streak bonus`));
+  const next=clock(won.next_spin_at);side.append(el('div','next',next?`Next spin after ${next}`:'One spin a day.'));
+ }else{
+  const b=button('yeet md wide run cta','Spin',()=>wheelBox?.querySelector('.wheel-hub')?.click(),'i-wheel');b.disabled=spinBusy||!canCall();b.dataset.role='spin';side.append(b);
+  side.append(el('div','next',spinBusy?'Spinning…':'One spin a day.'));
+ }
+ const snd=button('ghost xs',wheel.sound.on?'Sound on':'Sound off',()=>{wheel.sound.set(!wheel.sound.on);render()});snd.classList.add('sound');snd.setAttribute('aria-pressed',String(wheel.sound.on));side.append(snd);
+ wheel.setEnabled(!spinBusy);wc.append(node,side);c.append(wc);
+ return c;
+}
 function renderHome(h){
- const card=el('section','card home');const [label,tone]=READY[h.ready]??['Checking…','wait'];
- const top=mark(el('div','head'),'head',true);const logo=el('h1','logo');logo.append(el('span','sr','YEET'),brandMark('logo','wordmark'));
- top.append(logo,el('span',`status ${tone}`,label));card.append(top);
- const list=el('ul','rows');
- const base=mark(el('li','row'),'row:base');base.append(coinChip('USDC'));const bw=el('div','who');bw.append(el('span','sym','USDC on Base'),el('span','name',shortAddr(h.wallets?.base?.address)));base.append(bw);
- const bal=el('div','est end');bal.append(el('span','amt',money(h.wallets?.base?.usdc)??'—'));base.append(bal);list.append(base);
- const sol=mark(el('li','row'),'row:sol');sol.append(coinChip('SOL'));const sw=el('div','who');sw.append(el('span','sym','Solana wallet'),el('span','name',shortAddr(h.wallets?.solana?.address)));sol.append(sw);
- sol.append(el('div','est end muted','Coins land here'));list.append(sol);
- card.append(list);
- if(h.xp&&Number.isInteger(h.xp.total))card.append(streakBox(h.xp));
+ const c=card('home',null,null);const [label,tone]=READY[h.ready]??['Checking…','wait'];
+ const hd=mark(el('div','yc-h'),'head',true);const logo=el('h1','home-logo');logo.append(el('span','sr','YEET'),brandMark('logo','wordmark'));hd.append(logo,el('span',`meta stat ${tone}`,label));c.append(hd);
+ const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(h.wallets?.base?.usdc)??'—'),'usdc',true),el('span','next','USDC on Base'));c.append(tot);
+ const list=el('div','rows');
+ const base=mark(el('div','prow usdc'),'row:base');base.append(cv('USDC'));{const nm=el('div','nm');nm.append(el('div','tk','USDC on Base'));const v=el('div','vline');v.append(el('span','pct',shortAddr(h.wallets?.base?.address)));nm.append(v);base.append(nm,el('span'))}
+ const sol=mark(el('div','prow'),'row:sol');sol.append(cv('SOL'));{const nm=el('div','nm');nm.append(el('div','tk','Solana wallet'));const v=el('div','vline');v.append(el('span','pct',shortAddr(h.wallets?.solana?.address)));nm.append(v);sol.append(nm,el('span','next','Coins land here'))}
+ list.append(base,sol);list.style.marginBottom='12px';c.append(list);
+ if(h.xp&&Number.isInteger(h.xp.total))c.append(streakBox(h.xp));
  const fund=h.ready==='needs_funds'?fundUrl(h.fund_url):null;
- if(fund)card.append(fundButton(fund));
- let panel=null;
- if(h.xp&&Number.isInteger(h.xp.total)&&canWheel()&&(spinWon||spinBusy||(h.xp.spin_available&&canCall())))panel=spinPanel(h);
- if(panel){card.classList.add('wheel-card');card.append(panel)}else if(spinWon)card.append(xpChip(`+${spinWon.xp_won} XP from today’s spin`));
- if(h.xp&&h.xp.spin_available===false&&!spinWon&&canCall())recallSpin();
+ if(fund)c.append(fund);
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
- if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const c=el('span',`chip ${w.pct>=0?'up':'down'}`);c.append(coinChip(w.symbol,'mini'),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(c)}card.append(box)}
- if(note)card.append(noteLine(note));
- const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));card.append(say);
- return card;
+ if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const x=el('span',`chip ${w.pct>=0?'up':'dn'}`);x.append(cv(w.symbol),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(x)}c.append(box)}
+ if(note)c.append(noteLine(note));
+ const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));c.append(say);
+ let spin=null;
+ if(h.xp&&Number.isInteger(h.xp.total)&&canWheel()&&(spinWon||spinBusy||(h.xp.spin_available&&canCall())))spin=spinCard(h.xp.streak_days);
+ else if(spinWon)c.append(mark(el('p','ok-line',`+${spinWon.xp_won} XP from today’s spin`),'xp',true));
+ if(h.xp&&h.xp.spin_available===false&&!spinWon&&canCall())recallSpin();
+ if(!spin)return c;
+ const stack=el('div','stack');stack.append(c,spin);return stack;
 }
 function renderSpin(s){
- const card=el('section','card home');
- const panel=canWheel()?spinPanel(null):null;
- if(panel){card.classList.add('wheel-card');card.append(panel)}
- else{card.append(head('Daily spin',null,'spin'),el('p','big',`+${s.xp_won} XP`));const next=clock(s.next_spin_at);if(next)card.append(el('p','fine',`Next spin after ${next}`))}
- card.append(el('p','note',`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));
- return card;
+ const spin=canWheel()?spinCard(s.streak_days):null;
+ if(spin){spin.append(noteLine(`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));return spin}
+ const c=card('spin','Daily spin',`Day ${s.streak_days}`);c.append(el('p','spin-won',`+${s.xp_won} XP`));const next=clock(s.next_spin_at);if(next)c.append(el('p','next',`Next spin after ${next}`));
+ c.append(noteLine(`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));return c;
 }
 function renderPortfolio(d){
- const card=el('section','card portfolio');card.append(head('Your coins',money(d.total_usd)?`${money(d.total_usd)} total`:null,'coins'));
- const list=el('ul','rows');
- const base=mark(el('li','row'),'row:usdc');base.append(coinChip('USDC'));const bw=el('div','who');bw.append(el('span','sym','USDC'),el('span','name','On Base, ready to YEET'));base.append(bw);
- const bv=el('div','est end');bv.append(el('span','amt',money(d.base?.usdc)??'—'));base.append(bv);list.append(base);
+ const when=clock(d.priced_at);const c=card('portfolio','Your bag',when?`Prices ${when}`:'Live');
+ const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.total_usd)??'—'),'total',true));c.append(tot);
+ const list=el('div','rows');
+ const base=mark(el('div','prow usdc'),'row:usdc');base.append(cv('USDC'));{const nm=el('div','nm');nm.append(el('div','tk','USDC'));const v=el('div','vline');v.append(mark(el('span','val num',money(d.base?.usdc)??'—'),'val:usdc',true),el('span','pct','On Base'));nm.append(v);base.append(nm,el('span'))}
+ list.append(base);
  const rows=(Array.isArray(d.solana?.holdings)?d.solana.holdings:[]).filter(h=>safeSymbol(h?.symbol)).slice(0,25);
  rows.sort((a,b)=>(Number(b.usd)||0)-(Number(a.usd)||0));
  for(const h of rows){
-  const li=mark(el('li','row'),`row:${h.symbol}`);li.append(coinChip(h.symbol));
-  const who=el('div','who');who.append(el('span','sym',h.symbol));const n=coinName(h.symbol);if(n)who.append(el('span','name',n));li.append(who);
-  const est=el('div','est end');est.append(el('span','amt',amount(h.amount)??'—'),el('span','usd',money(h.usd)??'No price'));li.append(est);
+  const r=mark(el('div','prow'),`row:${h.symbol}`);r.append(cv(h.symbol));
+  const nm=el('div','nm');nm.append(el('div','tk',h.symbol));const v=el('div','vline');v.append(mark(el('span','val num',money(h.usd)??'—'),`val:${h.symbol}`,true),el('span','pct',amount(h.amount)??'—'));nm.append(v);r.append(nm);
+  const acts=el('div','acts');
   if(canCall()){
-   // Two actions per coin, side by side: YEET more buys it again, SKEET sells it.
-   const pair=el('div','pair');
-   const more=button('yeet small','YEET more',null);more.onclick=()=>yeetMore(h.symbol,more);more.setAttribute('aria-label',`YEET more ${h.symbol}`);
-   const sell=button('skeet small','SKEET',null);sell.onclick=()=>skeet(h.symbol,sell);sell.setAttribute('aria-label',`SKEET ${h.symbol}`);
-   pair.append(more,sell);li.append(pair);
+   const more=button('yeet xs','YEET more',null,'i-bolt');more.onclick=()=>yeetMore(h.symbol,more);more.setAttribute('aria-label',`YEET more ${h.symbol}`);
+   const sell=button('skeet xs','SKEET',null,'i-target');sell.onclick=()=>skeet(h.symbol,sell);sell.setAttribute('aria-label',`SKEET ${h.symbol}`);
+   acts.append(more,sell);
   }
-  list.append(li);
+  r.append(acts);list.append(r);
  }
- card.append(list);
- if(!rows.length)card.append(el('p','note','No coins yet. Type @yeet me a win in the chat.'));
+ c.append(list);
+ if(!rows.length)c.append(noteLine('No coins yet. Type @yeet me a win in the chat.'));
  const scene=shareScene();
- if(scene){const acts=mark(el('div','actions'),'actions');acts.append(shareButton());card.append(acts);if(shareOpen)card.append(sharePanel(scene))}
- if(note)card.append(noteLine(note));
- const when=clock(d.priced_at);if(when)card.append(el('p','fine',`Prices as of ${when}`));
- return card;
+ if(scene){const acts=mark(el('div','acts-row'),'actions');acts.append(shareButton());c.append(acts);if(shareOpen)c.append(sharePanel(scene))}
+ if(note)c.append(noteLine(note));
+ return c;
 }
 function renderLeaderboard(d){
- const card=el('section','card leaderboard');card.append(head('Leaderboard','XP'));
+ const c=el('section','yc leaderboard');
+ const hd=mark(el('div','yc-h'),'head',true);const crown=use('i-crown');crown.style.cssText='width:24px;height:24px;color:var(--ember)';hd.append(crown,el('span','tt','Leaderboard'),el('span','meta','XP'));c.append(hd);
  const list=el('ol','lb');
  (Array.isArray(d.rows)?d.rows:[]).slice(0,50).forEach((r,i)=>{
-  const top=Number.isInteger(r.rank)&&r.rank<=3;
-  const li=mark(el('li',top?'lr top':'lr'),`lr:${i}`);const av=el('span',`av${i%6?` g${i%6}`:''}`);av.setAttribute('aria-hidden','true');if(r.rank===1)av.append(icon('crown'));
-  li.append(el('span','rk',Number.isInteger(r.rank)?String(r.rank):'—'),av,el('span','nm',typeof r.name==='string'?r.name.slice(0,32):'—'),el('span','pts',Number.isInteger(r.xp)?`${r.xp.toLocaleString('en-US')} XP`:'—'));list.append(li);
+  const name=typeof r.name==='string'?r.name.slice(0,32):'—';
+  const li=mark(el('li','stag'),`lr:${i}`);const av=el('span','av ltr',name.slice(0,1).toUpperCase());av.style.background=coinFill(name);av.setAttribute('aria-hidden','true');
+  const xp=el('span','xp num',Number.isInteger(r.xp)?r.xp.toLocaleString('en-US'):'—');if(Number.isInteger(r.xp))xp.dataset.countTo=String(r.xp);
+  li.append(el('span','rk',Number.isInteger(r.rank)?String(r.rank):'—'),av,el('span','hn',name),xp);list.append(li);
  });
- card.append(list);
- const me=d.me||{};const mine=mark(el('div','lb'),'me');
- const row=el('div','lr me');const av=el('span','av');av.setAttribute('aria-hidden','true');av.append(icon('bolt'));
- row.append(el('span','rk',Number.isInteger(me.rank)?String(me.rank):'—'),av,el('span','nm',Number.isInteger(me.rank)?'You':'You · not ranked yet'),el('span','pts',`${Number.isInteger(me.xp)?me.xp.toLocaleString('en-US'):0} XP`));
- const gap=el('div','gap','· · ·');gap.setAttribute('aria-hidden','true');mine.append(gap,row);card.append(mine);
- return card;
+ const me=d.me||{};
+ const li=mark(el('li','me stag'),'me');const av=el('span','av');av.append(use('c-volt'));
+ const xp=el('span','xp num',Number.isInteger(me.xp)?me.xp.toLocaleString('en-US'):'0');if(Number.isInteger(me.xp))xp.dataset.countTo=String(me.xp);
+ li.append(el('span','rk',Number.isInteger(me.rank)?String(me.rank):'—'),av,el('span','hn',Number.isInteger(me.rank)?'you':'you · not ranked yet'),xp);list.append(li);
+ c.append(list);
+ return c;
 }
 const REFRESHABLE=new Set(['REQUOTE_REQUIRED','CONFIRMATION_REQUIRED','COST_TOO_HIGH','TEMPORARILY_UNAVAILABLE']);
 function renderError(d,proposal_id){
  const code=typeof d?.error==='string'&&Object.hasOwn(ERRORS,d.error)?d.error:'TEMPORARILY_UNAVAILABLE';const [title,body,retryable]=ERRORS[code];
- const card=el('section','card problem');card.dataset.code=code;card.setAttribute('role','alert');
- card.append(display('h1',title),el('p',null,body));
+ const c=card('problem',title,null);c.dataset.code=code;c.setAttribute('role','alert');
+ c.append(el('p','msg',body));
  const fund=code==='BALANCE_LOW'?fundUrl(d.fund_url):null;
- if(fund)card.append(fundButton(fund));
+ if(fund)c.append(fund);
  const pid=proposal_id||state.proposal_id;
- if(retryable&&REFRESHABLE.has(code)&&pid&&canCall())card.append(button('quiet','Refresh quote',()=>refresh(pid)));
- if(note)card.append(noteLine(note));
- return card;
+ if(retryable&&REFRESHABLE.has(code)&&pid&&canCall()){const box=el('div','acts-row');box.append(button('ghost sm','Refresh quote',()=>refresh(pid)));c.append(box)}
+ if(note)c.append(noteLine(note));
+ return c;
 }
-// ---- Render: every card enters with an animation, changed parts tick, and what leaves fades out ------------------
-const clockS=()=>(((window.performance?.now?.()??0)/1000)%3600).toFixed(2);
-const STARS=[[14,50,9,5.2,-1.4,'#FFFFFF'],[46,45,7,4.4,-3.1,'#FFE03A'],[70,55,8,6.1,-.6,'#FFFFFF'],[92,48,7,5.6,-4.2,'#FFFFFF']];
-/** Adds the card's trim (stars, the light on the top edge) and numbers its parts for the staggered entrance. */
-function dress(card){
- const stars=el('div','stars');stars.setAttribute('aria-hidden','true');
- for(const [x,y,s,t,dl,c] of STARS){const i=el('i','tw');i.style.cssText=`--x:${x}%;--y:${y}%;--s:${s}px;--t:${t}s;--dl:${dl}s;--c:${c}`;stars.append(i)}
- const edge=el('div','edge-line');edge.setAttribute('aria-hidden','true');
- let i=0;for(const child of [...card.children]){child.style.setProperty('--i',String(i));i+=1;
-  if(child.matches('.rows,.lb')){let j=0;for(const li of child.children){li.style.setProperty('--i',String(i-1));li.style.setProperty('--j',String(j));j+=1}i+=Math.min(j,4)}}
- card.prepend(stars,edge);
-}
-function fadeOut(node,frames,after){
- let a=null;try{a=node.animate(frames,{duration:260,easing:'cubic-bezier(.6,0,.9,.4)',fill:'forwards'})}catch{/* no animation here */}
- const done=()=>{node.remove();after?.()};
- if(a&&typeof a.finished?.then==='function')a.finished.then(done,done);else done();
-}
-/** A copy of something that just left the card, to animate out. Never a live control: no roles, keys, ids or focus. */
+// ---- Render: a new card arrives from the left, then up (Marlin); numbers that change pulse; XP counts up ---------
 function copyOf(node,cls){
- const g=node.cloneNode(true);g.classList.remove('enter','in','tick');g.classList.add(cls);g.setAttribute('aria-hidden','true');g.inert=true;
+ const g=node.cloneNode(true);g.classList.remove('in');g.classList.add(cls);g.setAttribute('aria-hidden','true');g.inert=true;
  for(const n of [g,...g.querySelectorAll('[data-role],[data-k],[id]')]){n.removeAttribute('data-role');n.removeAttribute('data-k');n.removeAttribute('id')}
  return g;
 }
-function leavers(old,card){
- const keep=new Set([...card.querySelectorAll('[data-k]')].map(n=>n.dataset.k));
- for(const o of old.querySelectorAll('[data-k]')){
-  if(keep.has(o.dataset.k))continue;
-  const parent=o.parentElement,target=parent===old?card:parent?.matches?.('.rows')&&parent.parentElement===old?card.querySelector('.rows'):null;
-  const h=o.getBoundingClientRect().height;if(!target||!(h>0))continue;
-  let next=o.nextElementSibling,before=null;
-  while(next&&!before){if(next.dataset?.k&&keep.has(next.dataset.k))before=[...target.children].find(n=>n.dataset.k===next.dataset.k)??null;next=next.nextElementSibling}
-  const g=copyOf(o,'going');g.style.minHeight='0';target.insertBefore(g,before);
-  const gap=parseFloat(window.getComputedStyle(target).rowGap)||0;
-  fadeOut(g,[{opacity:1,height:`${h}px`,marginBottom:'0px'},{opacity:0,height:'0px',marginBottom:`${-gap}px`,paddingTop:'0px',paddingBottom:'0px'}],reportHeight);
- }
+function fadeOut(node,frames,after){
+ let a=null;try{a=node.animate(frames,{duration:340,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'})}catch{/* no animation here */}
+ const done=()=>{node.remove();after?.()};
+ if(a&&typeof a.finished?.then==='function')a.finished.then(done,done);else done();
 }
+function entrance(node){
+ // Leaderboard rows: Marlin's stagger, then each count runs up. The YEETED card's XP counts up too.
+ node.querySelectorAll('.stag').forEach((li,i)=>{try{li.animate([{opacity:0,transform:'translate(-60px,16px)'},{opacity:1,transform:'translate(0,16px)',offset:.55},{opacity:1,transform:'none'}],{duration:800,delay:300+i*70,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'})}catch{/* no animation here */}});
+ node.querySelectorAll('[data-count-to]').forEach((n,i)=>{const to=Number(n.dataset.countTo);const pre=n.textContent.startsWith('+')?'+':'';window.setTimeout(()=>windup(n,to,{pre,dur:900}),500+i*70)});
+}
+let lockTimer=null;
 function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
- if(kind==='waiting')node=el('p','waiting',WAITING[VIEW]??'Loading…');
+ if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
   node=current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
  if(kind!=='basket')basketUi=null;
- const old=[...root.children].find(c=>!c.classList.contains('ghost'))??null;
- const ghosts=[...root.children].filter(c=>c.classList.contains('ghost'));
+ const old=[...root.children].find(c=>!c.classList.contains('outgoing'))??null;
+ const ghosts=[...root.children].filter(c=>c.classList.contains('outgoing'));
  const moving=!REDUCED&&!!old&&old.getBoundingClientRect().height>0;
  const keys=new Map([...node.querySelectorAll('[data-k]')].map(n=>[n.dataset.k,n.textContent]));
- signWords(node);root.style.setProperty('--clk',clockS());
- if(node.matches('.card'))dress(node);
- if(kind!==lastKind){
-  node.classList.add('enter');
-  if(moving){const g=copyOf(old,'ghost');ghosts.push(g);fadeOut(g,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX(16px) skewX(-4deg)'}])}
+ const cards=node.matches('.yc')?[node]:[...node.children].filter(n=>n.matches('.yc'));
+ const entering=kind!==lastKind;
+ if(entering){
+  cards.forEach((c,i)=>{c.classList.add('ar','in');c.style.setProperty('--d',`${i*85}ms`)});
+  if(moving){const g=copyOf(old,'outgoing');ghosts.push(g);fadeOut(g,[{opacity:1,transform:'none'},{opacity:0,transform:'translate3d(56px,-16px,0)'}])}
  }else{
-  for(const n of node.querySelectorAll('[data-k]')){const k=n.dataset.k;if(!prevKeys.has(k))n.classList.add('in');else if(n.dataset.t&&prevKeys.get(k)!==n.textContent)n.classList.add('tick')}
-  if(moving)leavers(old,node);
+  cards.forEach(c=>c.classList.add('ar','shown'));
+  for(const n of node.querySelectorAll('.num[data-k]')){const k=n.dataset.k;if(prevKeys.has(k)&&prevKeys.get(k)!==n.textContent){const a=numIn(prevKeys.get(k)),b=numIn(n.textContent);pulse(n,Number.isFinite(a)&&Number.isFinite(b)?Math.sign(b-a):0)}}
  }
  lastKind=kind;prevKeys=keys;
  root.replaceChildren(node,...ghosts);reportHeight();
+ if(entering)entrance(node);
  if(wheel&&wheelBox?.isConnected)wheel.relayout();
+ window.clearInterval(lockTimer);lockTimer=null;
+ if(basketUi?.lock)lockTimer=window.setInterval(()=>{if(!basketUi?.lock?.s.isConnected){window.clearInterval(lockTimer);return}paintLock(basketUi.lock)},1000);
  if(shareOpen&&moving){const p=node.querySelector('.share-panel');p?.scrollIntoView?.({block:'nearest',behavior:'smooth'})}
 }
+
 
 // ---- Wiring ------------------------------------------------------------------------------------
 window.addEventListener('message',event=>{
@@ -887,19 +893,22 @@ window.addEventListener('message',event=>{
  if(msg.method==='ping'&&has(msg,'id'))window.parent.postMessage({jsonrpc:'2.0',id:msg.id,result:{}},'*');
  if(msg.method==='ui/notifications/tool-result'){const p=msg.params||{};receive(p.structuredContent,p._meta,p.isError===true,p)}
  if(msg.method==='ui/notifications/host-context-changed'&&msg.params?.safeAreaInsets)applyInsets(msg.params.safeAreaInsets);
+ if(msg.method==='ui/notifications/host-context-changed'&&has(msg.params,'theme'))applyTheme(msg.params.theme);
  if(msg.method==='ui/notifications/tool-cancelled'&&!current){lastKind='cancelled';root.replaceChildren(el('p','note','Cancelled.'));reportHeight()}
 });
 window.addEventListener('openai:set_globals',event=>{
- const g=event.detail?.globals;if(!g)return;if(g.safeArea)applyInsets(g.safeArea.insets);
+ const g=event.detail?.globals;if(!g)return;if(g.safeArea)applyInsets(g.safeArea.insets);if(has(g,'theme'))applyTheme(g.theme);
  if(has(g,'toolOutput'))receive(g.toolOutput,g.toolResponseMetadata??window.openai?.toolResponseMetadata,false);
 });
 if(typeof window.ResizeObserver==='function')new window.ResizeObserver(reportHeight).observe(root);
+applyTheme(window.openai?.theme);
 if(window.openai){if(window.openai.safeArea)applyInsets(window.openai.safeArea.insets);if(window.openai.toolOutput!==undefined&&window.openai.toolOutput!==null)receive(window.openai.toolOutput,window.openai.toolResponseMetadata,false)}
 if(!current&&state.trade_id&&VIEW==='receipt'&&canCall()){current={kind:'receipt',data:{trade_id:state.trade_id,status:'submitted',legs:[]}};poll(0)}
 render();
 if(window.parent!==window)request('ui/initialize',{appInfo:{name:'YEET',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline']},protocolVersion:'2026-01-26'}).then(r=>{
  host.ready=true;const caps=r?.hostCapabilities;host.canOpen=!!caps?.openLinks;host.canCallTools=!!caps?.serverTools;
  if(r?.hostContext?.safeAreaInsets)applyInsets(r.hostContext.safeAreaInsets);
+ if(has(r?.hostContext,'theme'))applyTheme(r.hostContext.theme);
  notify('ui/notifications/initialized');lastHeight=-1;
  if(current?.kind==='receipt'&&!FINAL.has(current.data.status))poll(POLL_MS);
  render();

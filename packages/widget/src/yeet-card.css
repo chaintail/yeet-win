@@ -1,302 +1,332 @@
-/* YEET cards. Colours, type and motion come from brand/tokens.css (index.mjs puts it in front of this file).
-   The parts are the brand's own, lifted from apps/landing/ui.css: living buttons, coin chips, the edge light,
-   streak days, leaderboard rows, the trade wire, the share picture. System fonts only, nothing loaded from the network.
-   Sizes are rem so a larger text size scales the card. Built for 320-480 px wide frames. */
-*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--ink-950)}
-body{margin:0;color:var(--text);background:linear-gradient(100deg,var(--ink-950) 30%,#0B0E3A 68%,#141A8A 135%);
- font:400 .9375rem/1.4 var(--font-body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-main{position:relative;padding:calc(.75rem + var(--host-top,0px)) calc(.75rem + var(--host-right,0px)) calc(.75rem + var(--host-bottom,0px)) calc(.75rem + var(--host-left,0px))}
+/* YEET cards: the ChatGPT components of the round-3 Marlin entry (yeet-brand-entries/yeet-brand3-marlin, "In ChatGPT"),
+   ported verbatim: tokens, sizes, spacing and colours are Marlin's. Changes, all for scroll performance inside the chat
+   (docs: scroll-jank review 2026-11-13): the border run, the glow, the sheen and the shimmer play once on entrance or on
+   a press instead of forever; the trade wire moves by transform; no @property loop, no backdrop-filter.
+   The theme follows the host: body.gpt[data-theme] is set from window.openai.theme or the MCP Apps host context.
+   Fonts are Bricolage Grotesque and Geist Mono, subset and inlined (src/fonts.css); nothing loads from the network. */
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{
+  --night:#09071C; --night-2:#131032; --night-3:#1D1947; --night-4:#2A2560;
+  --volt:#E5FF3C; --volt-2:#CFEA1F;
+  --ultra:#6A48FF; --ultra-2:#8E77FF; --ultra-3:#4A2BE0;
+  --cloud:#F4F2FF; --cloud-2:#E6E2FA; --cloud-3:#D3CDF2;
+  --mint:#2EF0A6; --rose:#FF5C8A; --ember:#FF8A3D;
+  --fog:#9C98C8; --slate:#5F5A8C;
+  --ease-out:cubic-bezier(.16,1,.3,1); --ease-in:cubic-bezier(.5,0,.75,0); --spring:cubic-bezier(.34,1.56,.64,1);
+  --ax:-60px; --ay:24px;
+  --disp:'Bricolage Grotesque',ui-sans-serif,system-ui,sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:clip}
+body{margin:0;font-size:17px;line-height:1.45;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{font:inherit;color:inherit}
+a{color:inherit}
+svg{display:block}
 p{margin:0}
-h1,h2{margin:0}
 ul,ol{list-style:none;margin:0;padding:0}
-button,input{font:inherit;color:inherit}
-button{-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:3px solid var(--yellow);outline-offset:2px;border-radius:8px}
-::selection{background:var(--yellow);color:var(--ink)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+/* The card's frame in the chat: the host's own background around Marlin's card. */
+main{position:relative;padding:calc(2px + var(--host-top,0px)) calc(2px + var(--host-right,0px)) calc(20px + var(--host-bottom,0px)) calc(2px + var(--host-left,0px))}
 
-/* ---------- the card: a soft panel on the ground, a line of light on its top edge, a few stars ---------- */
-.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:.875rem;display:flex;flex-direction:column;gap:.75rem;min-width:0}
-.card>*{position:relative}
-.card>.edge-line{position:absolute;inset:-1px -1px auto -1px;height:var(--r-card);border-radius:var(--r-card) var(--r-card) 0 0;overflow:hidden;pointer-events:none}
-.edge-line::before{content:"";position:absolute;left:0;top:0;height:1.5px;width:40%;background:linear-gradient(90deg,transparent,var(--el,rgba(255,224,58,.85)),transparent);animation:edge var(--dur-edge) linear infinite;animation-delay:calc(var(--clk,0)*-1s)}
-@keyframes edge{0%{transform:translateX(-100%)}55%,100%{transform:translateX(260%)}}
-.card>.stars{position:absolute;top:0;right:1rem;left:auto;width:30%;height:.875rem;pointer-events:none;overflow:hidden}
-/* The stars live in the top edge of the card, above the first line, so they never sit on text or a control. */
-.tw{position:absolute;left:var(--x);top:var(--y);width:var(--s,8px);height:var(--s,8px);margin:calc(var(--s,8px)/-2) 0 0 calc(var(--s,8px)/-2);opacity:0;animation:twinkle var(--t,4s) ease-in-out infinite;animation-delay:calc(var(--clk,0)*-1s + var(--dl,0s))}
-.tw::before{content:"";position:absolute;inset:0;background:var(--c,#fff);clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
-@keyframes twinkle{0%,64%,100%{opacity:0;transform:scale(.3) rotate(0)}76%{opacity:.9;transform:scale(1) rotate(12deg)}88%{opacity:.4;transform:scale(.7) rotate(18deg)}}
-.problem>.stars{display:none}
+/* ---------- motion primitives (Marlin) ---------- */
+@keyframes arrive{
+  0%{opacity:0;transform:translate3d(var(--ax),var(--ay),0);animation-timing-function:cubic-bezier(.12,.8,.3,1)}
+  56%{opacity:1;transform:translate3d(0,var(--ay),0);animation-timing-function:cubic-bezier(.3,1.5,.5,1)}
+  100%{opacity:1;transform:none}
+}
+@keyframes leave{to{opacity:0;transform:translate3d(56px,-16px,0)}}
+@keyframes shim{0%{background-position:100% 0}100%{background-position:0% 0}}
+@keyframes spinA{to{--a:360deg}}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes flick{0%,86%,100%{opacity:1;transform:none}88%{opacity:.35;transform:scale(.9) rotate(-6deg)}90%{opacity:1;transform:scale(1.18) rotate(4deg)}92%{opacity:.5}94%{opacity:1;transform:scale(1.05)}}
+@keyframes aim{0%,80%,100%{transform:rotate(0)}88%{transform:rotate(90deg) scale(1.12)}94%{transform:rotate(80deg)}}
+@keyframes sheen{0%{background-position:160% 0}100%{background-position:-60% 0}}
+@keyframes glowY{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -.14em 0 rgba(0,0,0,.14),0 .5em 1.6em -.5em rgba(229,255,60,.55)}50%{box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -.14em 0 rgba(0,0,0,.14),0 .6em 2.4em -.3em rgba(229,255,60,.85)}}
+@keyframes glowU{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 -.14em 0 rgba(0,0,0,.22),0 .5em 1.6em -.5em rgba(106,72,255,.6)}50%{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 -.14em 0 rgba(0,0,0,.22),0 .6em 2.4em -.3em rgba(142,119,255,.95)}}
+@keyframes pu{0%{transform:scale(1)}30%{transform:scale(1.16);color:var(--mint);text-shadow:0 0 18px rgba(46,240,166,.6)}100%{transform:scale(1)}}
+@keyframes pd{0%{transform:scale(1)}30%{transform:scale(1.16);color:var(--rose);text-shadow:0 0 18px rgba(255,92,138,.55)}100%{transform:scale(1)}}
+@keyframes pz{0%{transform:scale(1)}30%{transform:scale(1.14);text-shadow:0 0 16px currentColor}100%{transform:scale(1)}}
+@keyframes land{0%{transform:scale(1.42);filter:brightness(1.6)}45%{transform:scale(.94)}72%{transform:scale(1.05)}100%{transform:scale(1);filter:none}}
+@keyframes wind{0%{transform:scale(.82) rotate(-2deg)}50%{transform:scale(.9) rotate(2deg)}100%{transform:scale(.97) rotate(-1deg)}}
+@keyframes chg{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes popin{0%{transform:scale(0)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes runOnce{0%{opacity:1}80%{opacity:1}100%{opacity:0}}
 
-/* ---------- enter and leave: parts slide in from the left with a lean, one after the other ---------- */
-.card.enter>*:not(.edge-line):not(.stars){animation:rise var(--dur-in) var(--ease-out) both;animation-delay:calc(var(--i,0)*var(--stagger))}
-.card.enter .rows>li,.card.enter .lb>*{animation:rise var(--dur-in) var(--ease-out) both;animation-delay:calc((var(--i,0) + var(--j,0))*var(--stagger))}
-@keyframes rise{from{opacity:0;transform:translateX(-14px) skewX(-5deg);filter:blur(3px)}}
-.in{animation:pop .42s var(--ease-out) both}
-@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
-.tick{animation:tick .36s var(--ease-out) both}
-@keyframes tick{from{opacity:.25;transform:translateY(3px)}}
-.ghost{position:absolute;left:calc(.75rem + var(--host-left,0px));right:calc(.75rem + var(--host-right,0px));top:calc(.75rem + var(--host-top,0px));pointer-events:none;z-index:2}
-.going{pointer-events:none;overflow:hidden}
+.ar{opacity:0}
+.ar.in{animation:arrive .95s var(--d,0ms) both}
+.pu{animation:pu .7s var(--ease-out)}
+.pd{animation:pd .7s var(--ease-out)}
+.pz{animation:pz .6s var(--ease-out)}
+.num{display:inline-block;transform-origin:50% 60%}
+.winding{animation:wind .14s linear infinite alternate}
+.land{animation:land .75s var(--ease-out)}
 
-/* ---------- head: the mark, a display heading, a short line on the right ---------- */
-.head{display:flex;align-items:center;justify-content:space-between;gap:.5rem .625rem;flex-wrap:wrap;min-height:1.75rem}
-.head .title{display:flex;align-items:center;gap:.5rem;min-width:0}
-.head .mark{width:1.375rem;height:1.375rem;flex:none;color:var(--yellow)}
-.head .mark path{fill:currentColor}
-.head .sub{color:var(--muted);font:600 .8125rem/1.2 var(--font-mono);white-space:nowrap}
-.display{font:italic 900 1.3125rem/1 var(--font-display);letter-spacing:-.035em;color:#fff}
-.display .set{display:flex;flex-wrap:wrap;gap:.1em .26em}
-.yw{display:flex;line-height:0}
-.yw svg{display:block;height:1em;overflow:visible}
-.yw path{fill:currentColor}
-.yw.em{color:var(--yellow)}
-/* The mark after the word: the bolt after YEET, the target after SKEET, in the colour of the word. */
-.sw{white-space:nowrap}
-.wm{display:inline-block;width:.9em;height:.9em;margin-left:.14em;vertical-align:-.12em;flex:none}
-.yw{align-items:center}
-.yw>.wm{width:.82em;height:.82em;margin-left:.08em}
-.logo{display:block;line-height:0}
-.logo svg{display:block;height:1.5rem;width:auto}
-.logo path{fill:#fff}
-.waiting{color:var(--muted);padding:.75rem .25rem;display:flex;align-items:center;gap:.75rem}
-.waiting::after{content:"";flex:1;height:2px;min-width:2rem;background:repeating-linear-gradient(90deg,var(--yellow) 0 6px,transparent 6px 11px);background-size:22px 2px;animation:wire .9s linear infinite;opacity:.7}
-.note{color:var(--muted);font-size:.8125rem}
-.fine{color:var(--muted);font-size:.75rem;opacity:.85}
-.big{font:italic 900 2rem/1 var(--font-display);color:var(--yellow)}
-.mention{display:inline-block;padding:0 .375rem;border-radius:.375rem;background:rgba(255,224,58,.18);color:var(--yellow);font-weight:650}
+/* Shimmer on text: one pass on entrance. */
+.shim{background:linear-gradient(100deg,var(--s1,var(--fog)) 0 40%,var(--s2,#fff) 50%,var(--s1,var(--fog)) 60% 100%);background-size:300% 100%;background-position:0% 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim var(--sd,1.6s) ease-in-out .5s both}
 
-/* ---------- rows: coin chip, symbol over name, estimate, then the control ---------- */
-.rows{display:flex;flex-direction:column;gap:.375rem}
-.row{display:grid;grid-template-columns:2.5rem minmax(0,1fr) auto auto;align-items:center;gap:.375rem .5rem;background:rgba(6,7,28,.55);border:1px solid var(--line);border-radius:.875rem;padding:.5rem;min-height:3.5rem}
-.row .reason,.row .where{grid-column:2/-1;color:var(--muted);font-size:.75rem}
-.coin{width:2.5rem;height:2.5rem;border-radius:50%;display:grid;place-items:center;flex:none;font:italic 900 .71875rem/1 var(--font-display);letter-spacing:-.03em;color:var(--ink);border:2px solid var(--ink);background:var(--coin-1)}
-.coin.c2{background:var(--coin-2)}.coin.c3{background:var(--coin-3)}.coin.c4{background:var(--coin-4)}.coin.c5{background:var(--coin-5)}
-.coin.usd{background:#2775CA;color:#fff;font-size:1rem;font-style:normal}
-.coin.mini{width:1.5rem;height:1.5rem;font-size:.5rem;border-width:1.5px}
-.who{display:flex;flex-direction:column;min-width:0}
-.sym{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.name{color:var(--muted);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.share{color:var(--yellow);font-size:.75rem;font-weight:700;white-space:nowrap}
-/* A coin at 0 parts: dimmed and out of the trade; its stepper stays usable so it can come back. */
-.row.off>.coin,.row.off>.who,.row.off>.est{opacity:.45}
-.row.off .share{color:var(--muted);font-weight:400}
-.est{display:flex;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;font-size:.8125rem}
-.est .amt{font-weight:700}
-.est .usd,.est.muted{color:var(--muted);font-size:.75rem}
-.row>.est:last-child{grid-column:3/-1}
-/* Holdings: the two actions sit under the coin, side by side, YEET on the left. */
-.row>.pair{grid-column:1/-1}
+/* border run: a bright arc that travels the edge, once on entrance and once on a press */
+.run{position:relative}
+.run::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--rw,2.5px);pointer-events:none;z-index:2;opacity:0;
+  background:conic-gradient(from var(--a),transparent 0 200deg,var(--r1b,#fff) 300deg,var(--r2,var(--volt)) 336deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.in .run::before,.ar.in.run::before,.run.again::before{animation:spinA var(--rs,2.6s) linear .9s 1,runOnce var(--rs,2.6s) linear .9s 1}
+.run.again::before{animation-delay:0s}
 
-.stepper{display:flex;align-items:center;gap:.125rem;background:var(--ink-950);border:1px solid var(--line);border-radius:999px;padding:.125rem}
-.btn.step{width:2rem;height:2rem;min-height:0;border-radius:50%;background:rgba(255,255,255,.1);color:var(--text);font:800 1.125rem/1 var(--font-body);padding:0}
-.btn.step:not(:disabled):active{background:rgba(255,255,255,.22)}
-.btn.step:disabled{opacity:.35;cursor:default}
-.parts{min-width:1.5rem;text-align:center;font:italic 900 1rem/1 var(--font-display);color:var(--yellow)}
+/* ---------- buttons (Marlin) ---------- */
+.btn{--fs:20px;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.4em;height:2.15em;padding:0 .85em;border:0;border-radius:.52em;cursor:pointer;
+  font-family:var(--disp);font-weight:800;font-stretch:75%;font-size:var(--fs);line-height:1;letter-spacing:.03em;text-decoration:none;isolation:isolate;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;white-space:nowrap;
+  transition:transform .3s var(--spring),filter .2s,opacity .2s}
+.btn .bl{display:inline-flex;align-items:baseline;gap:.1em;position:relative;z-index:3}
+.btn .ic{width:.66em;height:.8em;flex:none;transform-origin:50% 60%}
+.btn::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:1;pointer-events:none;
+  background:linear-gradient(104deg,transparent 38%,rgba(255,255,255,.72) 49%,rgba(255,255,255,.0) 60%) no-repeat;background-size:260% 100%;background-position:160% 0;mix-blend-mode:soft-light}
+.in .btn::after,.ar.in .btn::after{animation:sheen 1.2s ease-in-out .7s 1}
+.btn:active{transform:scale(.94);transition-duration:.08s}
+.btn:focus-visible{outline:3px solid var(--yc-fg);outline-offset:4px}
+.yeet{background:var(--volt);color:var(--night);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -.14em 0 rgba(0,0,0,.14),0 .5em 1.6em -.5em rgba(229,255,60,.55);--r1b:#fff;--r2:var(--ultra);--rw:3px}
+.in .yeet,.ar.in .yeet{animation:glowY 2.8s ease-in-out .4s 1}
+.yeet::after{mix-blend-mode:normal;background-image:linear-gradient(104deg,transparent 38%,rgba(255,255,255,.75) 49%,transparent 60%)}
+.skeet{background:var(--ultra);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),inset 0 -.14em 0 rgba(0,0,0,.22),0 .5em 1.6em -.5em rgba(106,72,255,.6);--r1b:#fff;--r2:var(--volt);--rw:3px}
+.in .skeet,.ar.in .skeet{animation:glowU 2.8s ease-in-out .4s 1}
+.skeet::after{mix-blend-mode:normal;background-image:linear-gradient(104deg,transparent 38%,rgba(255,255,255,.38) 49%,transparent 60%)}
+/* The one call to action on a card keeps Marlin's beat and its icon's flick (transform and opacity only). */
+.btn.cta .bl{animation:beat 2.6s ease-in-out infinite}
+.btn.cta.yeet .ic{animation:flick 3.9s infinite}
+.btn.cta.skeet .ic{animation:aim 3.9s 1.2s infinite}
+.btn.lg{--fs:30px}.btn.md{--fs:24px}.btn.sm{--fs:17px;height:2.2em;border-radius:.6em}.btn.xs{--fs:14px;height:2.2em;padding:0 .8em;border-radius:.7em}
+.btn.wide{width:100%}
+.btn.ink{background:var(--night);color:var(--cloud);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);animation:none;letter-spacing:.01em}
+.btn.ink::after{mix-blend-mode:normal;background-image:linear-gradient(104deg,transparent 38%,rgba(255,255,255,.18) 49%,transparent 60%)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor;animation:none}
+.btn.ghost::after{display:none}
+.btn .chgbar{position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.55);transform-origin:0 50%;transform:scaleX(0);z-index:2;mix-blend-mode:overlay}
+.btn.charging .chgbar{animation:chg 1.3s cubic-bezier(.6,.05,.4,1) forwards}
+.btn.charging .ic{animation:flick .35s infinite}
+.btn.charging .bl{animation:beat .3s infinite}
+.btn[disabled]{cursor:default}
+.btn.spent{background:var(--night);color:var(--volt);animation:none;box-shadow:inset 0 0 0 1.5px rgba(229,255,60,.35)}
+.btn.spent::before{opacity:0}
+.btn.spent .bl,.btn.spent .ic,.btn.spent::after{animation:none}
+.btn.okb{background:var(--mint);color:#06291C;animation:none}
+.btn.okb::after{display:none}
+.gpt[data-theme=light] .yeet{box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 -.14em 0 rgba(0,0,0,.12),0 .4em 1em -.5em rgba(90,100,0,.45)}
+.gpt[data-theme=light] .in .yeet,.gpt[data-theme=light] .ar.in .yeet{animation:glowYL 2.8s ease-in-out .4s 1}
+@keyframes glowYL{0%,100%{box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 -.14em 0 rgba(0,0,0,.12),0 .4em 1em -.5em rgba(90,100,0,.45)}50%{box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),inset 0 -.14em 0 rgba(0,0,0,.12),0 .5em 1.4em -.4em rgba(106,72,255,.45)}}
+/* A button that can't act yet: still, dimmed. */
+.btn[disabled]:not(.spent):not(.okb):not(.charging):not(.signing){opacity:.42;filter:saturate(.55)}
+.btn[disabled] .bl,.btn[disabled]:not(.charging) .ic{animation:none}
+/* The wallet asks for the user's confirmation: the button holds, the bolt waits. */
+.btn.signing{background:var(--night);color:var(--volt);box-shadow:inset 0 0 0 1.5px var(--volt);animation:none}
+.btn.signing::after{display:none}
+.btn.signing .ic{animation:flick 1.3s infinite}
+.gpt[data-theme=light] .btn.signing,.gpt[data-theme=light] .btn.spent{background:var(--yc-raise);color:var(--ultra);box-shadow:inset 0 0 0 1.5px var(--ultra)}
 
-/* ---------- amount: a field and a slider for the USDC to spend ---------- */
-.amount{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.125rem .75rem;background:rgba(6,7,28,.55);border:1px solid var(--line);border-radius:.875rem;padding:.5rem .75rem .375rem .5rem}
-.amount .field{display:flex;align-items:center;gap:.375rem;height:2.5rem;padding:0 .625rem;border-radius:.625rem;background:rgba(255,255,255,.07);border:1px solid var(--line)}
-.amount .field:focus-within{border-color:var(--yellow)}
-.amount .field input{width:3.25rem;min-width:0;border:0;padding:0;background:none;color:#fff;font:800 1.0625rem/1 var(--font-mono);text-align:right;outline:0;-moz-appearance:textfield;appearance:textfield}
-.amount .field input::-webkit-outer-spin-button,.amount .field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.amount .field span{color:var(--muted);font:600 .75rem/1 var(--font-mono)}
-.amount .slide{display:flex;flex-direction:column;min-width:0}
-.amount input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:1.75rem;margin:0;background:transparent;cursor:pointer;--fill:50%}
-.amount input[type=range]::-webkit-slider-runnable-track{height:.5rem;border-radius:999px;background:linear-gradient(90deg,var(--yeet-deep),var(--yeet) var(--fill),rgba(255,255,255,.14) var(--fill))}
-.amount input[type=range]::-moz-range-track{height:.5rem;border-radius:999px;background:linear-gradient(90deg,var(--yeet-deep),var(--yeet) var(--fill),rgba(255,255,255,.14) var(--fill))}
-.amount input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1.5rem;height:1.5rem;margin-top:-.5rem;border-radius:50%;background:var(--yeet);border:2px solid var(--ink);box-shadow:0 0 0 3px rgba(34,226,122,.28);transition:transform var(--dur-press) var(--ease-out)}
-.amount input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border-radius:50%;background:var(--yeet);border:2px solid var(--ink);box-shadow:0 0 0 3px rgba(34,226,122,.28)}
-.amount input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}
-.amount input[type=range]:disabled{opacity:.45;cursor:default}
-.amount .ends{display:flex;justify-content:space-between;color:var(--muted);font:600 .6875rem/1 var(--font-mono);padding:0 .125rem}
+/* ---------- CHAT VIEW (Marlin): the host and card tokens, dark first ---------- */
+.gpt{--g-bg:#212121;--g-fg:#ECECEC;--g-mute:#A6A6A6;--g-bub:#303030;--g-line:rgba(255,255,255,.1);--g-side:#171717;
+  --yc-bg:#100D29;--yc-fg:#F4F2FF;--yc-mute:#9C98C8;--yc-line:rgba(255,255,255,.08);--yc-raise:#1A1640;--yc-btn:#252055;--yc-accent:var(--volt);--yc-ultra:var(--ultra-2);
+  background:var(--g-bg);color:var(--g-fg);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .4s,color .4s}
+.gpt[data-theme=light]{--g-bg:#FFFFFF;--g-fg:#0D0D0D;--g-mute:#6B6B6B;--g-bub:#F1F1F1;--g-line:#E5E5E5;--g-side:#F9F9F9;
+  --yc-bg:#FFFFFF;--yc-fg:#09071C;--yc-mute:#6A6690;--yc-line:#E7E3F6;--yc-raise:#F6F4FF;--yc-btn:#ECE8FF;--yc-accent:var(--ultra);--yc-ultra:var(--ultra)}
+html{background:#212121}
+html[data-theme=light]{background:#fff}
+.yc{position:relative;background:var(--yc-bg);color:var(--yc-fg);border-radius:24px;box-shadow:0 0 0 1px var(--yc-line),0 20px 50px -30px rgba(0,0,0,.6);padding:16px;font-family:var(--disp);transition:background .4s,color .4s,box-shadow .4s;max-width:560px}
+.yc + .yc{margin-top:12px}
+.yc-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.yc-h .tt{font-weight:800;font-stretch:75%;font-size:26px;line-height:1;letter-spacing:-.005em}
+.yc-h .meta{margin-left:auto;font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute);text-align:right}
+.yc-sub{margin:-6px 0 14px;font-size:15px;color:var(--yc-mute)}
+.amts{display:flex;gap:6px;margin-bottom:12px}
+.amts button{flex:1;height:38px;border:0;border-radius:12px;background:var(--yc-raise);color:var(--yc-fg);font:700 15px var(--mono);cursor:pointer;box-shadow:inset 0 0 0 1px var(--yc-line);transition:background .25s,color .25s,transform .3s var(--spring)}
+.amts button[aria-pressed=true]{background:var(--yc-fg);color:var(--yc-bg);transform:scale(1.04)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 10px 10px 10px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line);transition:opacity .3s,filter .3s}
+.row.zero{opacity:.45;filter:saturate(.3)}
+.row .cv{width:42px;height:42px}
+.row .cv svg{width:100%;height:100%}
+.row .nm{min-width:0}
+.row .tk{font-weight:800;font-stretch:75%;font-size:21px;line-height:1;letter-spacing:.01em}
+.row .sub{display:flex;gap:8px;margin-top:5px;font:600 13px var(--mono);color:var(--yc-mute);white-space:nowrap}
+.row .sub .pc{color:var(--yc-fg)}
+.stp{display:flex;align-items:center;gap:2px;background:var(--yc-bg);border-radius:14px;padding:3px;box-shadow:inset 0 0 0 1px var(--yc-line)}
+.stp button{width:36px;height:36px;border:0;border-radius:11px;background:var(--yc-btn);color:var(--yc-fg);display:grid;place-items:center;cursor:pointer;transition:transform .25s var(--spring),background .2s}
+.stp button:active{transform:scale(.86)}
+.stp button svg{width:14px;height:14px}
+.stp .v{width:26px;text-align:center;font:800 16px var(--mono)}
+.bsk-foot{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 12px;font:600 13px var(--mono);color:var(--yc-mute)}
+.bsk-foot b{color:var(--yc-fg);font-size:15px}
+.route{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:6px;padding:14px 12px;border-radius:18px;background:var(--yc-raise);margin-bottom:12px;box-shadow:inset 0 0 0 1px var(--yc-line)}
+.node{display:grid;justify-items:center;gap:6px;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--yc-mute);text-align:center}
+.node i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.node i svg{width:100%;height:100%}
+.node b{color:var(--yc-fg);font-size:12px}
+/* The wire: Marlin's round dashes; while a trade runs they travel by transform, not by stroke offset. */
+.wire{height:10px;overflow:hidden;position:relative}
+.wire i{position:absolute;left:-24px;right:0;top:3.5px;height:3px;border-radius:2px;background:radial-gradient(circle at 1.5px 1.5px,var(--yc-accent) 1.5px,transparent 1.6px) 0 0/12px 3px repeat-x}
+.route[data-state=run] .wire i{animation:wireRun .7s linear infinite}
+.route[data-state=done] .wire i{left:0;background:var(--mint)}
+.route[data-state=off] .wire i{opacity:.35}
+@keyframes wireRun{to{transform:translateX(24px)}}
+.kv{display:grid;gap:0;margin:0 0 14px}
+.kv div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 2px;border-bottom:1px solid var(--yc-line);font-size:15px}
+.kv div:last-child{border-bottom:0}
+.kv dt{color:var(--yc-mute)}
+.kv dd{margin:0;font:700 15px var(--mono);text-align:right}
+.gets{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.lock{display:flex;align-items:center;gap:8px;font:600 12.5px var(--mono);color:var(--yc-mute);margin:0 0 12px}
+.lock svg{width:20px;height:20px}
+.lock circle.p{stroke:var(--yc-accent)}
+.done-h{font-weight:800;font-stretch:75%;font-size:64px;line-height:.85;margin:4px 0 6px;letter-spacing:-.01em}
+.done-h .shim{--s1:var(--yc-fg);--s2:var(--volt);--sd:1.6s}
+.gpt[data-theme=light] .done-h .shim{--s2:var(--ultra)}
+.done-coins{display:flex;margin:12px 0 14px}
+.done-coins span{width:44px;height:44px;margin-right:-10px;border-radius:50%;box-shadow:0 0 0 3px var(--yc-bg);transform:scale(0)}
+.done-coins.go span{animation:popin .5s var(--spring) forwards}
+.done-coins span img,.done-coins span svg{width:100%;height:100%;border-radius:50%;display:block}
+.done-xp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;border-radius:18px;background:var(--night);color:var(--cloud);margin-bottom:12px}
+.xp-big{font:800 clamp(44px,12vw,58px)/1 var(--mono);color:var(--volt);letter-spacing:-.04em}
+.xp-big small{font-size:.42em;letter-spacing:0;margin-left:.15em}
+.done-xp .xp-big{font-size:44px}
+.done-xp .st{display:flex;align-items:center;gap:6px;font:700 13px var(--mono);color:var(--ember)}
+.done-xp .st svg{width:18px;height:18px}
+.bag-tot{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:-4px 0 14px}
+.bag-tot .v{font:800 40px/1 var(--mono);letter-spacing:-.04em}
+.chg{font:700 14px var(--mono);padding:4px 8px;border-radius:999px}
+.chg.up{color:#06291C;background:var(--mint)}
+.chg.dn{color:#fff;background:var(--rose)}
+.gpt[data-theme=light] .chg.up{background:#C9FBE6;color:#04724A}
+.prow{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line);overflow:hidden}
+.prow .tk{font-weight:800;font-stretch:75%;font-size:21px;line-height:1}
+.prow .vline{margin-top:5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.prow .val{font:800 17px var(--mono)}
+.prow .pct{font:700 12.5px var(--mono)}
+.prow .pct.up{color:var(--mint)}.prow .pct.dn{color:var(--rose)}
+.gpt[data-theme=light] .prow .pct.up{color:#05935F}
+.prow .conf{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px dashed var(--yc-line);font-size:14px;color:var(--yc-mute)}
+.prow .conf b{color:var(--yc-fg);font-family:var(--mono)}
+.prow.usdc .cv{border-radius:50%}
+.prow .acts{display:flex;gap:6px}
+.wc{display:grid;grid-template-columns:1fr;gap:12px}
+.wc-side{display:grid;gap:10px;align-content:center}
+@media (min-width:560px){.wc{grid-template-columns:240px 1fr;align-items:center}}
+.next{font:600 12.5px var(--mono);color:var(--yc-mute);text-align:center}
+.tabs{display:flex;gap:4px;padding:3px;border-radius:14px;background:var(--yc-raise);margin-bottom:12px;box-shadow:inset 0 0 0 1px var(--yc-line)}
+.tabs button{flex:1;border:0;background:none;height:36px;border-radius:11px;font:700 13px var(--disp);color:var(--yc-mute);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--yc-fg);color:var(--yc-bg)}
+.lb{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lb li{display:grid;grid-template-columns:28px 34px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border-radius:14px}
+.lb li:nth-child(odd){background:var(--yc-raise)}
+.lb .rk{font:800 14px var(--mono);color:var(--yc-mute);text-align:center}
+.lb li:nth-child(1) .rk{color:var(--ember)}
+.lb .av{width:34px;height:34px}
+.lb .av svg{width:100%;height:100%}
+.lb .hn{font-weight:700;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .xp{font:800 15px var(--mono)}
+.lb li.me{background:var(--night)!important;color:var(--cloud);margin-top:8px;box-shadow:0 0 0 2px var(--volt)}
+.lb li.me .rk{color:var(--volt)}
+.lb li.me .xp{color:var(--volt)}
+.lb .mv{font:700 11px var(--mono);color:var(--mint);margin-left:6px}
+.fine{margin:12px 2px 0;font-size:12.5px;color:var(--yc-mute);display:flex;gap:6px;align-items:center}
+.fine svg{width:14px;height:14px}
+.ok-line{display:flex;align-items:center;gap:8px;margin-top:10px;font:700 14px var(--mono);color:var(--mint)}
+.ok-line svg{width:16px;height:16px}
 
-.totals{display:flex;flex-wrap:wrap;gap:.25rem .875rem;font-size:.8125rem;color:var(--muted)}
-.totals span:first-child{color:var(--text);font-weight:700}
-.cost.high{color:var(--yellow);font-weight:700}
-.chips{display:flex;flex-wrap:wrap;gap:.375rem}
-.chip{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;font-weight:700;padding:.1875rem .625rem .1875rem .25rem;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--muted)}
-.chip.plain{padding-left:.625rem}
-.chip.up{color:var(--up)}.chip.down{color:var(--down)}
-.inline-error{display:flex;flex-direction:column;gap:.125rem;font-size:.8125rem;padding:.5rem .625rem;border-radius:.75rem;background:rgba(255,77,141,.1);border:1px solid rgba(255,77,141,.4)}
-.inline-error strong{color:#fff}
-.inline-error span{color:var(--muted)}
+/* ---------- adapter: what the real cards carry beyond Marlin's components, in Marlin's own parts ---------- */
+.ar.shown{opacity:1}
+.outgoing{position:absolute;left:calc(2px + var(--host-left,0px));right:calc(2px + var(--host-right,0px));top:calc(2px + var(--host-top,0px));pointer-events:none;z-index:2}
+h1{margin:0}
+.cv{display:block;border-radius:50%;overflow:hidden;flex:none}
+.node i .cv,.done-coins span .cv{width:100%;height:100%}
+.prow .pct:not(.up):not(.dn){color:var(--yc-mute)}
+.btn.wait{opacity:.6;pointer-events:none}
+.wc-side .sound{justify-self:center}
+.kv.stale dd{opacity:.6}
+.cv img{display:block;width:100%;height:100%;border-radius:50%}
+.cv.nologo{display:grid;place-items:center;color:var(--night);font:800 18px var(--disp);font-stretch:75%}
+.node i.cvi{overflow:hidden}
+.node i.cvi img{width:100%;height:100%;border-radius:50%;display:block}
+.lb .av.ltr{border-radius:50%;display:grid;place-items:center;color:var(--night);font:800 16px var(--disp);font-stretch:75%}
+/* The amount you type: the fourth chip of the amount row. */
+.amts label{flex:1;display:flex;align-items:center;justify-content:center;gap:2px;height:38px;border-radius:12px;background:var(--yc-raise);color:var(--yc-fg);font:700 15px var(--mono);box-shadow:inset 0 0 0 1px var(--yc-line);transition:background .25s,color .25s,transform .3s var(--spring);cursor:text}
+.amts label input{all:unset;width:3.2em;min-width:0;text-align:left;font:700 15px var(--mono);color:inherit;-moz-appearance:textfield}
+.amts label input::-webkit-outer-spin-button,.amts label input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.amts label{position:relative}
+.amts label .hint{display:none;position:absolute;left:28px;top:0;bottom:0;align-items:center;pointer-events:none;color:var(--yc-mute)}
+.amts label.empty:not(:focus-within) .hint{display:flex}
+.amts label.on{background:var(--yc-fg);color:var(--yc-bg);transform:scale(1.04)}
+.amts label:focus-within{box-shadow:inset 0 0 0 2px var(--yc-accent)}
+.amts button:disabled,.amts label:has(input:disabled){opacity:.5;cursor:default}
+.stp button:disabled{opacity:.35;cursor:default}
+.row .est{font:600 13px var(--mono);color:var(--yc-mute);text-align:right;white-space:nowrap}
+.row .est b{display:block;color:var(--yc-fg);font:800 15px var(--mono)}
+.row .where,.row .reason{grid-column:2/-1;margin-top:-4px;font:600 12px var(--mono);color:var(--yc-mute)}
+.row .links{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}
+.tx{font:700 12px var(--mono);color:var(--yc-fg);text-decoration:underline;text-decoration-color:var(--yc-line);text-underline-offset:3px}
+.stat{font:700 12px var(--mono);letter-spacing:.04em}
+.stat.ok{color:var(--mint)}.stat.wait{color:var(--yc-accent)}.stat.bad{color:var(--rose)}
+.gpt[data-theme=light] .stat.ok{color:#05935F}
+.yc-alert{display:grid;gap:2px;margin:0 0 12px;padding:12px 14px;border-radius:18px;background:rgba(255,92,138,.1);box-shadow:inset 0 0 0 1px rgba(255,92,138,.4);font-size:14px}
+.yc-alert strong{color:var(--yc-fg);font-weight:700}
+.yc-alert span{color:var(--yc-mute)}
+.acts-row{display:flex;gap:8px;margin-top:10px}
+.acts-row .btn{flex:1}
+.note{margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:700 13px var(--mono);padding:4px 10px 4px 4px;border-radius:999px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line);color:var(--yc-mute)}
+.chip.plain{padding-left:10px}
+.chip .cv{width:22px;height:22px}
+.chip.up{color:var(--mint)}.chip.dn{color:var(--rose)}
+.gpt[data-theme=light] .chip.up{color:#05935F}
+.problem .yc-h .tt{color:var(--rose)}
+.problem p.msg{font-size:15px;line-height:1.45;color:var(--yc-mute);margin:0 0 4px}
+.waiting{display:flex;align-items:center;gap:12px;font:600 13px var(--mono);color:var(--yc-mute);padding:14px 16px}
+.waiting::after{content:"";flex:1;height:3px;min-width:2rem;border-radius:2px;background:radial-gradient(circle at 1.5px 1.5px,var(--yc-accent) 1.5px,transparent 1.6px) 0 0/12px 3px repeat-x;opacity:.7}
+.home-logo{display:block;line-height:0;color:var(--yc-fg)}
+.home-logo svg{display:block;height:24px;width:auto}
+.home-logo path{fill:currentColor}
+.mention{color:var(--yc-ultra);font-weight:700}
 
-/* ---------- buttons: YEET green, SKEET pink, yellow for the brand's own calls ---------- */
-.actions{display:flex;gap:.5rem;align-items:stretch;flex-wrap:wrap}
-.btn{--f0:var(--yellow);--f1:var(--yellow-lift);--f2:#FFD41C;--gl:var(--glow-yellow);--rb:var(--yellow-deep);--ra:rgba(255,252,232,.95);
- position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:.5em;border:0;cursor:pointer;
- border-radius:var(--r-btn);color:var(--ink);font:italic 900 1.125rem/1 var(--font-display);letter-spacing:-.01em;text-decoration:none;white-space:nowrap;
- user-select:none;-webkit-user-select:none;background:var(--f0);transition:transform var(--dur-press) var(--ease-out),filter .2s,opacity .2s}
-.btn:not(:disabled):active{transform:translateY(2px) scale(.985)}
-.btn.yeet{--f0:var(--yeet);--f1:var(--yeet-lift);--f2:var(--yeet-deep);--gl:var(--glow-yeet);--rb:var(--yeet-deep);--ra:rgba(236,255,244,.95)}
-.btn.skeet{--f0:var(--skeet);--f1:var(--skeet-lift);--f2:var(--skeet-deep);--gl:var(--glow-skeet);--rb:var(--skeet-deep);--ra:rgba(255,232,242,.95)}
-.btn.primary{flex:1 1 10rem;min-height:3.5rem;padding:0 1.25rem;font-size:1.25rem}
-.btn.primary.fund{font-size:1.125rem}
-.btn svg.ico{width:1.05em;height:1.05em;flex:none}
-/* the living button: breathing glow, a light that runs the border now and then, a moving fill, a glint */
-.btn.zap{background:transparent}
-.btn>.fx{position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none}
-.fx>i{position:absolute;display:block;border-radius:inherit}
-.fx-glow{inset:-10px -6px -14px;border-radius:999px!important;background:radial-gradient(50% 50% at 50% 55%,var(--gl),transparent 100%);animation:breathe var(--dur-breathe) ease-in-out infinite;animation-delay:calc(var(--clk,0)*-1s)}
-.fx-ring{inset:0;overflow:hidden;background:var(--rb)}
-.fx-ring b{position:absolute;left:50%;top:50%;width:max(300%,260px);aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0 62%,var(--ra) 72%,#fff 75%,var(--ra) 78%,transparent 88%);transform:translate(-50%,-50%);animation:ringspin 6.4s var(--ease-glint) infinite;animation-delay:calc(var(--clk,0)*-1s)}
-.fx-fill{inset:2px;overflow:hidden;background:var(--f0);border-radius:calc(var(--r-btn) - 2px)!important}
-.fx-fill::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.55)}
-.fx-flow{position:absolute;top:0;bottom:0;left:0;width:300%;background:linear-gradient(90deg,var(--f0),var(--f1) 28%,var(--f0) 52%,var(--f2) 78%,var(--f0)) 0 0/33.3334% 100% repeat-x;animation:flow 6.5s linear infinite;animation-delay:calc(var(--clk,0)*-1s)}
-.fx-sheen{position:absolute;top:-30%;bottom:-30%;left:0;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);transform:translateX(-130%) skewX(-22deg);animation:sheen 4.6s var(--ease-glint) infinite;animation-delay:calc(var(--clk,0)*-1s)}
-.btn.skeet .fx-sheen{animation-name:sheen-back;animation-duration:5.4s}
-@keyframes breathe{0%,100%{opacity:.3;transform:scale(.97)}50%{opacity:.7;transform:scale(1.04)}}
-@keyframes ringspin{0%{transform:translate(-50%,-50%) rotate(0)}46%,100%{transform:translate(-50%,-50%) rotate(360deg)}}
-@keyframes flow{to{transform:translateX(-33.3333%)}}
-@keyframes sheen{0%,80%{transform:translateX(-130%) skewX(-22deg)}100%{transform:translateX(330%) skewX(-22deg)}}
-@keyframes sheen-back{0%,80%{transform:translateX(330%) skewX(-22deg)}100%{transform:translateX(-130%) skewX(-22deg)}}
-.btn.primary:disabled{opacity:.42;cursor:default;filter:saturate(.55)}
-.btn:disabled .fx-glow,.btn:disabled .fx-ring b,.btn:disabled .fx-sheen{display:none}
-.btn:disabled .fx-flow{animation:none}
-/* the word on YEET and SKEET: outlines between the narrow and the wide cut; on a YEET basket the width follows the amount */
-.btn .lbl{display:block;line-height:0}
-.btn .lbl svg{display:block;height:1.5rem;width:auto;overflow:visible}
-.btn .lbl path{fill:currentColor}
-.btn .lbl{display:flex;align-items:center;gap:.3rem}
-.btn .lbl>.wm{width:1.3rem;height:1.3rem;margin:0}
-/* two buttons, side by side, always */
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;width:100%}
-.btn.small{min-height:2.375rem;padding:0 .75rem;border-radius:.75rem;font-size:.875rem;background:linear-gradient(180deg,var(--f1) -60%,var(--f0) 45%,var(--f2) 160%);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.5)}
-.btn.small:disabled{opacity:.45;cursor:default}
-.btn.small.wait{animation:waitpulse 1s ease-in-out infinite}
-@keyframes waitpulse{50%{opacity:.6}}
-.btn.quiet{flex:0 1 auto;min-height:3.5rem;padding:0 1rem;background:transparent;border:1.5px solid var(--line-strong);color:var(--text);font:700 .9375rem/1 var(--font-body);letter-spacing:0}
-.btn.quiet:not(:disabled):active{background:rgba(255,255,255,.08)}
-.btn.quiet.small{min-height:2.25rem;padding:0 .75rem;font-size:.8125rem;box-shadow:none;border-radius:.75rem}
-.btn.quiet svg.ico{color:var(--yellow)}
-
-/* ---------- status, links, results ---------- */
-.status{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;font-weight:700}
-.status::before{content:"";width:.4375rem;height:.4375rem;border-radius:50%;background:currentColor;flex:none}
-.status.ok{color:var(--up)}.status.wait{color:var(--yellow)}.status.bad{color:var(--down)}
-.status.wait::before{animation:blinkdot 1.2s ease-in-out infinite}
-@keyframes blinkdot{50%{opacity:.25}}
-.head .status{padding:.25rem .625rem;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
-.links{display:flex;gap:.625rem;justify-content:flex-end}
-.tx{color:var(--text);font-size:.75rem;font-weight:700;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
-.tx:hover{text-decoration-color:var(--yellow)}
-.got{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:baseline;padding:.5rem .75rem;border-radius:.875rem;background:rgba(34,226,122,.08);border:1px solid rgba(34,226,122,.3)}
-.got .label{color:var(--muted);font-size:.8125rem;flex-basis:100%}
-.got strong{color:var(--yeet-lift)}
-.xp{display:inline-flex;align-items:center;gap:.3em;align-self:flex-start;background:var(--yellow);color:var(--ink);border-radius:var(--r-chip);padding:.25em .75em .25em .5em;font-weight:800;font-size:.8125rem}
-.xp svg{width:1em;height:1em;flex:none}
-.receipt[data-status=success] .display{color:var(--yeet)}
-.receipt[data-status=failed] .display,.receipt[data-status=refunded] .display{color:var(--down)}
-
-/* ---------- a trade in progress: dashes run along the wire, through NEAR Intents, to the wallet ---------- */
-.route{display:flex;align-items:center;justify-content:space-between;padding:.75rem;border-radius:.875rem;background:var(--ink-950);border:1px solid var(--line);color:#fff}
-.route .nd{display:flex;flex-direction:column;align-items:center;gap:.25rem;font:.625rem/1.2 var(--font-mono);color:var(--muted);text-align:center;min-width:3.25rem}
-.route .nd b{color:#fff;font-size:.75rem}
-.route .nd .ic{width:1.875rem;height:1.875rem;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.6875rem}
-.route .nd .ic svg{width:.875rem;height:.875rem}
-.route .nd .ic.coin{border-width:1.5px;font-size:.5625rem}
-.route .wire{flex:1;height:2px;margin:0 .375rem 1.5rem;min-width:.875rem;background:repeating-linear-gradient(90deg,var(--yeet) 0 6px,transparent 6px 11px);background-size:22px 2px;animation:wire .9s linear infinite;animation-delay:calc(var(--clk,0)*-1s)}
-.route[data-direction=skeet] .wire{background-image:repeating-linear-gradient(90deg,var(--skeet) 0 6px,transparent 6px 11px)}
-.route[data-state=run] .nd:nth-child(3) .ic{animation:pulseNode 1.8s ease-in-out infinite}
-.route[data-state=done] .wire{background:var(--yeet);animation:none}
-.route[data-state=part] .wire{animation:none;opacity:.7}
-.route[data-state=off] .wire{background:var(--line-strong);animation:none}
-@keyframes wire{to{background-position:22px 0}}
-@keyframes pulseNode{0%,100%{box-shadow:0 0 0 0 rgba(255,224,58,.5)}60%{box-shadow:0 0 0 7px rgba(255,224,58,0)}}
-
-/* ---------- XP and streak ---------- */
-.xpbox{display:flex;flex-direction:column;gap:.625rem;background:rgba(6,7,28,.55);border:1px solid var(--line);border-radius:.875rem;padding:.75rem}
-.xpbox .top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-.xpnum{font:italic 900 1.25rem/1 var(--font-display);color:var(--yellow)}
-.stchip{display:inline-flex;align-items:center;gap:.375rem;height:2rem;padding:0 .875rem 0 .5rem;border-radius:999px;background:rgba(255,224,58,.12);color:var(--yellow);font-weight:800;font-size:.8125rem;border:1px solid rgba(255,224,58,.35)}
-.stchip svg{width:1.125rem;height:1.125rem;transform-origin:50% 100%;animation:flame 1.7s ease-in-out infinite;animation-delay:calc(var(--clk,0)*-1s)}
-.days{display:flex;gap:.375rem}
-.days .dd{flex:1;display:flex;flex-direction:column;align-items:center;gap:.375rem;font:.625rem/1 var(--font-mono);color:var(--muted)}
-.days .dd i{width:100%;max-width:2.375rem;aspect-ratio:1;border-radius:.625rem;background:rgba(255,255,255,.06);display:grid;place-items:center;border:1px solid var(--line);font-style:normal}
-.days .dd.on i{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-.days .dd.today i{background:transparent;border:2px dashed var(--yellow);animation:today 2.4s ease-in-out infinite}
-.days .dd.goal{color:var(--yellow);font-weight:700}
-.days .dd i svg{width:1rem;height:1rem;transform-origin:50% 100%;animation:flame 1.7s ease-in-out infinite}
+/* ---------- XP and streak: the cards' own streak (flames and the dotted day ahead), on Marlin's surfaces ---------- */
+.xpbox{display:flex;flex-direction:column;gap:10px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line);border-radius:18px;padding:12px;margin:0 0 12px}
+.xpbox .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.xpnum{font:800 26px/1 var(--mono);letter-spacing:-.03em;color:var(--yc-accent)}
+.stchip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px 0 8px;border-radius:999px;background:rgba(255,138,61,.12);color:var(--ember);font:700 13px var(--mono);box-shadow:inset 0 0 0 1px rgba(255,138,61,.4)}
+.stchip svg{width:18px;height:18px;transform-origin:50% 100%;animation:flame 1.7s ease-in-out infinite}
+.days{display:flex;gap:6px}
+.days .dd{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 11px/1 var(--mono);color:var(--yc-mute)}
+.days .dd i{position:relative;width:100%;max-width:38px;aspect-ratio:1;border-radius:10px;background:var(--yc-bg);display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--yc-line);font-style:normal}
+.days .dd.on i{background:var(--ember);box-shadow:none;color:var(--night)}
+.days .dd.today i{background:transparent;box-shadow:none;border:2px dashed var(--yc-accent)}
+.days .dd.today i::after{content:"";position:absolute;inset:-6px;border-radius:14px;border:2px solid var(--yc-accent);opacity:0;animation:today 2.4s ease-out infinite}
+.days .dd.goal{color:var(--yc-accent);font-weight:700}
+.days .dd i svg{width:16px;height:16px;transform-origin:50% 100%;animation:flame 1.7s ease-in-out infinite}
 .days .dd.on:nth-child(2) i svg{animation-delay:-.4s}.days .dd.on:nth-child(3) i svg{animation-delay:-.9s}.days .dd.on:nth-child(4) i svg{animation-delay:-1.3s}
 @keyframes flame{0%,100%{transform:scaleY(1) skewX(0)}25%{transform:scaleY(1.08) skewX(-3deg)}50%{transform:scaleY(.95) skewX(2deg)}75%{transform:scaleY(1.05) skewX(-1deg)}}
-@keyframes today{0%,100%{box-shadow:0 0 0 0 rgba(255,224,58,.45)}60%{box-shadow:0 0 0 7px rgba(255,224,58,0)}}
-.streak{color:var(--muted);font-size:.8125rem}
-.streak.next{font-size:.75rem}
+@keyframes today{0%{opacity:.6;transform:scale(.85)}70%,100%{opacity:0;transform:scale(1.1)}}
+.streak{font:600 12.5px var(--mono);color:var(--yc-mute)}
 
-/* ---------- daily spin: the wheel box is square; wheel.css sizes the wheel inside it. Only the look is set here. ---------- */
-/* The card that holds the wheel holds its light too: the rays, the darkening, the flash and the confetti stay inside it. */
-.card.wheel-card{contain:paint}
-.spin{display:flex;flex-direction:column;gap:.5rem}
-.spin-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.spin-head .display{font-size:1.125rem}
-.spin-wheel{position:relative;width:100%;max-width:24rem;aspect-ratio:1;margin:0 auto}
-.spin-line{text-align:center;color:var(--muted);font-weight:700}
-.spin-line.won{color:var(--yellow);font:italic 900 1.5rem/1 var(--font-display)}
-.spin .fine{text-align:center}
-.spin-wheel .wheel-stage{--bulb:#FFF6C4}
-.spin-wheel .wheel-halo{background:radial-gradient(circle,rgba(255,224,58,.24) 52%,rgba(255,224,58,0) 70%)}
-.spin-wheel .wheel-rotor{box-shadow:0 24px 60px rgba(2,3,20,.7),0 0 0 2px rgba(15,18,64,.6)}
-.spin-wheel .wheel-vignette{background:radial-gradient(circle at var(--wheel-x,50%) var(--wheel-y,50%),transparent calc(var(--wheel-size,600px)*.5),rgba(6,7,28,.8) calc(var(--wheel-size,600px)*1.05))}
-.spin-wheel .wheel-spot{background:conic-gradient(from calc(var(--slice-deg)/-2),rgba(6,7,28,0) 0deg var(--slice-deg),rgba(6,7,28,.68) var(--slice-deg) 360deg)}
-.spin-wheel .wheel-hub{background:radial-gradient(circle at 50% 35%,var(--blue-lift) 0%,var(--blue-deep) 72%);font-style:italic;font-weight:900;letter-spacing:.02em;
- box-shadow:0 0 0 6px var(--yellow),0 0 0 9px var(--ink),0 0 0 11px var(--yellow-lift),0 10px 30px rgba(2,3,20,.6),inset 0 6px 18px rgba(255,255,255,.18)}
-.spin-wheel .wheel-stage.st-ready .wheel-hub:not(:disabled){animation:hubglow 1.8s ease-in-out infinite}
-@keyframes hubglow{50%{box-shadow:0 0 0 6px var(--yellow),0 0 0 9px var(--ink),0 0 0 11px var(--yellow-lift),0 0 40px 10px rgba(255,224,58,.55),inset 0 6px 18px rgba(255,255,255,.18)}}
+/* ---------- daily spin: Marlin's wheel card around the cards' own wheel (src/wheel.js); one size, no zoom ---------- */
+.yc.wheel-card{overflow:hidden;contain:paint}
+/* wheel.js keeps room for its end zoom under the wheel; with the zoom off that strip (about a tenth) is taken back. */
+.spin-wheel{position:relative;width:100%;max-width:290px;aspect-ratio:1;justify-self:center;margin:0 auto -28px}
+.spin-wheel .wheel-stage{--wheel-zoom:1;--bulb:#FFF6C4}
+.spin-wheel .wheel-stage.tense .wheel-wrap{transform:none}
+.spin-wheel .wheel-rays{display:none}
+.spin-wheel .wheel-rotor{box-shadow:0 18px 40px -12px rgba(0,0,0,.6),0 0 0 2px rgba(9,7,28,.6)}
+.spin-wheel .wheel-hub{background:radial-gradient(circle at 50% 35%,var(--ultra-2) 0%,var(--ultra-3) 72%);font-family:var(--disp);font-stretch:75%;font-weight:800;letter-spacing:.02em;
+ box-shadow:0 0 0 5px var(--volt),0 0 0 8px var(--night),0 0 0 10px var(--volt-2),0 8px 22px rgba(0,0,0,.5)}
+.spin-wheel .wheel-stage.st-ready .wheel-hub:not(:disabled){animation:none}
+.spin-wheel .wheel-stage.st-won .wheel-halo,.spin-wheel .wheel-stage.st-won .wheel-wedge{animation-iteration-count:3}
 .spin-wheel .wheel-stage.st-won .wheel-hub{background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--win) 75%,#fff) 0%,var(--win) 55%,color-mix(in srgb,var(--win) 55%,#000) 100%)}
-
-/* ---------- leaderboard ---------- */
-.lb{display:grid;gap:.375rem}
-.lb .lr{position:relative;overflow:hidden;display:flex;align-items:center;gap:.75rem;padding:.5rem .75rem;border-radius:.875rem;background:rgba(6,7,28,.55);border:1px solid var(--line)}
-.lb .lr .rk{width:1.625rem;font:800 .8125rem/1 var(--font-mono);color:var(--muted);text-align:center;flex:none}
-.lb .lr .av{width:2rem;height:2rem;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--ink);background:linear-gradient(135deg,#FFB238,#FFE03A)}
-.lb .lr .av svg{width:1rem;height:1rem}
-.lb .lr .av.g1{background:linear-gradient(135deg,#F27BB3,#FF4D8D)}.lb .lr .av.g2{background:linear-gradient(135deg,#38D1C0,#9C84FF)}
-.lb .lr .av.g3{background:linear-gradient(135deg,#4A55FF,#38D1C0)}.lb .lr .av.g4{background:linear-gradient(135deg,#E3A86B,#F27BB3)}
-.lb .lr .av.g5{background:linear-gradient(135deg,#9C84FF,#4A55FF)}
-.lb .lr .nm{flex:1;font-weight:700;font-size:.875rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lb .lr .pts{font:800 .8125rem/1 var(--font-mono);color:var(--yellow-lift);white-space:nowrap}
-.lb .lr.me{background:var(--yellow);color:var(--ink);border-color:var(--yellow)}
-.lb .lr.me .rk,.lb .lr.me .pts{color:var(--ink)}
-.lb .lr.me .av{background:linear-gradient(135deg,#2430FF,#0F1240);color:var(--yellow)}
-.lb .lr.me::after{content:"";position:absolute;top:-40%;bottom:-40%;left:0;width:30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-160%) skewX(-20deg);animation:glint 6.5s var(--ease-glint) infinite;animation-delay:calc(var(--clk,0)*-1s);pointer-events:none}
-@keyframes glint{0%,66%{transform:translateX(-160%) skewX(-20deg)}86%,100%{transform:translateX(440%) skewX(-20deg)}}
-.lb .lr.top .rk{color:var(--yellow)}
-.lb .gap{text-align:center;color:var(--muted);font:.75rem/1 var(--font-mono)}
+.spin-won{font:800 44px/1 var(--mono);letter-spacing:-.04em;color:var(--yc-accent);text-align:center}
 
 /* ---------- share: the picture, then save or share ---------- */
-.share-panel{display:flex;flex-direction:column;gap:.5rem;padding:.5rem;border-radius:1.125rem;background:rgba(6,7,28,.55);border:1px solid var(--line)}
-.share-panel canvas{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:.75rem;border:1px solid var(--line-strong);background:linear-gradient(90deg,var(--ink-950) 20%,var(--blue-deep) 70%,var(--blue))}
-.share-panel .actions .btn{flex:1 1 0}
+.share-panel{display:grid;gap:8px;margin-top:12px;padding:8px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
+.share-panel canvas{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:12px}
 
-.problem{border-color:rgba(255,77,141,.45);--el:rgba(255,77,141,.9)}
-.problem .display{color:var(--skeet-lift)}
-.problem p{color:var(--muted)}
-.problem .btn.quiet{align-self:flex-start}
-
-@media (max-width:360px){
- .card{padding:.625rem}
- .card>.stars{height:.625rem}
- .row{grid-template-columns:2rem minmax(0,1fr) auto auto;gap:.375rem;padding:.375rem}
- .coin{width:2rem;height:2rem;font-size:.5625rem}
- .btn.step{width:1.75rem;height:1.75rem}
- .name{display:none}
- .display{font-size:1.125rem}
- /* Rows with a stepper: the estimate moves under the symbol so the symbol keeps its width. */
- .row:has(>.stepper){grid-template-columns:2rem minmax(0,1fr) auto;row-gap:0}
- .row:has(>.stepper)>.coin{grid-row:1/3}
- .row:has(>.stepper)>.est{grid-column:2;grid-row:2;flex-direction:row;align-items:baseline;gap:.375rem;justify-content:flex-start}
- .row:has(>.stepper)>.stepper{grid-column:3;grid-row:1/3}
- .amount{grid-template-columns:minmax(0,1fr)}
- .route .nd{min-width:2.75rem}
-}
 @media (prefers-reduced-motion:reduce){
- *,*::before,*::after{animation:none!important;transition:none!important}
- .card>.stars{display:none}
- .edge-line::before,.fx-sheen,.lb .lr.me::after{display:none}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
-/* The wheel keeps fixed-position layers: its box only fades, it never moves or blurs. */
-.card.enter>.spin,.spin.in{animation-name:fade}
-@keyframes fade{from{opacity:0}}
-.totals.stale span:not(:first-child){opacity:.6}
