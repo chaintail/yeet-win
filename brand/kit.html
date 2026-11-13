@@ -77,8 +77,13 @@
     <h2 class="display" data-type>Parts</h2>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
       <div class="box edge"><h3>Buttons</h3>
-        <div class="pair"><button class="btn yeet big" type="button" data-label="YEET">YEET</button><button class="btn skeet big" type="button" data-label="SKEET">SKEET</button></div>
-        <a class="btn" href="#"><svg class="ico"><use href="#i-bolt"/></svg><span data-type>Let's win</span></a>
+        <div class="pair"><button class="btn yeet big" type="button" data-label="YEET" data-icon="i-bolt">YEET</button><button class="btn skeet big" type="button" data-label="SKEET" data-icon="i-skeet">SKEET</button></div>
+        <a class="btn" href="#"><svg class="ico"><use href="#i-bolt"/></svg>Start winning</a>
+        <p style="margin:0;font-size:13px;opacity:.75">Flat fill, no border, no sheen. Now and then a thin light runs part of the edge, then it is gone.</p>
+      </div>
+      <div class="box edge" style="--ed:-2.5s"><h3>Number pulse</h3>
+        <div style="font:800 40px/1 var(--font-body)"><span id="np">$1,240.00</span> <span style="font-size:18px;opacity:.7">+2.4%</span></div>
+        <p style="margin:0;font-size:13px;opacity:.75">Dollar values pulse when they change, bigger for a bigger change. Percentages stay still.</p>
       </div>
       <div class="box edge" style="--ed:-2s"><h3>Chat input</h3>
         <div class="composer"><span class="plus">+</span><span class="typed"><span class="mention" style="animation:none">@yeet</span> me a win<span class="caret"></span></span><span class="send"><svg><use href="#i-send"/></svg></span></div>
@@ -117,6 +122,17 @@
 <script src="../apps/landing/type-data.js"></script>
 <script src="../apps/landing/ui.js"></script>
 <script src="../packages/widget/src/win-code.js"></script>
-<script>window.YeetUI.init(document);</script>
+<script>window.YeetUI.init(document);
+(function () {
+  var el = document.getElementById("np"), v = 1240;
+  if (!el || window.YeetUI.reduced) return;
+  setInterval(function () {
+    var d = (Math.random() < .25 ? 40 + Math.random() * 160 : Math.random() * 12) * (Math.random() < .5 ? -1 : 1);
+    v = Math.max(1, v + d);
+    el.textContent = "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    el.style.setProperty("--pulse", (1 + Math.min(.18, .04 + Math.abs(d) / v * 6)).toFixed(3));
+    el.classList.remove("num-pulse"); void el.offsetWidth; el.classList.add("num-pulse");
+  }, 2400);
+})();</script>
 </body>
 </html>

@@ -40,6 +40,16 @@
   --line-light: #DADDF5;
   --muted-light: #5A5E8A;
 
+  /* the light sheet on the site: ink text on paper, blue for the one highlighted word */
+  --text-light: #0F1240;
+  --accent-light: #2430FF;
+  --accent-light-soft: rgba(36, 48, 255, .1);
+  --surface-light: #F6F7FF;
+  --line-light-strong: #B9BEEA;
+  --shadow-light: 0 22px 44px -26px rgba(15, 18, 64, .38);
+  --shadow-sheet: 0 -22px 60px -18px rgba(2, 3, 20, .7);
+  --r-sheet: clamp(28px, 4.5vw, 48px);
+
   /* price moves */
   --up: #22E27A;
   --down: #FF6B8F;
@@ -55,7 +65,7 @@
   --font-display: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  --text-hero: clamp(3.5rem, 17.5vw, 9.5rem);
+  --text-hero: clamp(2.75rem, 15vw, 8.25rem);
   --text-h2: clamp(2rem, 8.6vw, 4rem);
   --text-h3: 1.25rem;
   --text-body: 1.0625rem;
@@ -90,4 +100,15 @@
   --ease-in: cubic-bezier(.6, 0, .9, .4);
   --ease-settle: cubic-bezier(.3, 1.25, .5, 1);
   --ease-glint: cubic-bezier(.45, 0, .2, 1);
+
+  /* buttons: flat fill, no border; a thin light runs part of the edge every 5 to 11 s */
+  --btn-shadow: 0 8px 22px -14px rgba(2, 3, 20, .5);
+  --btn-shimmer: rgba(255, 255, 255, .95);
+  --dur-btn-shimmer: 1.7s;
 }
+
+/* number pulse: dollar values only, never percentages. Set --pulse from the size of the change:
+   1 + min(.18, .04 + |change| / value). Re-add the class to fire it again. */
+.num-pulse { display: inline-block; animation: numPulse .5s var(--ease-out); }
+@keyframes numPulse { 0% { transform: scale(var(--pulse, 1.08)); filter: brightness(1.5); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .num-pulse { animation: none; } }

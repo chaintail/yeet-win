@@ -71,25 +71,61 @@ window.YeetUI = (function () {
     el.appendChild(out);
     el.classList.add("set");
   }
-  /** The word on a YEET or SKEET button: outlines that run between the narrow and the wide cut. */
-  function setLabel(btn, offset) {
+  /**
+   * The word on a YEET or SKEET button: outlines that run between the narrow and the wide cut.
+   * The icon lives in the same svg and rides the same clock, so it keeps one small gap after the word at every frame;
+   * word and icon together stay centred in the box.
+   */
+  function setLabel(btn, offset, icon) {
     var text = btn.getAttribute("data-label");
     if (!D || !text || btn.querySelector(".lbl")) return;
     var A = setLine(D.wide, text, -6, true), B = setLine(D.narrow, text, 10, false);
-    var dB = shift(B.d, Math.round((A.w - B.w) / 2));
-    var s = svgEl("0 " + (D.base - 700) + " " + Math.round(A.w) + " 720", A.d);
-    s.style.aspectRatio = Math.round(A.w) + " / 720";
+    var half = Math.round((A.w - B.w) / 2);
+    var dB = shift(B.d, half);
+    // icon box in label units (720 units = .82em): bolt .8em, skeet mark .72em; the gap is about .2em
+    var iw = icon ? Math.round((icon === "i-skeet" ? .72 : .8) / .82 * 720) : 0, gap = icon ? 180 : 0;
+    var W = Math.round(A.w) + gap + iw;
+    var s = svgEl("0 " + (D.base - 700) + " " + W + " 720", A.d);
+    s.firstChild.setAttribute("class", "w");
+    s.style.aspectRatio = W + " / 720";
+    s.style.width = (W / 720 * .82).toFixed(3) + "em";
+    var mover = null;
+    if (icon) {
+      mover = doc.createElementNS(NS, "g");
+      var u = doc.createElementNS(NS, "use");
+      u.setAttribute("href", "#" + icon);
+      u.setAttribute("class", "ico-in");
+      u.setAttribute("x", Math.round(A.w) + gap);
+      u.setAttribute("y", D.base - 340 - iw / 2);
+      u.setAttribute("width", iw);
+      u.setAttribute("height", iw);
+      mover.appendChild(u);
+      s.appendChild(mover);
+    }
     if (!RM) {
-      var a = doc.createElementNS(NS, "animate");
+      // one narrow-and-back run when the button lands and on hover or press (glint starts it); never a loop,
+      // because a morphing path repaints every frame
+      var timing = function (el) {
+        el.setAttribute("dur", "5.2s");
+        el.setAttribute("begin", "indefinite");
+        el.setAttribute("fill", "remove");
+        el.setAttribute("calcMode", "spline");
+        el.setAttribute("keyTimes", "0;0.5;1");
+        el.setAttribute("keySplines", ".45 0 .2 1;.45 0 .2 1");
+        return el;
+      };
+      var a = timing(doc.createElementNS(NS, "animate"));
       a.setAttribute("attributeName", "d");
-      a.setAttribute("dur", "5.2s");
-      a.setAttribute("begin", (offset || 0) + "s");
-      a.setAttribute("repeatCount", "indefinite");
-      a.setAttribute("calcMode", "spline");
-      a.setAttribute("keyTimes", "0;0.5;1");
-      a.setAttribute("keySplines", ".45 0 .2 1;.45 0 .2 1");
       a.setAttribute("values", A.d + ";" + dB + ";" + A.d);
       s.firstChild.appendChild(a);
+      if (mover) {
+        // the narrow word ends `half` units before the wide one: the icon moves left by the same amount
+        var t = timing(doc.createElementNS(NS, "animateTransform"));
+        t.setAttribute("attributeName", "transform");
+        t.setAttribute("type", "translate");
+        t.setAttribute("values", "0 0;" + (-half) + " 0;0 0");
+        mover.appendChild(t);
+      }
     }
     var wrap = doc.createElement("span");
     wrap.className = "lbl";
@@ -105,37 +141,40 @@ window.YeetUI = (function () {
   function liven(root) {
     $$(".btn", root).forEach(function (b, i) {
       if (b.classList.contains("zap")) return;
-      if (b.hasAttribute("data-label")) setLabel(b, b.classList.contains("skeet") ? -2.6 : 0);
+      var ic = b.getAttribute("data-icon");
+      if (b.hasAttribute("data-label")) setLabel(b, b.classList.contains("skeet") ? -2.6 : 0, ic);
       b.classList.add("zap");
-      b.style.setProperty("--bd", (-rnd(0, 4.8)).toFixed(2) + "s");
-      b.style.setProperty("--rd", (-rnd(0, 6.4)).toFixed(2) + "s");
+      if (ic && !b.querySelector(".ico, .ico-in")) b.insertAdjacentHTML("beforeend", '<svg class="ico" aria-hidden="true" focusable="false"><use href="#' + ic + '"/></svg>');
+      // flat button: one thin light runs part of the edge now and then, idle the rest of the time
       var fx = doc.createElement("span");
       fx.className = "fx";
       fx.setAttribute("aria-hidden", "true");
-      fx.innerHTML = '<i class="fx-glow"></i><i class="fx-ring"><b></b></i><i class="fx-fill"><b class="fx-flow"></b><b class="fx-sheen"></b></i>';
+      fx.innerHTML = '<i class="fx-edge"><b></b></i>';
       b.insertBefore(fx, b.firstChild);
-      b.__next = performance.now() + 900 + rnd(0, 2600);
-      live.push(b);
+      // the edge light's own CSS loop: start angle, first run and period fixed once per button
+      b.style.setProperty("--sa", Math.round(rnd(0, 360)) + "deg");
+      b.style.setProperty("--gd", rnd(1.5, 5.5).toFixed(2) + "s");
+      b.style.setProperty("--gp", rnd(5.6, 9.6).toFixed(2) + "s");
       b.addEventListener("pointerenter", function () { glint(b); });
     });
   }
+  function morph(el) {
+    var anims = el.querySelectorAll(".lbl animate, .lbl animateTransform");
+    if (!anims.length || el.__morphing) return;
+    el.__morphing = true;
+    for (var i = 0; i < anims.length; i++) try { anims[i].beginElement(); } catch (e) { /* no SMIL */ }
+    setTimeout(function () { el.__morphing = false; }, 5300);
+  }
   function glint(el) {
     if (RM) return;
+    morph(el);
     el.classList.remove("glint");
+    el.style.setProperty("--sa", Math.round(rnd(0, 360)) + "deg");
     void el.offsetWidth;
     el.classList.add("glint");
     clearTimeout(el.__gt);
     el.__gt = setTimeout(function () { el.classList.remove("glint"); }, 1300);
   }
-  if (!RM) setInterval(function () {
-    if (doc.hidden) return;
-    var now = performance.now();
-    live.forEach(function (b) {
-      if (now < b.__next || !b.offsetParent) return;
-      glint(b);
-      b.__next = now + 3000 + rnd(0, 3000);
-    });
-  }, 250);
 
   // ---------- stars and sparks ----------
   function seedStars(holder, n) {

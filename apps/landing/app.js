@@ -21,21 +21,60 @@
     { color: "#1820C4", deep: "#0C1070", ink: "#FFFFFF" },
     { color: "#4A55FF", deep: "#1D27B8", ink: "#FFFFFF" }
   ];
-  var holder = $("#bg-wheel"), wheel = null;
+  var holder = $("#xp-wheel"), wheel = null;
   if (holder && window.YeetWheel) {
     try {
       wheel = window.YeetWheel.createWheel(holder, {
         slices: XP.map(function (xp, i) {
           var c = i === 5 ? { color: "#22E27A", deep: "#0B8742", ink: "#0F1240" } : i === 10 ? { color: "#FF4D8D", deep: "#A8194F", ink: "#0F1240" } : SKIN[i % SKIN.length];
-          return { label: "+" + xp, color: c.color, deep: c.deep, ink: c.ink, tier: xp === 45 ? 5 : 0 };
+          return { label: "+" + xp, sub: "XP", color: c.color, deep: c.deep, ink: c.ink, tier: xp === 45 ? 5 : 0 };
         }),
         sound: false,
         ambient: false,
-        idle: RM || freezeAt !== null ? 0 : 9000,
-        flipLabels: true,
-        hubLabel: "XP"
+        cssBulbs: true,
+        // a longer gap than before: each stop holds about 2.5 s more for the coin rain and the XP count
+        idle: RM || freezeAt !== null ? 0 : 16500,
+        labels: "level",
+        hubLabel: "XP",
+        onStopped: function (slice) { coinRain(); countXP(XP[slice]); }
       });
     } catch (e) { wheel = null; /* the page reads the same without its background */ }
+  }
+  // ---------- each stop: meme coin logos burst out of the hub and rain down (capped, transform-only) ----------
+  var rainLive = 0;
+  function coinRain() {
+    var C = window.YeetCoins, hub = $("#xp-wheel .wheel-hub");
+    if (RM || !C || !hub || doc.hidden || rainLive) return;
+    var r = hub.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    var keys = Object.keys(C), n = window.innerWidth < 600 ? 14 : 20, cx = r.left + r.width / 2, cy = r.top + r.height / 2, H = window.innerHeight;
+    for (var i = 0; i < n; i++) {
+      var img = doc.createElement("img");
+      img.className = "coin-drop"; img.alt = ""; img.src = C[keys[i % keys.length]];
+      doc.body.appendChild(img); rainLive++;
+      var a = -Math.PI / 2 + UI.rnd(-1.25, 1.25), sp = UI.rnd(90, 230), dx = Math.cos(a) * sp, up = Math.sin(a) * sp - UI.rnd(30, 110);
+      var fall = H - cy + UI.rnd(60, 160), drift = dx * UI.rnd(1.3, 1.9), rot = UI.rnd(-540, 540), s = UI.rnd(.7, 1.15);
+      var anim = img.animate([
+        { transform: "translate3d(" + cx + "px," + cy + "px,0) scale(.2) rotate(0deg)", opacity: 0 },
+        { transform: "translate3d(" + (cx + dx) + "px," + (cy + up) + "px,0) scale(" + s + ") rotate(" + rot * .3 + "deg)", opacity: 1, offset: .22, easing: "cubic-bezier(.3,0,.8,.4)" },
+        { transform: "translate3d(" + (cx + drift) + "px," + (cy + fall) + "px,0) scale(" + s + ") rotate(" + rot + "deg)", opacity: .9 }
+      ], { duration: UI.rnd(1700, 2400), delay: i * 28, easing: "cubic-bezier(.2,.7,.4,1)", fill: "both" });
+      anim.onfinish = (function (el) { return function () { el.remove(); rainLive--; }; })(img);
+    }
+  }
+  // ---------- the XP count: the number winds up, rises and lands (Marlin's spin result) ----------
+  function countXP(base) {
+    var res = $("#spinResult");
+    if (!res || !base) return;
+    var total = Math.round(base * 1.4);
+    res.innerHTML = '<span data-xp>+0</span> XP<small>' + base + ' XP × 1.4 streak bonus.</small>';
+    res.getAnimations && res.getAnimations().forEach(function (a) { a.cancel(); });
+    if (!RM) {
+      res.animate([{ opacity: 0, transform: "translate3d(-16px,26px,0) skewX(-10deg) scale(.7)" }, { opacity: 1, transform: "scale(1.08)", offset: .6 }, { opacity: 1, transform: "none" }], { duration: 700, easing: "cubic-bezier(.2,.9,.15,1.25)" });
+      var xp = res.querySelector("[data-xp]"), t0 = performance.now();
+      (function step(now) { var k = Math.min(1, (now - t0) / 800); xp.textContent = "+" + Math.round(total * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0);
+      for (var j = 0; j < 10; j++) setTimeout(function () { window.__yeetSparkle && window.__yeetSparkle(res); }, j * 90);
+    } else res.querySelector("[data-xp]").textContent = "+" + total;
   }
   function spinWheel() {
     if (!wheel || RM) return;
@@ -43,37 +82,55 @@
   }
 
   // ---------- scenes ----------
-  var ask = $("#ask"), how = $("#how"), scroller = $("#scroller");
-  function order(scene) {
-    $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
-  }
+  var ask = $("#ask"), how = $("#how");
   function enter(scene) {
-    order(scene);
-    scene.hidden = false;
+    $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
     void scene.offsetWidth;
-    scene.classList.remove("out");
     scene.classList.add("in");
   }
-  function showHow(instant) {
-    root.classList.add("s-how");
-    function swap() {
-      ask.hidden = true;
-      if (scroller) scroller.scrollTop = 0;
-      enter(how);
-      startComposer();
-      var h = $("#how-h");
-      if (h && !instant) try { h.focus({ preventScroll: true }); } catch (e) { /* older engines */ }
-    }
-    if (instant) { swap(); return; }
-    order(ask);
-    ask.classList.remove("in");
-    ask.classList.add("out");
-    setTimeout(swap, RM ? 0 : 760);
+  // the document scrolls: positions are page coordinates
+  function pageTop(el) { return el.getBoundingClientRect().top + (window.pageYOffset || root.scrollTop || 0); }
+  function scrollToEl(el, instant) {
+    var top = pageTop(el);
+    try { window.scrollTo({ top: top, behavior: instant || RM ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, top); }
   }
+  function toHow(instant) {
+    if (!how) return;
+    scrollToEl(how, instant);
+    var h = $("#how-h");
+    if (h && !instant) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { /* older engines */ } }, RM ? 0 : 700);
+  }
+
+  // the entrance motion below the fold is marlin.js (ported from the Marlin entry)
+  var IO = window.IntersectionObserver;
+
+  // "win?" twinkles now and then; the hero lands it with a burst of stars
+  var winWord = $("#ask-h .yw.em");
+  if (winWord && !RM) {
+    [[12, 8, 14, 3.6, .4], [78, -4, 11, 4.4, 1.9], [96, 52, 9, 5.2, 3.1], [40, 70, 10, 4.8, 2.4]].forEach(function (t, i) {
+      var s = doc.createElement("i");
+      s.className = "tw";
+      s.style.cssText = "--x:" + t[0] + "%;--y:" + t[1] + "%;--s:" + t[2] + "px;--t:" + t[3] + "s;--dl:" + (t[4] + 1.6) + "s;--c:" + (i % 2 ? "#FFFFFF" : "#FFE03A");
+      winWord.appendChild(s);
+    });
+    setTimeout(function () { var r = winWord.getBoundingClientRect(); if (r.width) UI.burst(r.left + r.width / 2, r.top + r.height / 2, UI.GOLD, 14, 90); }, 1250);
+  }
+  // the YEET and SKEET buttons on the hero shimmer once as they land
+  if (!RM) setTimeout(function () { $$("#ask .btn").forEach(function (b, i) { setTimeout(function () { UI.glint(b); }, i * 260); }); }, 2050);
 
   // ---------- chat input: types a prompt, "@yeet" turns into a chip, sends, the text drops away ----------
   var PROMPTS = ["@yeet me a win", "@yeet 20 USDC into WIF", "@yeet spin the wheel", "@yeet show my coins"];
   var typed = $("#typed"), send = $("#send"), composing = false;
+  // the typing only runs while its sheet is on screen, and waits while the reader scrolls
+  var compVis = !window.IntersectionObserver, compWait = null;
+  function composerVisible(v) { compVis = v; if (v && compWait) { var f = compWait; compWait = null; f(); } }
+  function later(fn, ms) {
+    setTimeout(function run() {
+      if (!compVis) { compWait = fn; return; }
+      if (root.classList.contains("scrolling")) { setTimeout(run, 200); return; }
+      fn();
+    }, ms);
+  }
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function render(s, caret) {
     var chip = s.length > 5;
@@ -93,13 +150,13 @@
       (function step() {
         i++;
         render(s.slice(0, i), true);
-        if (i < s.length) { setTimeout(step, i === 6 ? 420 : UI.rnd(55, 120)); return; }
-        setTimeout(function () {
+        if (i < s.length) { later(step, i === 6 ? 420 : UI.rnd(55, 120)); return; }
+        later(function () {
           send.classList.add("go");
           setTimeout(function () {
             send.classList.remove("go");
             typed.classList.add("out");
-            setTimeout(type, 520);
+            later(type, 520);
           }, 420);
         }, 1700);
       })();
@@ -156,6 +213,10 @@
     // the same scrim stops as styles.css, phone and desktop
     (W < 900 ? [[0, 1], [.4, .95], [.7, .75], [.92, .3], [1, 0]] : [[0, 1], [.3, .95], [.58, .55], [.86, .08], [1, 0]]).forEach(function (st) { lg.addColorStop(st[0], "rgba(6,7,28," + st[1] + ")"); });
     ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+    if (how) {
+      var hr = how.getBoundingClientRect();
+      if (hr.top < H) { ctx.fillStyle = "#F4F5FF"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(0, hr.top, W, H - hr.top + 40, [28, 28, 0, 0]); else ctx.rect(0, hr.top, W, H - hr.top); ctx.fill(); }
+    }
     paintDom(ctx);
     return c;
   }
@@ -202,7 +263,7 @@
     return { shards: shards, V: V, far: far, cross: cross };
   }
   function shatter(ox, oy) {
-    if (broken || root.classList.contains("s-how")) return;
+    if (broken) return;
     broken = true;
     var theme = $('meta[name="theme-color"]');
     function white() {
@@ -293,18 +354,26 @@
   // ---------- wiring ----------
   var goYeet = $("#go-yeet"), goSkeet = $("#go-skeet");
   if (goYeet) goYeet.addEventListener("click", function (e) {
-    if (goYeet.disabled) return;
-    goYeet.disabled = goSkeet.disabled = true;
     UI.pressBurst(e, goYeet);
-    spinWheel();
-    showHow(false);
+    toHow(false);
+    setTimeout(spinWheel, RM ? 0 : 600);
+  });
+  var sideYeet = $("#side-yeet"), sideSkeet = $("#side-skeet");
+  if (sideYeet) sideYeet.addEventListener("click", function (e) {
+    UI.pressBurst(e, sideYeet);
+    var go = $("#go");
+    if (go) scrollToEl(go, false);
+  });
+  if (sideSkeet) sideSkeet.addEventListener("click", function (e) {
+    var r = sideSkeet.getBoundingClientRect();
+    shatter(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
   });
   if (goSkeet) goSkeet.addEventListener("click", function (e) {
     var r = goSkeet.getBoundingClientRect();
     shatter(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
   });
   doc.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-press], #lets-win");
+    var b = e.target.closest && e.target.closest("[data-press], .btn.act");
     if (b) { UI.pressBurst(e, b); UI.glint(b); }
   });
 
@@ -323,6 +392,7 @@
         if (label) label.textContent = ok ? label.dataset.done : "Selected";
         if (status) status.textContent = ok ? "Copied chatgpt.yeet.win" : "Link selected. Copy it from the menu.";
         if (ok) { var r = copyBtn.getBoundingClientRect(); UI.burst(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2, UI.GOLD, 10, 50); }
+        if (ok && done < 1) { setDone(1); reveal(2); }
         timer = setTimeout(function () {
           copyBtn.classList.remove("done");
           if (label) label.textContent = label.dataset.idle;
@@ -331,36 +401,176 @@
     });
   }
 
-  // ---------- steps strip: dots follow the scroll on phones ----------
-  var strip = $(".steps"), dots = $$("#dots i");
-  if (strip && dots.length) {
-    var cards = $$(".ph", strip), dotRaf = 0;
-    strip.addEventListener("scroll", function () {
-      if (dotRaf) return;
-      dotRaf = requestAnimationFrame(function () {
-        dotRaf = 0;
-        var x = strip.scrollLeft, best = 0, bd = 1e9;
-        cards.forEach(function (c, i) { var d = Math.abs(c.offsetLeft - cards[0].offsetLeft - x); if (d < bd) { bd = d; best = i; } });
-        if (x + strip.clientWidth >= strip.scrollWidth - 4) best = cards.length - 1;
-        dots.forEach(function (d, i) { d.classList.toggle("on", i === best); });
-      });
-    }, { passive: true });
+  // ---------- three steps: each one opens when the one before it is done ----------
+  var KEY = "yeet-steps";
+  var done = 0;
+  try { done = Math.max(0, Math.min(3, parseInt(localStorage.getItem(KEY), 10) || 0)); } catch (e) { done = 0; }
+  if (params.has("step")) done = Math.max(0, Math.min(3, (+params.get("step") || 1) - 1));
+  var stepEls = $$("#steps .st");
+  function paintSteps() {
+    stepEls.forEach(function (li, i) {
+      var off = i > done && i > 0, isDone = i < done && i < stepEls.length - 1;
+      li.classList.toggle("off", off);
+      li.classList.toggle("done", isDone);
+      $$("button, a", li).forEach(function (c) { if (off) { c.setAttribute("tabindex", "-1"); c.setAttribute("aria-disabled", "true"); } else { c.removeAttribute("tabindex"); c.removeAttribute("aria-disabled"); } });
+      if (off) li.setAttribute("inert", ""); else li.removeAttribute("inert");
+    });
+    paintCta();
+  }
+  function setDone(n) {
+    if (n <= done) return;
+    done = n;
+    try { localStorage.setItem(KEY, String(done)); } catch (e) { /* private mode: this visit only */ }
+    paintSteps();
+  }
+  function reveal(n) {
+    var li = stepEls[n - 1];
+    if (!li) return;
+    setTimeout(function () { try { li.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" }); } catch (e) { li.scrollIntoView(); } }, RM ? 0 : 350);
   }
 
-  // ---------- first paint ----------
-  if (startState === "yeet") {
-    showHow(true);
-  } else {
-    enter(ask);
-    if (startState === "skeet") {
-      window.addEventListener("load", function () {
-        setTimeout(function () {
-          var r = goSkeet.getBoundingClientRect();
-          shatter(r.left + r.width / 2, r.top + r.height / 2);
-        }, freezeAt !== null ? 1700 : 1500);
-      });
-    }
+  // the copy button sparkles while it is the thing to press: gold stars on its top and bottom edges, CSS only
+  if (!RM && copyBtn) [[14, -8, 9, 5.4, .2], [62, -10, 7, 6.2, 2.1], [36, 92, 8, 5.8, 3.4], [88, 88, 10, 6.6, 1.2]].forEach(function (t, i) {
+    var s = doc.createElement("i");
+    s.className = "tw";
+    s.setAttribute("aria-hidden", "true");
+    s.style.cssText = "--x:" + t[0] + "%;--y:" + t[1] + "%;--s:" + t[2] + "px;--t:" + t[3] + "s;--dl:" + t[4] + "s;--c:" + (i % 2 ? "#FFFFFF" : "#FFE03A");
+    copyBtn.appendChild(s);
+  });
+
+  // ---------- add-to-ChatGPT modal ----------
+  var modal = $("#add-modal"), card = modal && $(".modal-card", modal), openGpt = $("#open-gpt"), addBtn = $("#add-btn"), lastFocus = null, opened = false;
+  function focusables() { return $$('a[href], button:not([disabled])', card).filter(function (el) { return el.offsetParent !== null; }); }
+  function loadVideo() {
+    var box = $("#vid");
+    if (!box || box.querySelector("video")) return;
+    var v = doc.createElement("video");
+    v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-label", "Adding YEET in ChatGPT");
+    v.addEventListener("loadeddata", function () { box.classList.add("has-video"); try { v.play(); } catch (e) { /* stays on its first frame */ } });
+    v.addEventListener("error", function () { v.remove(); });
+    v.src = "/media/add-to-chatgpt.mp4";
+    box.insertBefore(v, box.firstChild);
   }
+  function openModal() {
+    if (!modal) return;
+    lastFocus = doc.activeElement;
+    // every opening starts fresh: the big button opens ChatGPT again
+    opened = false;
+    if (openGpt) { openGpt.textContent = "Open ChatGPT"; openGpt.target = "_blank"; openGpt.removeAttribute("role"); }
+    modal.hidden = false;
+    loadVideo();
+    void modal.offsetWidth;
+    modal.classList.add("open");
+    setTimeout(function () { try { (openGpt || card).focus(); } catch (e) { /* no focus */ } }, 30);
+  }
+  function closeModal() {
+    if (!modal || modal.hidden) return;
+    modal.classList.remove("open");
+    setTimeout(function () { modal.hidden = true; }, RM ? 0 : 320);
+    if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+    if (done < 2) { setDone(2); reveal(3); }
+  }
+  if (addBtn) addBtn.addEventListener("click", openModal);
+  if (modal) {
+    $$("[data-close]", modal).forEach(function (el) { el.addEventListener("click", closeModal); });
+    modal.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); closeModal(); return; }
+      if (e.key !== "Tab") return;
+      var f = focusables(); if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  }
+  if (openGpt) openGpt.addEventListener("click", function (e) {
+    if (opened) { e.preventDefault(); closeModal(); return; }
+    opened = true;
+    setTimeout(function () { openGpt.textContent = "I'm done"; openGpt.removeAttribute("target"); openGpt.setAttribute("role", "button"); }, 60);
+  });
+  var startBtn = $("#start-btn");
+  if (startBtn) startBtn.addEventListener("click", function () { setDone(3); });
+
+  // ---------- the sticky call to action: the current step's action ----------
+  var cta = $("#cta"), ctaT = $("#cta-t"), pastFold = false, stepsSeen = false, footSeen = false;
+  function paintCta() {
+    if (!cta) return;
+    var lbl = done < 1 ? "Copy YEET's address" : done < 2 ? "Add YEET to ChatGPT" : "Let's start winning";
+    if (ctaT) ctaT.textContent = lbl;
+    if (done >= 2) { cta.href = startBtn ? startBtn.href : "#steps"; cta.target = "_blank"; cta.rel = "noopener noreferrer"; } else { cta.href = "#steps"; cta.removeAttribute("target"); }
+    var on = pastFold && !stepsSeen && !footSeen && !(modal && !modal.hidden) && !broken;
+    cta.classList.toggle("on", on);
+    cta.setAttribute("aria-hidden", on ? "false" : "true");
+    if (on) cta.removeAttribute("tabindex"); else cta.setAttribute("tabindex", "-1");
+  }
+  if (cta) cta.addEventListener("click", function (e) {
+    if (done < 1) { e.preventDefault(); copyBtn.click(); return; }
+    if (done < 2) { e.preventDefault(); openModal(); return; }
+    setDone(3);
+  });
+  // ---------- decoration rests off screen and while the reader scrolls ----------
+  var glintDefs = doc.querySelector("body > svg"), climb = $("#climb"), smilOn = true;
+  function syncSmil() {
+    // the "win?" shimmer is an SVG gradient animation: CSS cannot pause it, so it pauses with the hero
+    var on = !pastFold && !root.classList.contains("scrolling");
+    if (!glintDefs || !glintDefs.pauseAnimations || on === smilOn) return;
+    smilOn = on;
+    try { if (on) glintDefs.unpauseAnimations(); else glintDefs.pauseAnimations(); } catch (e) { /* no SMIL */ }
+  }
+  function replayClimb() {
+    if (!climb || RM) return;
+    climb.classList.remove("play"); void climb.offsetWidth; climb.classList.add("play");
+  }
+  if (climb) climb.classList.add("play");
+  var scrollT = 0;
+  window.addEventListener("scroll", function () {
+    if (!scrollT) { root.classList.add("scrolling"); syncSmil(); } else clearTimeout(scrollT);
+    scrollT = setTimeout(function () { scrollT = 0; root.classList.remove("scrolling"); syncSmil(); }, 160);
+  }, { passive: true });
+  var wheelOn = true;
+  if (IO) {
+    // each block pauses its loops while it is off screen; the chat row also gates the typing and the wheel's idle spins
+    var chatRow = $(".chat-row");
+    var hIO = new IO(function (es) {
+      es.forEach(function (e) {
+        e.target.classList.toggle("hid", !e.isIntersecting);
+        if (e.target === chatRow) {
+          if (wheel && wheel.setIdle) { wheelOn = e.isIntersecting; wheel.setIdle(wheelOn); }
+          composerVisible(e.isIntersecting);
+        }
+      });
+    }, { threshold: 0, rootMargin: "40px 0px" });
+    [chatRow, $(".spin-card"), $(".callout"), $("#go")].forEach(function (el) { if (el) hIO.observe(el); });
+    new IO(function (es) {
+      var was = pastFold;
+      pastFold = !es[0].isIntersecting; root.classList.toggle("below", pastFold); paintCta(); syncSmil();
+      if (was && !pastFold) replayClimb();
+    }, { threshold: 0, rootMargin: "0px 0px -40% 0px" }).observe(ask);
+    var stepsBox = $("#steps"), foot = $(".foot");
+    var seenSet = new Set();
+    var sIO = new IO(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) seenSet.add(e.target); else seenSet.delete(e.target); });
+      stepsSeen = seenSet.size > 0; paintCta();
+    }, { threshold: 0, rootMargin: "0px 0px 140px 0px" });
+    [$("#steps-h"), stepsBox, $(".slogan")].forEach(function (el) { if (el) sIO.observe(el); });
+    if (foot) new IO(function (es) { footSeen = es[0].isIntersecting; paintCta(); }, { threshold: 0, rootMargin: "0px 0px 80px 0px" }).observe(foot);
+  }
+  paintSteps();
+
+  // ---------- first paint ----------
+  enter(ask);
+  startComposer();
+  if (startState === "yeet") {
+    requestAnimationFrame(function () { toHow(true); });
+  } else if (startState === "skeet") {
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var r = goSkeet.getBoundingClientRect();
+        shatter(r.left + r.width / 2, r.top + r.height / 2);
+      }, freezeAt !== null ? 1700 : 1500);
+    });
+  }
+  if (params.get("modal") === "1") window.addEventListener("load", function () { setTimeout(openModal, 300); });
 })();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {

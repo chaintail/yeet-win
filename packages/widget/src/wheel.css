@@ -50,4 +50,17 @@
 .wheel-flash{position:fixed;inset:0;z-index:14;pointer-events:none;opacity:0;background:radial-gradient(circle at var(--wheel-x,50%) var(--wheel-y,30%),rgba(255,255,255,.9),rgba(255,255,255,0) 60%)}
 .wheel-flash.go{animation:wheel-flash .7s ease-out}
 @keyframes wheel-flash{0%{opacity:.85}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.wheel-rays{animation:none!important}}
+/* cssBulbs: the bulb chase as opacity-only CSS on a lit layer, one animation per stage state (no per-frame class changes). */
+.css-bulbs .wheel-bulb{background:none;opacity:1;transition:none}
+.css-bulbs .wheel-bulb::before,.css-bulbs .wheel-bulb::after{content:"";position:absolute;inset:0;border-radius:50%}
+.css-bulbs .wheel-bulb::before{background:radial-gradient(circle at 35% 35%,#fff 0%,#6b5a3a 55%,#2a2114 100%);opacity:.55}
+.css-bulbs .wheel-bulb::after{background:radial-gradient(circle at 35% 35%,#fff 0%,var(--bulb) 40%,color-mix(in srgb,var(--bulb) 60%,#000) 100%);box-shadow:0 0 10px 2px color-mix(in srgb,var(--bulb) 80%,transparent),0 0 26px 6px color-mix(in srgb,var(--bulb) 35%,transparent);opacity:0;animation:wheel-b2 .8s steps(1,end) infinite;animation-delay:calc(var(--bi,0)*-.2s)}
+.css-bulbs.st-windup .wheel-bulb::after,.css-bulbs.st-free .wheel-bulb::after,.css-bulbs.st-spin .wheel-bulb::after,.css-bulbs.st-drag .wheel-bulb::after,.css-bulbs.st-coast .wheel-bulb::after{animation:wheel-b3 .18s steps(1,end) infinite;animation-delay:calc(var(--bi,0)*-.06s)}
+.css-bulbs.tense.st-spin .wheel-bulb::after{animation:wheel-b6 .6s steps(1,end) infinite;animation-delay:calc(var(--bi,0)*-.1s)}
+.css-bulbs.st-hold .wheel-bulb::after{animation:none;opacity:0}
+.css-bulbs.st-snap .wheel-bulb::after{animation:none;opacity:1}
+.css-bulbs.st-won .wheel-bulb::after{animation:wheel-b2 .222s steps(1,end) infinite;animation-delay:calc(var(--bi,0)*-.111s)}
+@keyframes wheel-b2{0%{opacity:1}50%,100%{opacity:0}}
+@keyframes wheel-b3{0%{opacity:1}33.333%,100%{opacity:0}}
+@keyframes wheel-b6{0%{opacity:1}16.667%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.wheel-rays{animation:none!important}.css-bulbs .wheel-bulb::after{animation:none!important;opacity:0}.css-bulbs .wheel-bulb:nth-child(4n+1)::after{opacity:1}}
