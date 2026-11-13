@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16-light.png" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
-<link rel="stylesheet" href="/tokens.css?v=13">
-<link rel="stylesheet" href="/ui.css?v=13">
-<link rel="stylesheet" href="/pages.css?v=13">
+<link rel="stylesheet" href="/tokens.css?v=14">
+<link rel="stylesheet" href="/ui.css?v=14">
+<link rel="stylesheet" href="/pages.css?v=14">
 <script>document.documentElement.className = "js";</script>
 </head>
 <body>
@@ -83,13 +83,16 @@
     <h2 data-type>Limits</h2>
     <ul class="limits">
       <li><b>25 USDC</b><span>most per trade</span></li>
-      <li><b>50 USDC</b><span>most per account per day (UTC)</span></li>
+      <li><b>100 USDC</b><span>a day for a Noob (under 69 XP)</span></li>
+      <li><b>420 USDC</b><span>a day for a Winner (69 to 1,000 XP)</span></li>
+      <li><b>6,767 USDC</b><span>a day for a VIP (over 1,000 XP)</span></li>
       <li><b>3 USDC</b><span>least per coin</span></li>
       <li><b>5 coins</b><span>most per basket</span></li>
     </ul>
     <ul>
       <li>A trade that would cost more than 8% to swap is refused.</li>
       <li>Every quote carries a least-received floor. The default slippage is 1%.</li>
+      <li>Your daily limit depends on your tier. You earn XP by trading, keeping your streak and spinning the daily wheel.</li>
       <li>A trade over a limit is refused and nothing moves.</li>
       <li>Meme coins can go to zero.</li>
     </ul>
@@ -125,11 +128,10 @@
 
   <section class="card edge rise" id="wallets" style="--ed:-6.5s">
     <h2 data-type>Wallets</h2>
-    <p>You get two wallets when you sign in: one on <strong>Base</strong> for USDC and one on <strong>Solana</strong> for your coins. Sign-in is handled by Privy, and Privy secures the wallet keys.</p>
+    <p>You get two wallets when you sign in: one on <strong>Base</strong> for USDC and one on <strong>Solana</strong> for your coins. Sign-in is handled by Privy.</p>
     <ul>
-      <li>YEET signs transfers through Privy's wallet APIs.</li>
-      <li>In the default setup, a Privy policy limits what the YEET signer can do. On Base: only USDC transfers, no ETH, and no more than the per-trade limit in one transaction. On Solana: only transfers of the listed coins. Privy denies anything else.</li>
-      <li>The key that signs transfers cannot change its own limits.</li>
+      <li>Your own wallet signs every trade, inside ChatGPT.</li>
+      <li>YEET pays the network gas.</li>
     </ul>
   </section>
 
@@ -156,8 +158,8 @@
 </footer>
 </div>
 
-<script src="/type-data.js?v=13"></script>
-<script src="/ui.js?v=13"></script>
+<script src="/type-data.js?v=14"></script>
+<script src="/ui.js?v=14"></script>
 <script>
 (function () {
   var UI = window.YeetUI;
