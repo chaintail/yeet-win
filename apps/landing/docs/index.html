@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16-light.png" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
-<link rel="stylesheet" href="/tokens.css?v=14">
-<link rel="stylesheet" href="/ui.css?v=14">
-<link rel="stylesheet" href="/pages.css?v=14">
+<link rel="stylesheet" href="/tokens.css?v=15">
+<link rel="stylesheet" href="/ui.css?v=15">
+<link rel="stylesheet" href="/pages.css?v=15">
 <script>document.documentElement.className = "js";</script>
 </head>
 <body>
@@ -81,15 +81,18 @@
 
   <section class="card edge rise" id="limits" style="--ed:-5s">
     <h2 data-type>Limits</h2>
+    <ul class="tiers">
+      <li><h3>Noob</h3><em>under 69 XP</em><dl><div><dt>Per trade</dt><dd>25 USDC</dd></div><div><dt>Per day</dt><dd>100 USDC</dd></div></dl></li>
+      <li><h3>Winner</h3><em>69 to 1,000 XP</em><dl><div><dt>Per trade</dt><dd>100 USDC</dd></div><div><dt>Per day</dt><dd>420 USDC</dd></div></dl></li>
+      <li><h3>VIP</h3><em>over 1,000 XP</em><dl><div><dt>Per trade</dt><dd>500 USDC</dd></div><div><dt>Per day</dt><dd>6,767 USDC</dd></div></dl></li>
+    </ul>
     <ul class="limits">
-      <li><b>25 USDC</b><span>most per trade</span></li>
-      <li><b>100 USDC</b><span>a day for a Noob (under 69 XP)</span></li>
-      <li><b>420 USDC</b><span>a day for a Winner (69 to 1,000 XP)</span></li>
-      <li><b>6,767 USDC</b><span>a day for a VIP (over 1,000 XP)</span></li>
       <li><b>3 USDC</b><span>least per coin</span></li>
       <li><b>5 coins</b><span>most per basket</span></li>
     </ul>
     <ul>
+      <li>Limits apply to YEET (buys) only. You can always SKEET everything you hold.</li>
+      <li>A basket counts as one trade.</li>
       <li>A trade that would cost more than 8% to swap is refused.</li>
       <li>Every quote carries a least-received floor. The default slippage is 1%.</li>
       <li>Your daily limit depends on your tier. You earn XP by trading, keeping your streak and spinning the daily wheel.</li>
@@ -158,8 +161,8 @@
 </footer>
 </div>
 
-<script src="/type-data.js?v=14"></script>
-<script src="/ui.js?v=14"></script>
+<script src="/type-data.js?v=15"></script>
+<script src="/ui.js?v=15"></script>
 <script>
 (function () {
   var UI = window.YeetUI;
