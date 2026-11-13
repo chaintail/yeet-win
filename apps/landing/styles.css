@@ -321,3 +321,32 @@ footer a { color: var(--cyan); font-weight: 700; }
   .win { width: auto; min-width: 280px; }
   .bg-wheel { width: 1000px; transform: translate(66%, -50%); opacity: .16; }
 }
+
+/* ---------- privacy and terms pages ---------- */
+.doc-head {
+  position: relative;
+  z-index: 1;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 24px 20px 0;
+}
+.doc-head .brand { margin: 0; text-decoration: none; }
+main.doc {
+  display: block;
+  max-width: 46rem;
+  padding-top: 20px;
+  padding-bottom: 40px;
+  font-size: 1.05rem;
+}
+.doc h1 { font-size: clamp(2.1rem, 9vw, 3rem); line-height: 1.05; }
+.doc .updated { margin: 10px 0 28px; color: var(--muted); font-size: .95rem; }
+.doc h2 { margin: 32px 0 10px; font-size: clamp(1.2rem, 5vw, 1.45rem); }
+.doc p, .doc li { color: #e4def7; }
+.doc p { margin: 0 0 14px; }
+.doc ul { margin: 0 0 14px; padding-left: 1.2em; }
+.doc li { margin-bottom: 8px; }
+.doc li::marker { color: var(--yellow); }
+.doc strong { color: var(--text); }
+.doc a { color: var(--cyan); font-weight: 700; overflow-wrap: anywhere; }
+footer.doc-foot { max-width: 46rem; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px !important; }
