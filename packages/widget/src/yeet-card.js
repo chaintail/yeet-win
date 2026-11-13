@@ -11,7 +11,9 @@ const SPIN=__SPIN__;
 const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow (brand/tools/outline.py)
 const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
 const Wheel=__WHEEL__(window);
-const CONFIRM_KEY='yeet/confirm';
+const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over src/vendor/wallet-request.mjs
+const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
+const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer';
 const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,MAX_PARTS=99,AMOUNT_MAX=25,MORE_USDC='5';
 const FINAL=new Set(['success','partial','refunded','failed']);
 const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
@@ -27,6 +29,7 @@ let state=readState();
 let current=null;          // {kind,data}: what the card shows
 let confirm=null;          // {proposal_id,revision,code,expires}: memory only, cleared on use or change
 const spent=new Set();     // proposal revisions already tapped; their code is never accepted again
+let inlineMessage=null;
 let draft=null,busy=false,quoting=false,queuedQuote=null,inlineError=null,note=null,spinWon=null;
 let amountDraft=null;      // the USDC amount set on the slider or in the field, not yet quoted
 let basketUi=null;         // the live basket's nodes, so the slider can repaint without a full render
@@ -89,7 +92,9 @@ const ERROR_TEXT_MAX=4096;
 function errorEnvelope(r){
  const text=Array.isArray(r?.content)?r.content.find(c=>c&&c.type==='text'&&typeof c.text==='string')?.text:undefined;
  if(typeof text!=='string'||text.length>ERROR_TEXT_MAX)return null;
- try{const v=JSON.parse(text);if(!v||typeof v!=='object'||typeof v.error!=='string'||!/^[A-Z_]{1,40}$/.test(v.error))return null;const fund=fundUrl(v.fund_url);return fund?{error:v.error,fund_url:fund}:{error:v.error}}catch{return null}
+ try{const v=JSON.parse(text);if(!v||typeof v!=='object'||typeof v.error!=='string'||!/^[A-Z_]{1,40}$/.test(v.error))return null;const fund=fundUrl(v.fund_url);const out=fund?{error:v.error,fund_url:fund}:{error:v.error};
+ // LIMIT_EXCEEDED names the person's tier and numbers: the server's sentence replaces the catalogue copy.
+ if(v.error==='LIMIT_EXCEEDED'&&typeof v.message==='string'&&v.message.length>0&&v.message.length<=500)out.message=v.message;return out}catch{return null}
 }
 // A tool result from either bridge: {structuredContent,_meta,isError,content}. Returns {data,meta}.
 function unwrap(r){
@@ -143,6 +148,7 @@ function show(data,meta){
 function receive(structured,meta,isError,raw){
  if(structured===undefined&&!isError)return;
  const data=isError?(errorEnvelope(raw)||{error:'TEMPORARILY_UNAVAILABLE'}):structured;
+ takeSigner(meta);
  const c=meta?.[CONFIRM_KEY];
  const key=JSON.stringify([data,typeof c?.expires_at==='string'?c.expires_at:null,!!isError]);
  if(key===lastKey)return;lastKey=key;
@@ -152,19 +158,119 @@ function receive(structured,meta,isError,raw){
 
 // ---- Actions -----------------------------------------------------------------------------------
 function canTap(p){return !!confirm&&confirm.proposal_id===p.proposal_id&&confirm.revision===p.revision&&now()<confirm.expires-SKEW_MS&&!busy&&!quoting&&!draft&&amountDraft===null&&canCall()}
+// ---- Signing with the person's own wallet (src/trade-signing.js; the Privy signer loads from the connector) -------
+const HTTPS=v=>{if(typeof v!=='string'||v.length>2048)return null;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}};
+function takeSigner(meta){
+ const v=meta?.[SIGNER_KEY];if(!v||typeof v!=='object')return;
+ if(typeof v.privy_app_id==='string'&&/^[a-z0-9]{10,40}$/i.test(v.privy_app_id))signerCfg.app_id=v.privy_app_id;
+ if(HTTPS(v.script_url))signerCfg.script=HTTPS(v.script_url);
+ if(HTTPS(v.sign_page_url))signerCfg.page=HTTPS(v.sign_page_url);
+}
+let signerP=null;
+function loadSigner(){
+ if(signerP)return signerP;
+ if(!signerCfg.app_id||!signerCfg.script)return Promise.resolve(null);
+ signerP=new Promise((resolve,reject)=>{
+  const made=()=>{try{resolve(window.YeetSigner.create({appId:signerCfg.app_id}))}catch(e){reject(e)}};
+  if(window.YeetSigner)return made();
+  const s=document.createElement('script');s.src=signerCfg.script;s.async=true;
+  const t=window.setTimeout(()=>reject(Error('signer did not load')),15000);
+  s.onload=()=>{window.clearTimeout(t);window.YeetSigner?made():reject(Error('no signer'))};
+  s.onerror=()=>{window.clearTimeout(t);reject(Error('signer blocked'))};
+  document.head.append(s);
+ });
+ signerP.catch(()=>{signerP=null});
+ return signerP;
+}
+// Lab tab C: the first-party page opens through window.openai.openExternal, else the apps bridge.
+async function openPage(url){
+ if(typeof window.openai?.openExternal==='function'){await window.openai.openExternal({href:url});return}
+ if(host.canOpen){await request('ui/open-link',{url});return}
+ throw Error('unsupported');
+}
+let trading=null;            // the running trade's state from the signing machine
+let signin=null;           // {stage:'email'|'code',email,code,error,wait,s,resolve,reject}: the inline email-code sign-in
+const firstSeen=new Map(); // trade_id -> when this card first showed it (elapsed time for trades it did not start)
+const FAIL_NOTE={inline:'Your wallet couldn’t sign in this card. Nothing was sent.',page_timeout:'No signature came back from the signing page. Ask in the chat for your trade status.',
+ expired:'The signing window closed. Nothing was sent. Refresh for a new quote.',not_sent:'Nothing was sent. Your funds are still in your wallet.',
+ wallet:'This sign-in has a different wallet than your YEET account. Nothing was sent.'};
 async function tap(){
  const p=current?.data;if(current?.kind!=='basket'||!canTap(p))return;
- const c=confirm;confirm=null;window.clearTimeout(expiryTimer);const key=`${c.proposal_id}:${c.revision}`;spent.add(key);
+ const c=confirm;const key=`${c.proposal_id}:${c.revision}`;
  note=null;setTrade('preparing',key);
- // One call today: execute_trade prepares, signs and sends. The user-signed path goes preparing → signing → sending here.
- setTrade('sending',key);
- let r;
- try{r=await callTool('execute_trade',{proposal_id:c.proposal_id,revision:c.revision,confirm:c.code},30000)}
- catch{note='No answer yet. Ask in the chat for your trade status before you try again.';setTrade('failed',key);return}
- const u=unwrap(r);
- if(kindOf(u.data)==='error'){TRADE.phase='idle';TRADE.key=null;busy=false;current={kind:'error',data:u.data,proposal_id:p.proposal_id};render();return}
- TRADE.phase='done';busy=false;
- show(u.data,u.meta);
+ const run=SIGNING.createTradeRun({
+  async call(name,args,ms){
+   // The code is spent the moment execute_trade goes out, never before (a cancelled sign-in keeps the quote).
+   if(name==='execute_trade'){spent.add(key);if(confirm===c){confirm=null;window.clearTimeout(expiryTimer)}}
+   const u=unwrap(await callTool(name,args,ms));takeSigner(u.meta);return u;
+  },
+  signer:loadSigner,
+  signIn:s=>new Promise((resolve,reject)=>{signin={stage:'email',email:'',code:'',error:null,wait:false,s,resolve,reject};render()}),
+  openPage,
+  pageUrl:id=>signerCfg.page?`${signerCfg.page}${signerCfg.page.includes('?')?'&':'?'}trade_id=${encodeURIComponent(id)}`:null,
+  now,sleep:ms=>new Promise(r=>window.setTimeout(r,ms)),
+  update:s=>onRun(s,p),
+ });
+ let out;
+ try{out=await run.run({proposal_id:c.proposal_id,revision:c.revision,confirm:c.code})}
+ catch{trading=null;signin=null;note='No answer yet. Ask in the chat for your trade status before you try again.';setTrade('failed',key);return}
+ signin=null;
+ if(out.kind==='answer'){
+  trading=null;const u=out.result;
+  if(kindOf(u.data)==='error'){TRADE.phase='idle';TRADE.key=null;busy=false;current={kind:'error',data:u.data,proposal_id:p.proposal_id};render();return}
+  TRADE.phase='done';busy=false;show(u.data,u.meta);return;
+ }
+ if(out.kind==='idle'){trading=null;TRADE.phase='idle';TRADE.key=null;busy=false;render();return}
+ TRADE.phase=out.kind==='sending'?'sending':out.kind;busy=false;
+ if(out.kind==='sending')note='Live updates paused. Ask in the chat for your trade status.';
+ else if(out.kind==='failed'&&FAIL_NOTE[out.reason])note=FAIL_NOTE[out.reason];
+ if(out.data&&kindOf(out.data)==='receipt')show(out.data,null);else render();
+}
+/** Each step of the signing machine. Once the trade exists the card shows it as a receipt: one row per coin. */
+function onRun(s,p){
+ trading=s;TRADE.phase=s.phase==='idle'?'idle':s.phase;busy=IN_FLIGHT.has(TRADE.phase);
+ if(!s.trade_id){render();return}
+ if(s.answer&&s.answer.trade_id===s.trade_id){if(s.step==='settle'||s.answer.status!=='signing'){show(s.answer,null);return}}
+ // Before the first trade_status: the execute_trade answer's coins, with the amounts from the quote.
+ if(current?.kind!=='receipt'||current.data.trade_id!==s.trade_id){
+  const quoted=new Map((p?.legs??[]).map(l=>[l.symbol,l.amount_in]));
+  show({trade_id:s.trade_id,direction:s.first?.direction??p?.direction,status:'signing',received:[],xp_award:null,
+   legs:(s.first?.legs??[]).map(l=>({symbol:l.symbol,status:'PENDING_DEPOSIT',amount_in:quoted.get(l.symbol)??null,amount_out:null,origin_tx:null,destination_tx:null,refund_reason:null}))},null);
+  return;
+ }
+ render();
+}
+async function signinSend(){
+ const g=signin;if(!g||g.wait)return;const email=g.email.trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){g.error='Enter the email of your YEET account.';render();return}
+ g.wait=true;g.error=null;render();
+ try{await g.s.sendCode(email);g.stage='code';g.email=email}catch{g.error='The code couldn’t be sent. Check the email and try again.'}
+ g.wait=false;render();
+}
+async function signinCode(){
+ const g=signin;if(!g||g.wait)return;const code=g.code.trim();
+ if(!/^[0-9]{6}$/.test(code)){g.error='Enter the 6-digit code from the email.';render();return}
+ g.wait=true;g.error=null;render();
+ try{await g.s.login(g.email,code);signin=null;g.resolve();return}
+ catch{g.error='That didn’t work. Check the code, or use the email of your YEET account.'}
+ g.wait=false;render();
+}
+function signinCancel(){const g=signin;signin=null;g?.reject(Error('cancelled'))}
+function signinBox(){
+ const g=signin,b=mark(el('div','signin'),`signin:${g.stage}`);b.dataset.role='signin';
+ b.append(el('strong',null,'Sign in to your YEET wallet'),el('p','next',g.stage==='email'?'Use the email of your YEET account. We send you a 6-digit code.':`Enter the code we sent to ${g.email}.`));
+ const f=el('input');const code=g.stage==='code';
+ if(code){f.inputMode='numeric';f.maxLength=6;f.autocomplete='one-time-code';f.value=g.code;f.oninput=()=>{g.code=f.value}}
+ else{f.type='email';f.autocomplete='email';f.value=g.email;f.oninput=()=>{g.email=f.value}}
+ f.dataset.role=code?'signin-code':'signin-email';f.setAttribute('aria-label',code?'Code from the email':'Email');f.disabled=g.wait;
+ f.onkeydown=e=>{if(e.key==='Enter')code?signinCode():signinSend()};
+ const go=button('ink sm',g.wait?(code?'Signing in…':'Sending…'):(code?'Sign in':'Send code'),code?signinCode:signinSend);go.disabled=g.wait;go.dataset.role=code?'signin-go':'signin-send';
+ const row=el('div','signin-row');row.append(f,go);b.append(row);
+ if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}
+ const acts=el('div','acts-row');
+ if(code){const o=button('ghost xs','Use another email',()=>{g.stage='email';g.code='';g.error=null;render()});acts.append(o)}
+ const x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x);b.append(acts);
+ return b;
 }
 async function requestQuote(args){
  if(quoting){queuedQuote=args;render();return}
@@ -174,7 +280,7 @@ async function requestQuote(args){
  quoting=false;
  if(queuedQuote){const next=queuedQuote;queuedQuote=null;requestQuote(next);return}
  if(kindOf(u.data)==='basket'){note=null;show(u.data,u.meta);return}
- if(current?.kind==='basket'){inlineError=typeof u.data?.error==='string'?u.data.error:'TEMPORARILY_UNAVAILABLE';render();return}
+ if(current?.kind==='basket'){inlineError=typeof u.data?.error==='string'?u.data.error:'TEMPORARILY_UNAVAILABLE';inlineMessage=typeof u.data?.message==='string'?u.data.message:null;render();return}
  current={kind:'error',data:u.data,proposal_id:args.proposal_id};render();
 }
 function refresh(proposal_id){confirm=null;draft=null;amountDraft=null;hold=null;note=null;if(current?.kind!=='basket')current={kind:'waiting'};requestQuote({proposal_id})}
@@ -290,6 +396,7 @@ function onAmountPick(v){if(current?.kind!=='basket'||busy)return;if(String(v)==
 function poll(delay){
  window.clearTimeout(pollTimer);
  const id=state.trade_id;if(!id||!canCall()||polls>=POLL_MAX)return;
+ if(trading?.trade_id===id&&IN_FLIGHT.has(TRADE.phase))return;   // the signing machine follows its own trade
  pollTimer=window.setTimeout(async()=>{
   polls+=1;let u;
   try{u=unwrap(await callTool('trade_status',{trade_id:id}))}catch{u=null}
@@ -380,6 +487,9 @@ function amountNum(n){
  return new Intl.NumberFormat('en-US',opts).format(n);
 }
 function pct(n){return typeof n==='number'&&Number.isFinite(n)?`${n.toFixed(n<10?1:0)}%`:null}
+/** The buy caps of the person's XP tier, quietly: "Winner · $320.00 left today". Sells are never capped. */
+const TIERS=new Set(['Noob','Winner','VIP']);
+function limitsLine(l){const left=money(l?.left_today_usdc);return l&&TIERS.has(l.tier)&&left?`${l.tier} · ${left} left today`:null}
 function shortAddr(a){return typeof a==='string'&&a.length>12?`${a.slice(0,6)}…${a.slice(-4)}`:a??''}
 function clock(iso){const t=new Date(iso);return Number.isFinite(t.getTime())?new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'}).format(t):null}
 function safeSymbol(s){return typeof s==='string'&&SYMBOL.test(s)?s:null}
@@ -455,17 +565,17 @@ function windup(n,to,o={}){
 }
 
 // ---- The trade button: one small state drives its label and look ---------------------------------------------
-// idle → preparing → signing ("Confirm in your wallet") → sending → done | failed. Today execute_trade does the whole trade in
-// one call, so the card goes preparing → sending → done. With user signing the server prepares, the card's wallet signs
-// (setTrade('signing')), and the server relays (setTrade('sending')): only the calls between the steps change.
+// idle → preparing (sign-in when needed, execute_trade) → signing (the person's wallet, in the card or on the YEET page)
+// → sending (submit_trade_signature, then trade_status until every coin is final) → done | failed. src/trade-signing.js
+// runs the steps; the button shows them until the trade exists, then the receipt shows each coin.
 const TRADE={phase:'idle',key:null};
-const TRADE_LABEL={preparing:'Getting it ready…',signing:'Confirm in your wallet',sending:'Sending…',done:'Sent',failed:'No answer yet'};
+const TRADE_LABEL={preparing:'Getting it ready…',signing:'Signing…',sending:'Sending…',done:'Sent',failed:'No answer yet'};
 const IN_FLIGHT=new Set(['preparing','signing','sending']);
 function setTrade(phase,key=TRADE.key){TRADE.phase=phase;TRADE.key=key;busy=IN_FLIGHT.has(phase);render()}
 function tradeButton(p,live){
  const skeet=p.direction==='skeet',ph=TRADE.phase;
  const look={preparing:' charging',sending:' charging',signing:' signing',done:' okb',failed:' spent'}[ph]??'';
- const label=ph==='idle'?(skeet?'SKEET':'YEET'):TRADE_LABEL[ph];
+ const label=ph==='idle'?(skeet?'SKEET':'YEET'):ph==="failed"&&trading?.reason?'Didn’t go through':TRADE_LABEL[ph];
  const b=button(`${skeet?'skeet':'yeet'} lg wide run cta${look}`,label,()=>tap(),ph==='done'?'i-check':MARK_OF[skeet?'skeet':'yeet']);
  if(look===' charging')b.prepend(el('span','chgbar'));
  b.disabled=ph==='idle'?!live:true;b.dataset.role='trade';b.dataset.phase=ph;
@@ -611,7 +721,7 @@ function renderBasket(p){
  const warns=(Array.isArray(p.warnings)?p.warnings:[]).filter(w=>Object.hasOwn(WARN,w)&&w!=='COST_HIGH');
  if(warns.length){const box=mark(el('div','chips'),'warns');for(const w of warns)box.append(el('span','chip plain',WARN[w]));c.append(box)}
  if(hold){const h=alertBox(hold.title,hold.text,'hold');h.dataset.role='hold';c.append(h)}
- else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;c.append(alertBox(e[0],e[1],'problem'))}
+ else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;c.append(alertBox(e[0],inlineError==='LIMIT_EXCEEDED'&&inlineMessage?inlineMessage:e[1],'problem'))}
  c.append(route(p.direction,traded,busy?'run':'idle'));
  const kv=mark(el('dl','kv'),'kv');
  if(skeet){
@@ -636,7 +746,10 @@ function renderBasket(p){
   const left=confirm.expires-SKEW_MS-now();const s=el('span','num',holdsFor(left));const say=el('span');say.append(document.createTextNode('Price holds for '),s);lock.append(say);
   ui.lock={s,ring,span};c.append(lock);paintLock(ui.lock);
  }
- const primary=tradeButton(p,live);ui.trade=primary;c.append(primary);
+ if(signin&&TRADE.key===`${p.proposal_id}:${p.revision}`)c.append(signinBox());
+ // The signer loads while the quote is up, so a tap goes straight to signing.
+ else if(live&&canCall()&&signerCfg.script&&!signerP)loadSigner().then(s=>s?.session()).catch(()=>{});
+ const primary=tradeButton(p,live);ui.trade=primary;if(!signin)c.append(primary);
  const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live&&TRADE.phase==='idle';
  const acts=el('div','acts-row');
  if(expired&&canCall()){const r=button('ghost sm','Refresh quote',()=>refresh(p.proposal_id));r.dataset.role='refresh';acts.append(r)}
@@ -646,10 +759,12 @@ function renderBasket(p){
  if(note)said=noteLine(note);
  else if(hold)said=noteLine(skeet?'Change the coins to get a new quote.':'Change the parts or the amount to get a new quote.');
  else if(quoting||draft||amountDraft!==null)said=noteLine('Updating quote…');
- else if(busy)said=noteLine('Sending your trade…');
+ else if(signin)said=null;
+ else if(busy)said=noteLine(TRADE.phase==='preparing'?'Getting your trade ready…':'Sending your trade…');
  else if(!canCall())said=noteLine('Open this card in the chat to trade.');
  else if(expired)said=noteLine('Quote expired. Refresh for live numbers.');
  if(said){ui.note=said;c.append(said)}
+ const cap=!skeet?limitsLine(p.limits):null;if(cap)c.append(mark(el('p','fine caps',cap),'caps',true));
  c.append(el('p','fine','Meme coins can go to zero.'));
  basketUi=skeet?null:ui;
  return c;
@@ -658,27 +773,48 @@ function paintLock(l){if(!l)return;const left=confirm?confirm.expires-SKEW_MS-no
 const TRADE_TITLE={signing:'Signing',submitted:'Sent',settling:'Swapping',success:'YEETED.',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
 /** Where a leg's funds are at each status: [YEET, SKEET]. FAILED has no line; the refund reason covers it. */
 const FUNDS_AT={not_sent:['still in your Base wallet','still in your Solana wallet'],sent:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],PENDING_DEPOSIT:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],KNOWN_DEPOSIT_TX:['at the 1Click deposit address','at the 1Click deposit address'],INCOMPLETE_DEPOSIT:['at the 1Click deposit address, short of the quote','at the 1Click deposit address, short of the quote'],PROCESSING:['being swapped on NEAR Intents','being swapped on NEAR Intents'],SUCCESS:['in your Solana wallet','in your Base wallet'],REFUNDED:['refunded to your Base wallet','refunded to your Solana wallet']};
-const LEG_STATUS={PENDING_DEPOSIT:['Waiting for deposit','wait'],KNOWN_DEPOSIT_TX:['Deposit seen','wait'],INCOMPLETE_DEPOSIT:['Deposit short','bad'],PROCESSING:['Swapping','wait'],SUCCESS:['Received','ok'],REFUNDED:['Refunded','bad'],FAILED:['Failed','bad'],sent:['Sent','wait'],failed:['Failed','bad'],not_sent:['Not sent','bad']};
 const ROUTE_STATE={success:'done',partial:'done',refunded:'off',failed:'off'};
+const SETTLE_MS=240000;
+/** One coin, in the person's words: [label, tone, state]. From trade_status legs[i].status (1Click) and, while this card
+ *  runs the trade, the send_status submit_trade_signature answered for leg i. state: sign, send, sent, swap, done, refunded, failed. */
+function legState(t,l,i){
+ const s=trading?.trade_id===t.trade_id?trading.send[i]:undefined;
+ switch(l.status){
+  case 'SUCCESS':return ['Landed','ok','done'];
+  case 'REFUNDED':return ['Refunded','bad','refunded'];
+  case 'FAILED':return [l.origin_tx?'Didn’t go through':'Not sent','bad','failed'];
+  case 'PROCESSING':case 'KNOWN_DEPOSIT_TX':return ['Swapping','wait','swap'];
+  case 'INCOMPLETE_DEPOSIT':return ['Deposit short','wait','swap'];
+ }
+ if(s==='expired'||s==='not_sent'||s==='failed')return ['Not sent','bad','failed'];
+ if(s==='awaiting_signature')return [trading.step==='wallet'&&trading.leg===i?'Signing…':'Waiting for signature','wait','sign'];
+ if(s==='awaiting_gas')return ['Network fee on its way','wait','send'];
+ if(s==='signing')return ['Sending','wait','send'];
+ if(s===undefined&&!l.origin_tx&&t.status==='signing')return ['Waiting for signature','wait','sign'];
+ return ['Sent','wait','sent'];
+}
 function legRows(t){
- const skeet=t.direction==='skeet';const list=el('div','rows');
- for(const l of (Array.isArray(t.legs)?t.legs.slice(0,5):[])){
-  const sym=safeSymbol(l.symbol);const r=mark(el('div','row'),`row:${sym}`);r.append(cv(sym));
+ const skeet=t.direction==='skeet';const list=el('div','rows legs');
+ (Array.isArray(t.legs)?t.legs.slice(0,5):[]).forEach((l,i)=>{
+  const sym=safeSymbol(l.symbol);const [label,tone,at]=legState(t,l,i);
+  const r=mark(el('div','row'),`row:${sym}`);r.dataset.state=at;r.append(cv(sym));
   const nm=el('div','nm');nm.append(el('div','tk',sym??'?'));const sub=el('div','sub');
-  const [label,tone]=LEG_STATUS[l.status]??['Pending','wait'];sub.append(mark(el('span',`stat ${tone}`,label),`status:${sym}`,true));nm.append(sub);r.append(nm);
+  sub.append(mark(el('span',`stat ${tone}`,label),`status:${sym}`,true));nm.append(sub);r.append(nm);
   const right=el('div','est');
   if(has(l,'amount_out')&&amount(l.amount_out))right.append(mark(el('b','num',`+${amount(l.amount_out)} ${skeet?'USDC':sym??''}`.trim()),`out:${sym}`,true));
-  else if(amount(l.amount_in))right.append(el('span',null,`${amount(l.amount_in)} ${skeet?sym??'':'USDC'} in`.trim()));
+  else if(amount(l.amount_in))right.append(el('span',null,`${amount(l.amount_in)} ${skeet?sym??'':'USDC'}`.trim()));
   const origin=skeet?'solana':'base',dest=skeet?'base':'solana';
   const u1=l.explorer_url?safeUrl(l.explorer_url):(l.tx_hash?txUrl(l.tx_hash,origin):(l.origin_tx?txUrl(l.origin_tx,origin):null));
   const u2=l.destination_tx?txUrl(l.destination_tx,dest):null;
   const links=el('span','links');if(u1)links.append(link('Deposit',u1));if(u2)links.append(link('Swap',u2));if(links.childElementCount)right.append(links);
   r.append(right);
-  const at=Object.hasOwn(FUNDS_AT,l.status)?FUNDS_AT[l.status][skeet?1:0]:null;
-  if(at)r.append(mark(el('p','where',`Funds ${at}`),`where:${sym}`,true));
+  // A coin not sent yet still sits in the person's wallet; after that, where 1Click has it.
+  const key=at==='sign'||at==='send'||(at==='failed'&&l.status!=='FAILED')?'not_sent':l.status;
+  const where=Object.hasOwn(FUNDS_AT,key)?FUNDS_AT[key][skeet?1:0]:null;
+  if(where)r.append(mark(el('p','where',`Funds ${where}`),`where:${sym}`,true));
   if(typeof l.refund_reason==='string'&&l.refund_reason)r.append(el('p','reason',l.refund_reason.slice(0,200)));
   list.append(r);
- }
+ });
  return list;
 }
 function xpLine(t,cls){
@@ -686,12 +822,28 @@ function xpLine(t,cls){
  const x=mark(el('div',cls||'done-xp'),'xp');const big=el('span','xp-big');const n=el('span','num',`+${t.xp_award.points}`);n.dataset.countTo=String(t.xp_award.points);
  big.append(n,el('small',null,'XP'));const st=el('span','st');st.append(use('i-flame'),document.createTextNode(`${Number(t.xp_award.total).toLocaleString('en-US')} total`));x.append(big,st);return x;
 }
+/** Since when this trade runs, as far as this card knows: the tap, or the moment the card first showed it. */
+function sinceOf(t){
+ if(trading?.trade_id===t.trade_id)return {from:trading.t0,to:trading.ended};
+ if(!firstSeen.has(t.trade_id))firstSeen.set(t.trade_id,now());
+ return {from:firstSeen.get(t.trade_id),to:null};
+}
+const mmss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+let settleUi=null;         // {meta,bar,say,n,total,since}: repainted every second while a trade runs
+function paintSettle(u){
+ if(!u)return;const ms=(u.since.to??now())-u.since.from;
+ u.meta.textContent=`${u.n} of ${u.total} landed · ${mmss(ms)}`;
+ if(u.bar)u.bar.style.transform=`scaleX(${(0.04+0.92*Math.min(1,ms/SETTLE_MS)).toFixed(3)})`;
+ if(u.say)u.say.textContent=u.page?'Sign on the YEET page in your browser, then come back here.':ms<SETTLE_MS?'Each coin is its own swap on NEAR Intents. Usually 1 to 4 minutes.':'Taking longer than usual. It keeps going, and this card follows it.';
+}
 function renderReceipt(t){
  const skeet=t.direction==='skeet';const final=FINAL.has(t.status);const legs=Array.isArray(t.legs)?t.legs.slice(0,5):[];
  const syms=legs.map(l=>safeSymbol(l.symbol)).filter(Boolean);
  const got=(Array.isArray(t.received)?t.received:[]).filter(r=>safeSymbol(r?.symbol)&&amount(r?.amount));
  const xp=t.xp_award&&Number.isInteger(t.xp_award.points);
- let c;
+ const landed=legs.filter(l=>l.status==='SUCCESS').length;
+ const mine=trading?.trade_id===t.trade_id?trading:null;
+ let c;settleUi=null;
  if(t.status==='success'){
   // Marlin's YEETED card: the word, the coins popping in, the XP.
   const when=clock(t.updated_at);c=card('receipt done',null,`Landed on ${skeet?'Base':'Solana'}${when?` · ${when}`:''}`);c.querySelector('.meta').style.marginLeft='0';
@@ -703,17 +855,30 @@ function renderReceipt(t){
   if(xp)c.append(xpLine(t));
   c.append(legRows(t));
  }else{
-  c=card('receipt',TRADE_TITLE[t.status]??'Your trade',skeet?'SKEET':'YEET');
-  if(syms.length)c.append(route(t.direction,syms,ROUTE_STATE[t.status]??'run'));
+  const stopped=mine?.phase==='failed',page=!stopped&&mine?.step==='page';
+  const title=stopped?TRADE_TITLE.failed:page?'Finish in your browser':t.status==='partial'?`${landed} of ${legs.length} landed`:mine&&t.status==='signing'?(mine.phase==='sending'?'Sending':'Signing'):TRADE_TITLE[t.status]??'Your trade';
+  c=card('receipt',title,skeet?'SKEET':'YEET');
+  if(!final&&!stopped&&legs.length){
+   // The trade's clock: n of N landed and the time since the start; a bar fills over the usual 4 minutes.
+   const m=c.querySelector('.meta');const bar=el('div','settle');bar.setAttribute('aria-hidden','true');const fill=el('i');bar.append(fill);
+   const say=el('p','next settle-say');say.setAttribute('role','status');
+   settleUi={meta:m,bar:fill,say,n:landed,total:legs.length,since:sinceOf(t),page};
+   c.append(bar);paintSettle(settleUi);
+   if(page&&mine.page){const box=mark(el('div','yc-alert pagebox'),'page');box.append(el('strong',null,'A YEET page opened in your browser'),el('span',null,'Your wallet signs there. This card follows the trade.'));
+    const a=link('Open the signing page',mine.page);a.dataset.role='sign-page';box.append(a);c.append(box)}
+  }
+  if(syms.length)c.append(route(t.direction,syms,stopped?'off':ROUTE_STATE[t.status]??'run'));
   if(legs.length)c.append(legRows(t));
+  if(settleUi)c.append(settleUi.say);
   if(got.length){const kv=mark(el('dl','kv'),'got');kv.style.marginTop='12px';const g=el('dd','gets');for(const r of got)g.append(el('span','num',`${amount(r.amount)} ${r.symbol}`));const d=el('div');d.append(el('dt',null,'You got'),g);kv.append(d);c.append(kv)}
   if(xp)c.append(xpLine(t));
  }
  c.dataset.status=t.status??'';
  const scene=final?shareScene():null;
  if(scene){const acts=mark(el('div','acts-row'),'actions');acts.append(shareButton());c.append(acts);if(shareOpen)c.append(sharePanel(scene))}
+ if(mine?.reason==='wallet'){const acts=el('div','acts-row');acts.append(button('ghost sm','Sign out of this wallet',()=>{loadSigner().then(s=>s?.logout()).catch(()=>{});note='Signed out. Ask in the chat for a new quote.';trading=null;render()}));c.append(acts)}
  if(note)c.append(noteLine(note));
- else if(!final)c.append(noteLine(canCall()?'Updating every 5 s…':'Ask in the chat for your trade status.'));
+ else if(!final&&!canCall())c.append(noteLine('Ask in the chat for your trade status.'));
  const when=clock(t.updated_at);if(when&&t.status!=='success')c.append(el('p','fine',`Updated ${when}`));
  return c;
 }
@@ -829,7 +994,7 @@ const REFRESHABLE=new Set(['REQUOTE_REQUIRED','CONFIRMATION_REQUIRED','COST_TOO_
 function renderError(d,proposal_id){
  const code=typeof d?.error==='string'&&Object.hasOwn(ERRORS,d.error)?d.error:'TEMPORARILY_UNAVAILABLE';const [title,body,retryable]=ERRORS[code];
  const c=card('problem',title,null);c.dataset.code=code;c.setAttribute('role','alert');
- c.append(el('p','msg',body));
+ c.append(el('p','msg',code==='LIMIT_EXCEEDED'&&typeof d?.message==='string'?d.message.slice(0,500):body));
  const fund=code==='BALANCE_LOW'?fundUrl(d.fund_url):null;
  if(fund)c.append(fundButton(fund));
  const pid=proposal_id||state.proposal_id;
@@ -863,6 +1028,7 @@ function render(){
    :renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
  if(kind!=='basket')basketUi=null;
+ if(kind!=='receipt')settleUi=null;
  const old=[...root.children].find(c=>!c.classList.contains('outgoing'))??null;
  const ghosts=[...root.children].filter(c=>c.classList.contains('outgoing'));
  const moving=!REDUCED&&!!old&&old.getBoundingClientRect().height>0;
@@ -874,6 +1040,7 @@ function render(){
   if(moving){const g=copyOf(old,'outgoing');ghosts.push(g);fadeOut(g,[{opacity:1,transform:'none'},{opacity:0,transform:'translate3d(56px,-16px,0)'}])}
  }else{
   cards.forEach(c=>c.classList.add('ar','shown'));
+  for(const n of node.querySelectorAll('.legs .stat[data-k]'))if(prevKeys.has(n.dataset.k)&&prevKeys.get(n.dataset.k)!==n.textContent)n.classList.add('flip');
   for(const n of node.querySelectorAll('.num[data-k]')){const k=n.dataset.k;if(prevKeys.has(k)&&prevKeys.get(k)!==n.textContent){const a=numIn(prevKeys.get(k)),b=numIn(n.textContent);pulse(n,Number.isFinite(a)&&Number.isFinite(b)?Math.sign(b-a):0)}}
  }
  lastKind=kind;prevKeys=keys;
@@ -882,6 +1049,7 @@ function render(){
  if(wheel&&wheelBox?.isConnected)wheel.relayout();
  window.clearInterval(lockTimer);lockTimer=null;
  if(basketUi?.lock)lockTimer=window.setInterval(()=>{if(!basketUi?.lock?.s.isConnected){window.clearInterval(lockTimer);return}paintLock(basketUi.lock)},1000);
+ else if(settleUi)lockTimer=window.setInterval(()=>{if(!settleUi?.meta.isConnected){window.clearInterval(lockTimer);return}paintSettle(settleUi)},1000);
  if(shareOpen&&moving){const p=node.querySelector('.share-panel');p?.scrollIntoView?.({block:'nearest',behavior:'smooth'})}
 }
 

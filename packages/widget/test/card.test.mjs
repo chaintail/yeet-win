@@ -272,7 +272,9 @@ test('an error card renders for every catalogue code', async () => {
       assert.equal(box.dataset.code, code);
       const {title, message} = contract['x-yeet-errors'][code];
       assert.equal(box.querySelector('.yc-h .tt').textContent, title);
-      assert.equal(box.querySelector('p.msg').textContent, message);
+      // LIMIT_EXCEEDED carries the server's own sentence (tier and numbers); every other code reads the catalogue.
+      const said = code === 'LIMIT_EXCEEDED' ? JSON.parse(result.content[0].text).message : message;
+      assert.equal(box.querySelector('p.msg').textContent, said);
     } finally { await card.close(); }
   }
 });
@@ -725,15 +727,15 @@ for (const bridge of BRIDGES) {
     } finally { await card.close(); }
   });
 
-  test(`${bridge}: the trade button runs idle, then sending, then the receipt; with no answer it says so and stays shut`, async () => {
+  test(`${bridge}: the trade button runs idle, then preparing, then the receipt; with no answer it says so and stays shut`, async () => {
     const start = withExpiry(fixture('basket').result, VALID_MS);
     let answer; const answered = new Promise((r) => { answer = r; });
     const card = await mount('basket', {bridge, initial: start, tools: {execute_trade: () => answered}});
     try {
       assert.equal(primary(card).dataset.phase, 'idle');
       await card.click(primary(card));
-      assert.equal(primary(card).dataset.phase, 'sending');
-      assert.equal(primary(card).textContent, 'Sending…');
+      assert.equal(primary(card).dataset.phase, 'preparing');
+      assert.equal(primary(card).textContent, 'Getting it ready…');
       assert.equal(primary(card).disabled, true);
       answer(fixture('receipt-submitted').result); await flush();
       assert.ok(card.$('.receipt'));

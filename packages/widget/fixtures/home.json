@@ -32,7 +32,13 @@
           "pct": -3.1,
           "at": "2026-11-10T09:00:00Z"
         }
-      ]
+      ],
+      "limits": {
+        "tier": "Noob",
+        "per_trade_usdc": "25",
+        "daily_limit_usdc": "100",
+        "left_today_usdc": "75"
+      }
     }
   }
 }
