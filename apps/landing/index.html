@@ -2,15 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>YEET</title>
-<meta name="description" content="Trade meme coins from inside ChatGPT. Copy chatgpt.yeet.win, add it as a connector, and say “@yeet me a win”. You tap every trade yourself.">
+<meta name="description" content="Meme coins inside ChatGPT. Type @yeet me a win, then tap YEET to buy or SKEET to sell.">
 <meta property="og:title" content="YEET">
-<meta property="og:description" content="Trade meme coins from inside ChatGPT. Yeet to buy, skeet to sell. You tap every trade yourself.">
+<meta property="og:description" content="Meme coins inside ChatGPT. YEET to buy. SKEET to sell.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://yeet.win/">
-<meta name="theme-color" content="#2630f4">
+<meta name="theme-color" content="#06071C">
 <link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -19,83 +20,125 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="wheel.css">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.className = "js";</script>
+<noscript><style>.scene[hidden] { display: block !important; }</style></noscript>
 </head>
 <body>
-<div class="bg" aria-hidden="true">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="glint-y" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFE03A"/><stop offset=".42" stop-color="#FFE03A"/><stop offset=".5" stop-color="#FFFBE0"/><stop offset=".58" stop-color="#FFE03A"/><stop offset="1" stop-color="#FFE03A"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/>
+    </linearGradient>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></g></symbol>
+    <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="ground" aria-hidden="true">
+  <div class="aura"></div>
   <div class="bg-wheel" id="bg-wheel"></div>
+  <div class="scrim"></div>
+  <div class="stars" data-tw="30"></div>
 </div>
 
-<main>
-  <header class="hero">
-    <p class="brand"><svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9 11-14h-6.5z"/></svg>YEET</p>
-    <h1>Meme coins.<br><span class="hl">Inside ChatGPT.</span></h1>
-    <p class="lede"><strong>Yeet</strong> to buy. <strong>Skeet</strong> to sell. Stack XP, keep your streak, climb the leaderboard. ChatGPT lines it up; you tap the button.</p>
-  </header>
+<header class="top">
+  <a class="logo" href="/" aria-label="yeet.win"><img class="appmark" src="/icons/app-icon.svg" alt="" width="30" height="30"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
+</header>
 
-  <section class="steps" aria-labelledby="steps-h">
-    <h2 id="steps-h">Set up in three taps</h2>
-    <ol>
-      <li class="step">
-        <span class="num" aria-hidden="true">1</span>
-        <div class="step-body">
-          <h3>Copy the address</h3>
-          <button type="button" class="copy-url" id="copy-url" data-copy="https://chatgpt.yeet.win">
-            <span class="url">chatgpt.yeet.win</span>
-            <span class="copy-label" data-idle="Copy" data-done="Copied!">Copy</span>
-          </button>
+<main>
+  <section class="scene ask" id="ask" aria-labelledby="ask-h">
+    <h1 class="display hero" id="ask-h" data-type>Do you<br>want to<br><em>win?</em></h1>
+    <div class="pair rv">
+      <button class="btn yeet big" id="go-yeet" type="button" data-label="YEET">YEET</button>
+      <button class="btn skeet big" id="go-skeet" type="button" data-label="SKEET">SKEET</button>
+    </div>
+  </section>
+
+  <section class="scene how" id="how" aria-labelledby="how-h" hidden>
+    <div class="composer rv" aria-label="Things to type in ChatGPT">
+      <span class="plus" aria-hidden="true">+</span>
+      <span class="typed" id="typed" aria-live="off">@yeet me a win</span>
+      <span class="send" id="send" aria-hidden="true"><svg><use href="#i-send"/></svg></span>
+    </div>
+
+    <h2 class="display" id="how-h" tabindex="-1" data-type>Chat.<br>Two buttons.<br>That's the whole manual.</h2>
+    <div class="pair pic rv" role="img" aria-label="The YEET and SKEET buttons">
+      <span class="btn yeet big" data-label="YEET">YEET</span>
+      <span class="btn skeet big" data-label="SKEET">SKEET</span>
+    </div>
+
+    <h2 class="display gap" data-type>Spin the wheel.<br><em>Earn XP.</em></h2>
+
+    <ol class="steps rv" aria-label="Set up">
+      <li class="ph wide">
+        <div class="scr blue edge" style="--el:rgba(255,255,255,.9);overflow:hidden">
+          <img class="wm" src="/icons/mark.svg" alt="">
+          <div class="pad">
+            <button class="urlchip" id="copy-url" type="button" data-copy="chatgpt.yeet.win" aria-label="Copy chatgpt.yeet.win">
+              <span class="url">chatgpt.yeet.win</span>
+              <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
+            </button>
+          </div>
         </div>
+        <div class="cap"><div><b>Copy the link</b></div></div>
       </li>
-      <li class="step">
-        <span class="num" aria-hidden="true">2</span>
-        <div class="step-body">
-          <h3>Add it in ChatGPT</h3>
-          <p>Settings → Connectors → add custom connector → paste.</p>
+      <li class="ph">
+        <div class="scr white edge" style="--ed:-2s">
+          <div class="gpt">ChatGPT · Connectors</div>
+          <div class="pad" style="align-items:center;text-align:center">
+            <span class="appicon"><img src="/icons/mark.svg" alt=""></span>
+            <div class="h" data-type>YEET</div>
+            <div class="s">chatgpt.yeet.win</div>
+            <span class="add">Add</span>
+          </div>
         </div>
+        <div class="cap"><div><b>Add it as a connector in ChatGPT</b><span>Settings, Connectors, add, paste.</span></div></div>
       </li>
-      <li class="step">
-        <span class="num" aria-hidden="true">3</span>
-        <div class="step-body">
-          <h3>Come back and go</h3>
-          <a class="win" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer">
-            <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-2 9 11-14h-6.5z"/></svg>Let’s win!
-          </a>
+      <li class="ph">
+        <div class="scr white edge" style="--ed:-4s">
+          <div class="gpt">ChatGPT</div>
+          <div class="pad">
+            <div class="bubble"><span class="mention">@yeet</span> me a win</div>
+            <div class="rowm"><span class="coin">WIF</span>WIF<em>5</em></div>
+            <div class="rowm" style="animation-delay:.1s"><span class="coin c2">BOM</span>BOME<em>3</em></div>
+            <div class="rowm" style="animation-delay:.2s"><span class="coin c4">PNG</span>PENGU<em>2</em></div>
+          </div>
         </div>
+        <div class="cap"><div><b>Type @yeet me a win</b><span>A basket card shows up.</span></div></div>
+      </li>
+      <li class="ph">
+        <div class="scr dark edge" style="--ed:-6s">
+          <div class="gpt">ChatGPT</div>
+          <div class="pad">
+            <span class="btn yeet" data-label="YEET">YEET</span>
+            <div class="land" aria-hidden="true">
+              <div class="bar"><i></i></div>
+              <div class="got"><span class="coin">WIF</span><b>WIF</b><em>+5</em></div>
+            </div>
+          </div>
+        </div>
+        <div class="cap"><div><b>Tap YEET</b><span>The coins go to your wallet.</span></div></div>
       </li>
     </ol>
-    <button type="button" class="agent" id="copy-agent">
-      <span class="copy-label" data-idle="Copy setup prompt for a computer-use agent" data-done="Setup prompt copied!">Copy setup prompt for a computer-use agent</span>
-    </button>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
-  </section>
+    <div class="dots" id="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
 
-  <section class="peek" aria-labelledby="peek-h">
-    <h2 id="peek-h">Inside the chat</h2>
-    <figure class="chat" aria-label="Illustration: you ask @yeet me a win, YEET answers with three coins split ten ways and a YEET button">
-      <div class="bubble-user">@yeet me a win</div>
-      <div class="card" aria-hidden="true">
-        <p class="card-title"><svg class="bolt" viewBox="0 0 24 24"><path d="M14 1 4 14h6l-2 9 11-14h-6.5z"/></svg>Today’s spin</p>
-        <ul class="rows">
-          <li class="row"><span class="av av1">W</span><span class="sym">WIF</span><span class="stepper"><span class="sb">−</span><span class="sv">5</span><span class="sb">+</span></span></li>
-          <li class="row"><span class="av av2">B</span><span class="sym">BOME</span><span class="stepper"><span class="sb">−</span><span class="sv">3</span><span class="sb">+</span></span></li>
-          <li class="row"><span class="av av3">P</span><span class="sym">PENGU</span><span class="stepper"><span class="sb">−</span><span class="sv">2</span><span class="sb">+</span></span></li>
-        </ul>
-        <p class="parts">10 / 10 parts</p>
-        <span class="preview"><svg class="bolt" viewBox="0 0 24 24"><path d="M14 1 4 14h6l-2 9 11-14h-6.5z"/></svg>YEET</span>
-        <p class="note">Nothing moves until you tap YEET.</p>
-      </div>
-    </figure>
+    <a class="btn big go rv" id="lets-win" href="https://chatgpt.com/?q=%40yeet%20me%20a%20win" target="_blank" rel="noopener noreferrer"><svg class="ico"><use href="#i-bolt"/></svg><span data-type>Let's win</span></a>
+    <p class="status sr" id="status" role="status" aria-live="polite"></p>
   </section>
-
-  <p class="near">Powered by NEAR Intents</p>
 </main>
 
-<footer>
-  <p>Meme coins are volatile. You tap every trade yourself. <a href="https://github.com/chaintail/yeet-win">GitHub</a></p>
-  <p class="foot-links"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></p>
+<footer class="foot">
+  <nav aria-label="More"><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
 </footer>
 
+<script src="type-data.js"></script>
+<script src="ui.js"></script>
 <script src="wheel.js"></script>
 <script src="app.js"></script>
 </body>

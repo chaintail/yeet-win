@@ -1,0 +1,65 @@
+# YEET brand
+
+One page. Tokens are in `tokens.css`. Every part is on `kit.html` (open it from a server at the repo root).
+
+## Logo
+
+| File | Use |
+|---|---|
+| `logo.svg` | The yeet.win wordmark in white. On ink and on blue. |
+| `logo-ink.svg` | The wordmark in ink. On yellow and on light surfaces. |
+| `mark.svg` | The Y that ends in a bolt, yellow. Small spaces: chips, wheel hub, watermarks. |
+| `app-icon.svg` | The mark on blue, rounded. Favicon, home screen, the connector tile in ChatGPT. |
+| `app-icon-maskable.svg` | The same, full bleed, for maskable PWA icons. |
+
+- The wordmark is lowercase "yeet" with ".win" at half size on the same baseline. Do not redraw it, recolour it beyond white or ink, outline it, or put it on a photo.
+- Keep clear space of one "e" height around it. Smallest size: 20 px tall.
+- The app icon is always yellow on blue. No border, no drop shadow.
+- The wordmark is outlined from Archivo Italic (wdth 125, wght 900). No font file ships. `tools/outline.py` rebuilds the wordmark and the display outlines in `apps/landing/type-data.js` from the Archivo variable font.
+
+## Colour
+
+| Token | Hex | Use |
+|---|---|---|
+| `--ink-950` | `#06071C` | The ground. Dark first. |
+| `--ink` | `#0F1240` | Text on yellow, green, pink and white. |
+| `--blue` | `#2430FF` | The right side of the ground, the app icon, blue cards. |
+| `--yellow` | `#FFE03A` | The brand colour: logo mark, XP, highlights, chips, "Let's win". |
+| `--yeet` | `#22E27A` | The YEET button. Nothing else. |
+| `--skeet` | `#FF4D8D` | The SKEET button. Nothing else. |
+| `--sky` / `--paper` | `#EEF0FF` / `#FFFFFF` | Light cards. |
+| `--text` / `--muted` | `#F4F5FF` / `#A9AEDD` | Text on the ground. |
+
+The ground is dark on the left and blue on the right. The wheel sits cut off at the right edge, under that gradient. Small four-point stars twinkle on it, white and sometimes yellow.
+
+## Type
+
+- Display: Archivo Italic, widest and heaviest, set as outlines by `ui.js` (`data-type` on a heading). Tight leading (`--leading-display`). White, with one yellow word at most per heading.
+- Body: the system sans (`--font-body`). 17 px, 1.5 leading.
+- Numbers in tables and routes: the system mono (`--font-mono`).
+- Sentences are short and plain. Say what the button does.
+
+## Buttons
+
+- Two actions, two words, two colours. **YEET** is green and buys. **SKEET** is pink and sells.
+- The labels are exactly `YEET` and `SKEET`. Capitals. No "Yeet it", no icon in front, no other wording.
+- They sit side by side, YEET on the left, the same size.
+- Yellow is the brand colour, not an action colour. A yellow button is for the brand's own calls ("Let's win", copy).
+- Ink text on all three. Radius `--r-btn` (18 px), 22 px on big buttons. Soft glow below. No hard offset shadow, no thick black border, no slant.
+
+## Motion
+
+Nothing sits still, and nothing shouts.
+
+- **Enter and leave.** Everything arrives with an animation and leaves with one. Words slide in from the left with a lean and sharpen (`--dur-in`, `--ease-out`). They leave faster than they came (`--dur-out`, `--ease-in`). Stagger by `--stagger`.
+- **Buttons.** A gradient moves across the fill all the time. A glint crosses every 3 to 6 seconds: left to right on YEET, right to left on SKEET. A light runs the border once every few seconds. The glow below breathes (`--dur-breathe`).
+- **The word.** YEET and SKEET stretch from narrow to wide and back (`--dur-stretch`), out of step with each other. The button does not change size.
+- **Cards and boxes.** A line of light crosses the top edge now and then (`--dur-edge`).
+- **Chat input.** Typed "@yeet" starts as plain letters, then turns into a yellow chip.
+- **A trade in progress.** Dashes run along the wire from USDC to NEAR Intents to the wallet.
+- **Press.** A button moves down 2 px and shrinks 1.5%. No bouncing buttons.
+- **Reduced motion.** With `prefers-reduced-motion`, loops stop, entrances are instant, and SKEET goes straight to the white page.
+
+## Files the site serves
+
+`apps/landing/tokens.css` is a copy of `brand/tokens.css`. `apps/landing/icons/logo.svg`, `mark.svg` and `app-icon.svg` are copies of the files here. Edit here, then copy.

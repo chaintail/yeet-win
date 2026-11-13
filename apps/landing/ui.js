@@ -1,0 +1,217 @@
+/* YEET shared behaviour: display type, living buttons, stars, sparks, copy. No libraries. */
+window.YeetUI = (function () {
+  "use strict";
+  var doc = document;
+  var RM = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var NS = "http://www.w3.org/2000/svg";
+  var D = window.YeetTypeData || null;
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function $$(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
+
+  // ---------- display type ----------
+  function shift(d, dx) {
+    return d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, function (m, x, y) { return (Math.round((+x + dx) * 10) / 10) + " " + y; });
+  }
+  function setLine(set, text, track, kern) {
+    var x = 0, d = "", prev = "";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i), g = set[ch];
+      if (!g) { x += D.space; prev = ""; continue; }
+      if (kern && prev && D.kern[prev + ch]) x += D.kern[prev + ch];
+      d += shift(g[1], x);
+      x += g[0] + track;
+      prev = ch;
+    }
+    return { d: d, w: x - track };
+  }
+  function svgEl(box, d) {
+    var s = doc.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", box);
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    var p = doc.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    s.appendChild(p);
+    return s;
+  }
+  function canSet(text) {
+    for (var i = 0; i < text.length; i++) { var c = text.charAt(i); if (c !== " " && !D.wide[c]) return false; }
+    return true;
+  }
+  /** Replace an element's words with Archivo outlines, one svg per word. Keeps <br> and marks words inside <em>. */
+  function setType(el) {
+    if (!D || el.classList.contains("set")) return;
+    if (!canSet(el.textContent.replace(/\s+/g, " "))) return;
+    var out = doc.createDocumentFragment(), n = 0, words = [];
+    (function walk(node, em) {
+      Array.prototype.forEach.call(node.childNodes, function (c) {
+        if (c.nodeType === 3) {
+          c.textContent.split(/\s+/).forEach(function (w) {
+            if (!w) return;
+            words.push(w);
+            var L = setLine(D.wide, w, -34, true);
+            var span = doc.createElement("span");
+            span.className = "yw" + (em ? " em" : "");
+            span.style.setProperty("--k", n++);
+            var s = svgEl("0 0 " + Math.round(L.w) + " " + D.em, L.d);
+            s.style.width = (L.w / D.em).toFixed(3) + "em";
+            span.appendChild(s);
+            out.appendChild(span);
+            out.appendChild(doc.createTextNode(" "));
+          });
+        } else if (c.nodeName === "BR") {
+          out.appendChild(doc.createElement("br"));
+        } else if (c.nodeType === 1) {
+          walk(c, em || c.nodeName === "EM");
+        }
+      });
+    })(el, false);
+    el.setAttribute("aria-label", words.join(" "));
+    el.textContent = "";
+    el.appendChild(out);
+    el.classList.add("set");
+  }
+  /** The word on a YEET or SKEET button: outlines that run between the narrow and the wide cut. */
+  function setLabel(btn, offset) {
+    var text = btn.getAttribute("data-label");
+    if (!D || !text || btn.querySelector(".lbl")) return;
+    var A = setLine(D.wide, text, -6, true), B = setLine(D.narrow, text, 10, false);
+    var dB = shift(B.d, Math.round((A.w - B.w) / 2));
+    var s = svgEl("0 " + (D.base - 700) + " " + Math.round(A.w) + " 720", A.d);
+    s.style.aspectRatio = Math.round(A.w) + " / 720";
+    if (!RM) {
+      var a = doc.createElementNS(NS, "animate");
+      a.setAttribute("attributeName", "d");
+      a.setAttribute("dur", "5.2s");
+      a.setAttribute("begin", (offset || 0) + "s");
+      a.setAttribute("repeatCount", "indefinite");
+      a.setAttribute("calcMode", "spline");
+      a.setAttribute("keyTimes", "0;0.5;1");
+      a.setAttribute("keySplines", ".45 0 .2 1;.45 0 .2 1");
+      a.setAttribute("values", A.d + ";" + dB + ";" + A.d);
+      s.firstChild.appendChild(a);
+    }
+    var wrap = doc.createElement("span");
+    wrap.className = "lbl";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.appendChild(s);
+    btn.setAttribute("aria-label", text);
+    btn.textContent = "";
+    btn.appendChild(wrap);
+  }
+
+  // ---------- living buttons ----------
+  var live = [];
+  function liven(root) {
+    $$(".btn", root).forEach(function (b, i) {
+      if (b.classList.contains("zap")) return;
+      if (b.hasAttribute("data-label")) setLabel(b, b.classList.contains("skeet") ? -2.6 : 0);
+      b.classList.add("zap");
+      b.style.setProperty("--bd", (-rnd(0, 4.8)).toFixed(2) + "s");
+      b.style.setProperty("--rd", (-rnd(0, 6.4)).toFixed(2) + "s");
+      var fx = doc.createElement("span");
+      fx.className = "fx";
+      fx.setAttribute("aria-hidden", "true");
+      fx.innerHTML = '<i class="fx-glow"></i><i class="fx-ring"><b></b></i><i class="fx-fill"><b class="fx-flow"></b><b class="fx-sheen"></b></i>';
+      b.insertBefore(fx, b.firstChild);
+      b.__next = performance.now() + 900 + rnd(0, 2600);
+      live.push(b);
+      b.addEventListener("pointerenter", function () { glint(b); });
+    });
+  }
+  function glint(el) {
+    if (RM) return;
+    el.classList.remove("glint");
+    void el.offsetWidth;
+    el.classList.add("glint");
+    clearTimeout(el.__gt);
+    el.__gt = setTimeout(function () { el.classList.remove("glint"); }, 1300);
+  }
+  if (!RM) setInterval(function () {
+    if (doc.hidden) return;
+    var now = performance.now();
+    live.forEach(function (b) {
+      if (now < b.__next || !b.offsetParent) return;
+      glint(b);
+      b.__next = now + 3000 + rnd(0, 3000);
+    });
+  }, 250);
+
+  // ---------- stars and sparks ----------
+  function seedStars(holder, n) {
+    for (var i = 0; i < n; i++) {
+      var t = doc.createElement("i");
+      t.className = "tw";
+      t.style.cssText = "--x:" + rnd(2, 96).toFixed(1) + "%;--y:" + rnd(4, 92).toFixed(1) + "%;--s:" + rnd(6, 14).toFixed(1) + "px;--t:" + rnd(3.5, 7).toFixed(2) + "s;--dl:" + rnd(-7, 0).toFixed(2) + "s;--c:" + (Math.random() < .35 ? "#FFE03A" : "#FFFFFF");
+      holder.appendChild(t);
+    }
+  }
+  var fxLayer = null, liveFx = 0;
+  function addFx(el, ms) {
+    if (!fxLayer) { fxLayer = doc.createElement("div"); fxLayer.className = "fx-layer"; fxLayer.setAttribute("aria-hidden", "true"); doc.body.appendChild(fxLayer); }
+    fxLayer.appendChild(el); liveFx++;
+    var gone = false;
+    function kill() { if (gone) return; gone = true; el.remove(); liveFx--; }
+    el.addEventListener("animationend", kill, { once: true });
+    setTimeout(kill, ms);
+  }
+  function spark(x, y, o) {
+    if (RM || liveFx > 44) return;
+    o = o || {};
+    var s = doc.createElement("i"), z = o.s || rnd(7, 13), t = o.t || 900;
+    s.className = "spk";
+    s.style.cssText = "--s:" + z.toFixed(1) + "px;--x:" + (x - z / 2).toFixed(1) + "px;--y:" + (y - z / 2).toFixed(1) + "px;--dx:" + (o.dx || 0).toFixed(1) + "px;--dy:" + (o.dy || 0).toFixed(1) + "px;--c:" + (o.c || "#FFE03A") + ";--g:" + (o.g || "rgba(255,224,58,.9)") + ";--t:" + (t | 0) + "ms";
+    addFx(s, t + 250);
+  }
+  function ring(x, y, c, k) {
+    if (RM) return;
+    var r = doc.createElement("i");
+    r.className = "ring";
+    r.style.cssText = "--x:" + (x - 12).toFixed(1) + "px;--y:" + (y - 12).toFixed(1) + "px;--c:" + c + ";--k:" + (k || 4);
+    addFx(r, 900);
+  }
+  function burst(x, y, cols, n, spread) {
+    n = n || 10; spread = spread || 52;
+    ring(x, y, cols[0], spread / 9);
+    for (var i = 0; i < n; i++) {
+      var a = i / n * Math.PI * 2 + rnd(-.25, .25), d = rnd(.55, 1) * spread;
+      spark(x, y, { dx: Math.cos(a) * d, dy: Math.sin(a) * d, c: cols[i % cols.length], s: rnd(7, 13), t: rnd(600, 950) });
+    }
+  }
+  var GREEN = ["#22E27A", "#FFFFFF", "#FFE03A", "#8AF7B6"], PINK = ["#FF4D8D", "#FFFFFF", "#FF88B4", "#FFE03A"], GOLD = ["#FFE03A", "#FFFFFF", "#FFE03A", "#4A55FF"];
+  function pressBurst(e, btn) {
+    var r = btn.getBoundingClientRect();
+    var x = e && e.clientX ? e.clientX : r.left + r.width / 2, y = e && e.clientY ? e.clientY : r.top + r.height / 2;
+    burst(x, y, btn.classList.contains("skeet") ? PINK : btn.classList.contains("yeet") ? GREEN : GOLD, btn.classList.contains("big") ? 14 : 10, btn.classList.contains("big") ? 70 : 50);
+  }
+
+  // ---------- clipboard ----------
+  function fallbackCopy(text) {
+    var ta = doc.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    doc.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = doc.execCommand("copy"); } catch (e) { ok = false; }
+    doc.body.removeChild(ta);
+    return ok;
+  }
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  function init(root) {
+    $$("[data-type]", root).forEach(setType);
+    liveInit(root);
+    $$("[data-tw]", root).forEach(function (h) { if (!h.firstChild) seedStars(h, +h.getAttribute("data-tw")); });
+  }
+  function liveInit(root) { liven(root); }
+
+  return { reduced: RM, init: init, setType: setType, liven: liven, glint: glint, seedStars: seedStars, spark: spark, burst: burst, pressBurst: pressBurst, copy: copy, rnd: rnd, GREEN: GREEN, PINK: PINK, GOLD: GOLD };
+})();

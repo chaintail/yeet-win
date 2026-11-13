@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YEET brand parts</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="../apps/landing/ui.css">
+<style>
+  body { padding: 28px clamp(16px, 5vw, 56px) 80px; }
+  .kit { max-width: 1100px; margin: 0 auto; display: grid; gap: 44px; }
+  .kit h1 { font-size: clamp(2.6rem, 9vw, 5rem); }
+  .kit h2 { font-size: clamp(1.5rem, 5vw, 2.1rem); margin-bottom: 16px; }
+  .kit p.note { color: var(--muted); margin: 6px 0 0; max-width: 46em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .tile { position: relative; overflow: hidden; border-radius: var(--r-tile); min-height: 170px; display: grid; place-items: center; padding: 26px; border: 1px solid var(--line); }
+  .tile img { max-width: 78%; height: auto; display: block; }
+  .tile small { position: absolute; left: 14px; bottom: 10px; font-size: 12px; opacity: .75; }
+  .t-ink { background: var(--ink-950); } .t-blue { background: var(--blue); } .t-yellow { background: var(--yellow); color: var(--ink); } .t-sky { background: var(--sky); color: var(--ink); }
+  .sw { border-radius: 18px; padding: 54px 14px 12px; font: 12px/1.3 var(--font-mono); border: 1px solid var(--line); }
+  .sw b { display: block; font: 800 14px/1.2 var(--font-body); }
+  .box { position: relative; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); padding: 20px; display: grid; gap: 14px; align-content: start; }
+  .box h3 { margin: 0; font-size: 1rem; color: var(--muted); font-weight: 700; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .stars { position: absolute; inset: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="glint-y" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFE03A"/><stop offset=".42" stop-color="#FFE03A"/><stop offset=".5" stop-color="#FFFBE0"/><stop offset=".58" stop-color="#FFE03A"/><stop offset="1" stop-color="#FFE03A"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/></linearGradient>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-skeet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></g><circle cx="12" cy="12" r="2.6" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="m2.5 8.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-3.8 2.2-4.8.2 1.6.9 2.6 1.8 3.1C10.6 8.4 11 5 12 2z" fill="currentColor"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 18 2 7l5.5 4L12 4l4.5 7L22 7l-1 11z" fill="currentColor"/></symbol>
+    <symbol id="i-wheel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7"/></g><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8zM9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M7.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.5"/></g></symbol>
+    <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<main class="kit">
+  <header>
+    <h1 class="display hero" data-type>yeet<em>.win</em></h1>
+    <p class="note">The parts of the YEET brand. Tokens are in tokens.css. Rules are in README.md.</p>
+  </header>
+
+  <section>
+    <h2 class="display" data-type>Logo, mark, app icon</h2>
+    <div class="grid">
+      <figure class="tile t-ink" style="margin:0"><div class="stars" data-tw="6"></div><img src="logo.svg" alt="yeet.win"><small>On ink, the default</small></figure>
+      <figure class="tile t-blue" style="margin:0"><img src="logo.svg" alt="yeet.win"><small>On blue</small></figure>
+      <figure class="tile t-yellow" style="margin:0"><img src="logo-ink.svg" alt="yeet.win"><small>On yellow</small></figure>
+      <figure class="tile t-sky" style="margin:0"><img src="app-icon.svg" alt="YEET app icon" style="width:96px"><small>App icon</small></figure>
+      <figure class="tile t-ink" style="margin:0"><img src="mark.svg" alt="YEET mark" style="width:84px"><small>Mark</small></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="display" data-type>Colour</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="sw" style="background:#06071C"><b>Ink 950</b>#06071C ground</div>
+      <div class="sw" style="background:#0F1240"><b>Ink</b>#0F1240 text on colour</div>
+      <div class="sw" style="background:#2430FF"><b>Blue</b>#2430FF</div>
+      <div class="sw" style="background:#FFE03A;color:#0F1240"><b>Yellow</b>#FFE03A brand</div>
+      <div class="sw" style="background:#22E27A;color:#0F1240"><b>YEET green</b>#22E27A</div>
+      <div class="sw" style="background:#FF4D8D;color:#0F1240"><b>SKEET pink</b>#FF4D8D</div>
+      <div class="sw" style="background:#EEF0FF;color:#0F1240"><b>Sky</b>#EEF0FF</div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="display" data-type>Parts</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <div class="box edge"><h3>Buttons</h3>
+        <div class="pair"><button class="btn yeet big" type="button" data-label="YEET">YEET</button><button class="btn skeet big" type="button" data-label="SKEET">SKEET</button></div>
+        <a class="btn" href="#"><svg class="ico"><use href="#i-bolt"/></svg><span data-type>Let's win</span></a>
+      </div>
+      <div class="box edge" style="--ed:-2s"><h3>Chat input</h3>
+        <div class="composer"><span class="plus">+</span><span class="typed"><span class="mention" style="animation:none">@yeet</span> me a win<span class="caret"></span></span><span class="send"><svg><use href="#i-send"/></svg></span></div>
+        <button class="urlchip" type="button"><span class="url">chatgpt.yeet.win</span><span class="cp"><svg><use href="#i-copy"/></svg>Copy</span></button>
+      </div>
+      <div class="box edge" style="--ed:-4s"><h3>Coin chips, XP, icons</h3>
+        <div class="row"><span class="coin">WIF</span><span class="coin c2">BOM</span><span class="coin c3">TRU</span><span class="coin c4">PNG</span><span class="coin c5">MEL</span><span class="xp"><svg><use href="#i-bolt"/></svg>+45 XP</span></div>
+        <div class="row" style="color:var(--yellow)"><svg width="26" height="26"><use href="#i-bolt"/></svg><svg width="26" height="26"><use href="#i-skeet"/></svg><svg width="26" height="26"><use href="#i-wheel"/></svg><svg width="26" height="26"><use href="#i-flame"/></svg><svg width="26" height="26"><use href="#i-crown"/></svg><svg width="26" height="26"><use href="#i-bag"/></svg><svg width="26" height="26"><use href="#i-route"/></svg><svg width="22" height="22"><use href="#i-check"/></svg></div>
+      </div>
+      <div class="box edge" style="--ed:-6s"><h3>Win code, six slots</h3>
+        <div class="code" aria-label="Code WIN"><span style="--n:0">W</span><span style="--n:1">I</span><span style="--n:2">N</span><span class="e" style="--n:3"></span><span class="e" style="--n:4"></span><span class="e" style="--n:5"></span></div>
+      </div>
+      <div class="box edge" style="--ed:-1s"><h3>Streak</h3>
+        <span class="stchip" style="justify-self:start"><svg><use href="#i-flame"/></svg>4-day streak</span>
+        <div class="days"><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>M</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>T</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>W</div><div class="dd on"><i><svg><use href="#i-flame"/></svg></i>T</div><div class="dd today"><i></i>F</div><div class="dd"><i></i>S</div><div class="dd"><i></i>S</div></div>
+      </div>
+      <div class="box edge" style="--ed:-3s"><h3>A trade in progress</h3>
+        <div class="route"><div class="nd"><span class="ic" style="background:#2775CA;color:#fff">$</span><b>USDC</b>you</div><div class="wire"></div><div class="nd"><span class="ic" style="background:var(--yeet);color:var(--ink)"><svg><use href="#i-bolt"/></svg></span><b>NEAR</b>Intents</div><div class="wire"></div><div class="nd"><span class="ic" style="background:var(--yellow);color:var(--ink)">W</span><b>WIF</b>wallet</div></div>
+      </div>
+      <div class="box edge" style="--ed:-5s"><h3>Leaderboard</h3>
+        <div class="lb">
+          <div class="lr top"><span class="rk">1</span><span class="av" style="background:linear-gradient(135deg,#FFB238,#FFE03A)"></span><span class="nm">Loud Otter</span><span class="pts">48,210 XP</span></div>
+          <div class="lr top"><span class="rk">2</span><span class="av" style="background:linear-gradient(135deg,#F27BB3,#FF4D8D)"></span><span class="nm">Turbo Heron</span><span class="pts">41,905 XP</span></div>
+          <div class="lr top"><span class="rk">3</span><span class="av" style="background:linear-gradient(135deg,#38D1C0,#9C84FF)"></span><span class="nm">Brisk Pengu</span><span class="pts">39,660 XP</span></div>
+          <div class="gap">· · ·</div>
+          <div class="lr me"><span class="rk">27</span><span class="av" style="background:linear-gradient(135deg,#2430FF,#0F1240)"></span><span class="nm">You</span><span class="pts">2,480 XP</span></div>
+        </div>
+      </div>
+      <div class="box edge" style="--ed:-7s"><h3>Share card</h3>
+        <div class="og"><div class="ogw"></div><div class="ogm"><img src="logo.svg" alt=""></div><div class="ogt display" data-type>I got a<br><em>win.</em></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="../apps/landing/type-data.js"></script>
+<script src="../apps/landing/ui.js"></script>
+<script>window.YeetUI.init(document);</script>
+</body>
+</html>
