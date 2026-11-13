@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "YEET chat cards: one framework-free runtime for home, basket, receipt, portfolio and leaderboard",
+  "description": "YEET chat cards: one framework-free runtime, one template per card",
   "engines": {
     "node": ">=24"
   },

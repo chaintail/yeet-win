@@ -25,7 +25,7 @@ const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
 const EVM_TX=/^0x[0-9a-fA-F]{64}$/,SOL_TX=/^[1-9A-HJ-NP-Za-km-z]{43,90}$/;
 const EXPLORERS=new Set(['basescan.org','solscan.io','explorer.near-intents.org','nearblocks.io']);
-const WAITING={home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
+const WAITING={overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
 
 const root=document.getElementById('root');
 const pending=new Map();let sequence=0;
@@ -76,10 +76,29 @@ async function openLink(url){
  const w=window.open(url,'_blank','noopener,noreferrer');if(!w)throw Error('blocked');
 }
 // Widget state holds only what survives a reload: the view and the last trade id. Never a code.
-function readState(){const s=window.openai?.widgetState;return s&&s.version===1&&s.view===VIEW?{version:1,view:VIEW,...(typeof s.trade_id==='string'&&TRADE_ID.test(s.trade_id)?{trade_id:s.trade_id}:{}),...(typeof s.proposal_id==='string'&&PROPOSAL_ID.test(s.proposal_id)?{proposal_id:s.proposal_id}:{}),...(spinToday(s.spin)?{spin:spinToday(s.spin)}:{})}:{version:1,view:VIEW}}
+function readState(){const s=window.openai?.widgetState;return s&&s.version===1&&s.view===VIEW?{version:1,view:VIEW,...(typeof s.trade_id==='string'&&TRADE_ID.test(s.trade_id)?{trade_id:s.trade_id}:{}),...(typeof s.proposal_id==='string'&&PROPOSAL_ID.test(s.proposal_id)?{proposal_id:s.proposal_id}:{}),...(spinToday(s.spin)?{spin:spinToday(s.spin)}:{}),...(Array.isArray(s.told)?{told:s.told.filter(k=>typeof k==='string'&&k.length<=80).slice(-12)}:{})}:{version:1,view:VIEW}}
 // Today's spin, kept so a reopened card shows it at rest instead of offering another. Gone once next_spin_at passes.
 function spinToday(v){const s=WheelCard.logic.normalizeSpin(v);return s&&Date.parse(s.next_spin_at)>Date.now()?s:null}
-function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{window.openai?.setWidgetState?.(state)}catch{/* The card still works without persistence. */}}
+function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{window.openai?.setWidgetState?.(events.length?{...state,modelContent:eventText()}:state)}catch{/* The card still works without persistence. */}}
+// ---- Card -> ChatGPT. What the card reports goes into the model's context (ui/update-model-context; each request
+// replaces the last, so the last six events ride together; widget state carries the same text as modelContent).
+// The kinds in SAY also post one chat message so ChatGPT answers right away (window.openai.sendFollowUpMessage, else
+// ui/message). One report per event: `told` survives a reload of the card through widget state.
+const SAY=new Set([]);
+const told=new Set(state.told??[]);let events=[];
+const eventText=()=>events.map(e=>`YEET card: ${e}`).join('\n');
+function tell(kind,key,text){
+ if(told.has(key))return;told.add(key);
+ events=[...events,String(text).slice(0,600)].slice(-6);
+ saveState({told:[...told].slice(-12)});
+ if(host.ready)request('ui/update-model-context',{content:[{type:'text',text:eventText()}]}).catch(()=>{/* the host may not take context updates */});
+ if(!SAY.has(kind))return;
+ const body=`YEET card: ${text}`;
+ try{
+  if(typeof window.openai?.sendFollowUpMessage==='function')Promise.resolve(window.openai.sendFollowUpMessage({prompt:body})).catch(()=>{});
+  else if(host.ready)request('ui/message',{role:'user',content:{type:'text',text:body}}).catch(()=>{});
+ }catch{/* the report stays in the context update */}
+}
 function reportHeight(){if(heightFrame!==null)return;heightFrame=window.requestAnimationFrame(()=>{heightFrame=null;const h=Math.ceil(root.getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;if(window.parent!==window)notify('ui/notifications/size-changed',{height:h});try{window.openai?.notifyIntrinsicHeight?.(h)}catch{/* optional */}}})}
 function applyInsets(insets){if(!insets)return;for(const edge of ['top','right','bottom','left']){const v=insets[edge];document.documentElement.style.setProperty(`--host-${edge}`,`${typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0}px`)}}
 /** Light or dark, as the chat is: window.openai.theme (Apps SDK) or hostContext.theme (apps bridge); the system's when the host says nothing. */
@@ -112,6 +131,7 @@ function unwrap(r){
 function kindOf(d){
  if(!d||typeof d!=='object')return null;
  if(typeof d.error==='string')return 'error';
+ if(VIEW==='overview'&&typeof d.username==='string'&&Array.isArray(d.suggestions))return 'overview';
  if(typeof d.proposal_id==='string'&&Array.isArray(d.legs)&&d.totals)return 'basket';
  if(typeof d.trade_id==='string'&&Array.isArray(d.legs))return 'receipt';
  if(d.wallets&&typeof d.ready==='string')return 'home';
@@ -172,6 +192,7 @@ function show(data,meta){
  if(kind!=='basket')back=null;
  if(kind!==current?.kind){shareOpen=false;shareSay=null}
  current={kind:kind??'error',data:kind?data:{error:'TEMPORARILY_UNAVAILABLE'}};
+ if(kind==='overview')checkDevice();
  render();
 }
 // Hosts may deliver the same result more than once; the key never includes the code itself.
@@ -288,7 +309,7 @@ async function signinCode(){
 function signinCancel(){const g=signin;signin=null;g?.reject(Error('cancelled'))}
 function signinBox(){
  const g=signin,b=mark(el('div','signin'),`signin:${g.stage}`);b.dataset.role='signin';
- b.append(el('strong',null,'Sign in to your YEET wallet'),el('p','next',g.stage==='email'?'Use the email of your YEET account. We send you a 6-digit code.':`Enter the code we sent to ${g.email}.`));
+ b.append(el('strong',null,g.fixed?'Sign in to YEET':'Sign in to your YEET wallet'),el('p','next',g.stage==='email'?'Use the email of your YEET account. We send you a 6-digit code.':`Enter the code we sent to ${g.email}.`));
  const f=el('input');const code=g.stage==='code';
  if(code){f.inputMode='numeric';f.maxLength=6;f.autocomplete='one-time-code';f.value=g.code;f.oninput=()=>{g.code=f.value}}
  else{f.type='email';f.autocomplete='email';f.value=g.email;f.oninput=()=>{g.email=f.value}}
@@ -299,7 +320,8 @@ function signinBox(){
  if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}
  const acts=el('div','acts-row');
  if(code){const o=button('ghost xs','Use another email',()=>{g.stage='email';g.code='';g.error=null;render()});acts.append(o)}
- const x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x);b.append(acts);
+ if(!g.fixed){const x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x)}
+ if(acts.childElementCount)b.append(acts);
  return b;
 }
 async function requestQuote(args){
@@ -905,6 +927,45 @@ function renderReceipt(t){
  const when=clock(t.updated_at);if(when&&t.status!=='success')c.append(el('p','fine',`Updated ${when}`));
  return c;
 }
+//#if overview
+// ---- Overview: the small welcome card. While this device is signed out it is the sign-in card (email, then code),
+// so sign-in happens at the first message and never in the middle of a trade. ----
+const SIGNED_IN='The person is signed in to YEET on this device.';
+let device='checking',deviceAsked=false;   // checking | in | out | off (no signer in this window: a trade signs in when needed)
+function checkDevice(){
+ if(deviceAsked)return;deviceAsked=true;
+ const off=()=>{device='off';render()};
+ if(!signerCfg.app_id||!signerCfg.script){device='off';return}
+ loadSigner().then(async s=>{
+  if(!s)return off();
+  if(await s.session()){device='in';tell('signin','signin',SIGNED_IN);render();return}
+  device='out';tell('signin','signin-needed','This device is not signed in to YEET yet. The card is showing the sign-in: their email, then a 6-digit code.');
+  signin={stage:'email',email:'',code:'',error:null,wait:false,s,fixed:true,resolve(){device='in';tell('signin','signin',SIGNED_IN);render()},reject(){}};
+  render();
+ }).catch(off);
+}
+function renderOverview(d){
+ const c=card('overview',null,null);const tier=TIERS.has(d.tier)?d.tier:null,out=device==='out'&&!!signin;
+ const hd=mark(el('div','yc-h'),'head',true);const logo=el('h1','home-logo');logo.append(el('span','sr','YEET'),brandMark('logo','wordmark'));
+ hd.append(logo,el('span','meta',out?'Sign in':''));c.append(hd);
+ const name=typeof d.username==='string'?d.username.slice(0,32):'';
+ if(out){c.append(mark(el('p','ov-hi',`Hi ${name}`),'hi',true),signinBox(),el('p','fine','One sign-in on this device, then YEET stays ready.'));return c}
+ c.append(mark(el('p','ov-hi',name),'name',true));
+ const grid=mark(el('dl','ov'),'ov');
+ const cell=(dt,v,k,sub)=>{const b=el('div'),dd=el('dd');dd.append(num(null,v,k));if(sub)dd.append(el('small',null,sub));b.append(el('dt',null,dt),dd);return b};
+ const days=Number.isInteger(d.streak_days)?d.streak_days:null;
+ grid.append(cell('USDC',money(d.usdc)??'—','usdc'),cell('XP',Number.isInteger(d.xp)?d.xp.toLocaleString('en-US'):'—','xp',tier),cell('Streak',days===null?'—':String(days),'streak',days===null?null:days===1?'day':'days'));
+ c.append(grid);
+ const chips=mark(el('div','chips'),'chips'),w=d.top_winner;
+ if(d.trading==='paused')chips.append(el('span','chip plain','Trading paused'));
+ if(d.checkin_open===true)chips.append(el('span','chip plain','Daily check-in open'));
+ if(w&&safeSymbol(w.symbol)&&typeof w.pct==='number'&&w.pct>0){const x=el('span','chip up');x.append(cv(w.symbol),document.createTextNode(`${w.symbol} +${pct(w.pct)}`));x.setAttribute('aria-label',`${w.symbol} is up ${pct(w.pct)} on your average YEET price`);chips.append(x)}
+ if(chips.childElementCount)c.append(chips);
+ if(device==='checking')c.append(noteLine('Checking this device…'));
+ else if(note)c.append(noteLine(note));
+ return c;
+}
+//#end
 const READY={ready:['Ready to YEET','ok'],needs_signer:['Finish wallet set-up','wait'],needs_funds:['Add USDC','wait'],paused:['Trading paused','bad']};
 function renderHome(h){
  const c=card('home',null,null);const [label,tone]=READY[h.ready]??['Checking…','wait'];
@@ -1011,7 +1072,7 @@ function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
-  node=current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
+  node=current.kind==='overview'?renderOverview(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :current.kind==='lucky'?renderLucky(current.data):renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}

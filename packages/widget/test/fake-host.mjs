@@ -22,7 +22,7 @@ export const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Pr
  * Mounts one view. `tools` maps a tool name to (args) => result (or a promise of one).
  * Returns the window, the outbound log and helpers. Timers are fake: `fire(ms)` runs those due at that delay.
  */
-export async function mount(view, {bridge = 'apps', initial = null, tools = {}, serverTools = true, widgetState = null} = {}) {
+export async function mount(view, {bridge = 'apps', initial = null, tools = {}, serverTools = true, widgetState = null, signer = null} = {}) {
   const win = new Window({url: 'https://card.local/', width: 400, height: 720});
   const html = template(view);
   const start = html.indexOf('<script>'), end = html.lastIndexOf('</script>');
@@ -57,7 +57,7 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
         const reply = (result) => queueMicrotask(() => win.dispatchEvent(new win.MessageEvent('message', {data: {jsonrpc: '2.0', id: msg.id, result}, source: parent})));
         if (msg.method === 'ui/initialize') reply({protocolVersion: '2026-01-26', hostCapabilities: {openLinks: {}, ...(serverTools ? {serverTools: {}} : {})}, hostContext: {}});
         else if (msg.method === 'tools/call') Promise.resolve(answer(msg.params.name, msg.params.arguments)).then(reply);
-        else if (msg.method === 'ui/open-link') reply({});
+        else if (msg.method === 'ui/open-link' || msg.method === 'ui/update-model-context' || msg.method === 'ui/message') reply({});
       },
     };
     Object.defineProperty(win, 'parent', {value: parent, configurable: true});
@@ -74,6 +74,8 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
     };
   }
 
+  // `signer`: the Privy signer the card would load by <script> (signer/yeet-signer.js), already on the window.
+  if (signer) win.YeetSigner = {version: 1, create: () => signer};
   new Function('window', script)(win);
   await flush();
   const card = {
@@ -93,6 +95,17 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
       await flush();
     },
     async click(el) { el.click(); await flush(); },
+    /** What the card reported to the model: context updates (either bridge) and chat messages, as text, in order. */
+    reports() {
+      const context = [], said = [];
+      for (const o of outbound) {
+        if (o.via === 'postMessage' && o.msg.method === 'ui/update-model-context') context.push(o.msg.params.content[0].text);
+        if (o.via === 'setWidgetState' && typeof o.msg.modelContent === 'string') context.push(o.msg.modelContent);
+        if (o.via === 'postMessage' && o.msg.method === 'ui/message') said.push(o.msg.params.content.text);
+        if (o.via === 'sendFollowUpMessage') said.push(o.msg.prompt);
+      }
+      return {context, said};
+    },
     /** Runs (once) every pending timer scheduled with exactly `ms`. */
     async fire(ms) { for (const [id, t] of [...timers]) if (t.ms === ms) { timers.delete(id); t.fn(); } await flush(); },
     pendingDelays: () => [...timers.values()].map((t) => t.ms),

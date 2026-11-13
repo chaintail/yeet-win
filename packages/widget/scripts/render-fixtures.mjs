@@ -14,7 +14,7 @@ mkdirSync(out, {recursive: true});
 // Pages from an earlier run go first, so a fixture that no longer exists leaves no page behind. Only .html files.
 for (const f of readdirSync(out)) if (f.endsWith('.html')) unlinkSync(new URL(f, out));
 
-const VIEW_OF = {basket: 'basket', receipt: 'receipt', home: 'home', spin: 'home', lucky: 'home', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const VIEW_OF = {overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'home', lucky: 'home', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 const json = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
 const pages = [];
 for (const file of readdirSync(new URL('fixtures/', root)).filter((f) => f.endsWith('.json')).sort()) {
@@ -43,12 +43,12 @@ callTool:(name)=>new Promise((resolve)=>setTimeout(()=>resolve({structuredConten
   pages.push(`${page}.html`);
 }
 // Cards after a tap or at another amount: the same fixtures, with one change or one click each.
-const preview = ({page, view, output, meta = null, tools = '() => new Promise(() => {})', click = null}) => {
+const preview = ({page, view, output, meta = null, tools = '() => new Promise(() => {})', click = null, extra = ''}) => {
   const tap = click ? `addEventListener('load',()=>setTimeout(()=>document.querySelector(${json(click)})?.click(),700));` : '';
   const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+120e3).toISOString();
 const fresh=(r)=>{const m=r._meta&&r._meta['yeet/confirm'];if(m)m.expires_at=new Date(Date.now()+120e3).toISOString();return r};
 window.openai={theme:/[?&]theme=light/.test(location.search)?'light':'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
-callTool:(${tools})};window.yeetFresh=fresh;${tap}})();</script>`;
+callTool:(${tools})};window.yeetFresh=fresh;${extra}${tap}})();</script>`;
   const html = readFileSync(new URL(`dist/${view}-v1.html`, root), 'utf8').replace('<script>', () => `${boot}<script>`);
   writeFileSync(new URL(`${page}.html`, out), html);
   pages.push(`${page}.html`);
@@ -83,6 +83,15 @@ for (const [page, usdc] of [['basket-low', '10'], ['basket-high', '25']]) {
   preview({page: 'receipt-share', view: 'receipt', output: done.structuredContent, click: 'button[data-role=share]'});
   const b = fx('basket');
   preview({page: 'basket-sending', view: 'basket', output: b.structuredContent, meta: b._meta, click: 'button[data-role=trade]'});
+}
+// The overview on a device that is not signed in: the sign-in (email), then the code step after Send code.
+{
+  const o = fx('overview').structuredContent;
+  const meta = {'yeet/signer': {privy_app_id: 'previewappid0001', script_url: 'https://chatgpt.yeet.win/cards/yeet-signer-000000000000.js', sign_page_url: 'https://chatgpt.yeet.win/sign'}};
+  const signedOut = 'window.YeetSigner={version:1,create:()=>({session:async()=>null,sendCode:async()=>{},login:async()=>({})})};';
+  preview({page: 'overview-signin', view: 'overview', output: o, meta, extra: signedOut});
+  preview({page: 'overview-code', view: 'overview', output: o, meta, click: 'button[data-role=signin-send]',
+    extra: `${signedOut}addEventListener('load',()=>setTimeout(()=>{const f=document.querySelector('input[data-role=signin-email]');if(f){f.value='you@example.com';f.dispatchEvent(new Event('input'))}},400));`});
 }
 // The six-slot win-code box on the brand's ground.
 writeFileSync(new URL('win-code.html', out), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Win code</title>

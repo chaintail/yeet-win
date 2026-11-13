@@ -1,0 +1,48 @@
+{
+  "tool": "yeet_overview",
+  "result": {
+    "structuredContent": {
+      "username": "Lucky Otter 42",
+      "usdc": "42.5",
+      "xp": 1240,
+      "tier": "VIP",
+      "streak_days": 4,
+      "checkin_open": true,
+      "holdings_count": 3,
+      "top_winner": {
+        "symbol": "WIF",
+        "pct": 12.4,
+        "since": "buy"
+      },
+      "trading": "live",
+      "needs_card_sign_in": "unknown",
+      "suggestions": [
+        {
+          "id": "checkin",
+          "label": "Do your daily check-in",
+          "say": "Do my daily check-in"
+        },
+        {
+          "id": "holdings",
+          "label": "Review your meme holdings",
+          "say": "Show my meme holdings"
+        },
+        {
+          "id": "discover",
+          "label": "Discover a new coin to yeet",
+          "say": "Help me find a new coin to yeet"
+        },
+        {
+          "id": "fund",
+          "label": "Fund my account",
+          "say": "Fund my account"
+        },
+        {
+          "id": "others",
+          "label": "See what other people are yeeting",
+          "say": "What are other people yeeting?"
+        }
+      ]
+    }
+  }
+}
