@@ -6,6 +6,7 @@
       "revision": 1,
       "direction": "yeet",
       "amount_usdc": "50",
+      "min_leg_usdc": "3",
       "legs": [
         {
           "symbol": "WIF",

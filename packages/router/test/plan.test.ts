@@ -71,6 +71,35 @@ describe("buildYeetPlan", () => {
     expect(Number(plan.totals.amountInUsd)).toBeCloseTo(19.99, 1);
   });
 
+  it("splits by any ratio of whole parts, leaves coins at 0 out, and keeps the remainder on the largest leg", async () => {
+    const a = clientWith((c) => quoteReply(c));
+    const plan = await buildYeetPlan(
+      input({ amountUsdc: 20, legs: [{ symbol: "WIF", parts: 3 }, { symbol: "BOME", parts: 1 }, { symbol: "PENGU", parts: 1 }] }),
+      { client: a.client, now: NOW },
+    );
+    expect(plan.legs.map((l) => [l.symbol, l.parts, l.amountIn])).toEqual([
+      ["WIF", 3, "12000000"],
+      ["BOME", 1, "4000000"],
+      ["PENGU", 1, "4000000"],
+    ]);
+    // 10 USDC at 1:2: floors 3333333 + 6666666, the 1 micro-unit remainder goes to the 2-part leg.
+    const b = clientWith((c) => quoteReply(c));
+    const odd = await buildYeetPlan(input({ amountUsdc: 10, legs: [{ symbol: "WIF", parts: 1 }, { symbol: "BOME", parts: 2 }] }), { client: b.client, now: NOW });
+    expect(odd.legs.map((l) => l.amountIn)).toEqual(["3333333", "6666667"]);
+    // A coin at 0 parts is not quoted and not traded.
+    const c = clientWith((q) => quoteReply(q));
+    const zero = await buildYeetPlan(input({ legs: [{ symbol: "WIF", parts: 6 }, { symbol: "BOME", parts: 0 }, { symbol: "PENGU", parts: 2 }] }), { client: c.client, now: NOW });
+    expect(c.calls.length).toBe(2);
+    expect(zero.legs.map((l) => [l.symbol, l.parts, l.amountIn])).toEqual([
+      ["WIF", 6, "15000000"],
+      ["PENGU", 2, "5000000"],
+    ]);
+    // A request whose parts sum to 10 is planned exactly as before (same legs, same amounts, same plan id).
+    const d = clientWith((q) => quoteReply(q));
+    const ten = await buildYeetPlan(input(), { client: d.client, now: NOW });
+    expect(ten.legs.map((l) => l.amountIn)).toEqual(["12000000", "8000000"]);
+  });
+
   it("derives a stable plan id from the canonical request", async () => {
     const { client } = clientWith((c) => quoteReply(c));
     const a = await buildYeetPlan(input(), { client, now: NOW });
@@ -95,9 +124,11 @@ describe("buildYeetPlan", () => {
   });
 
   it.each([
-    [{ legs: [{ symbol: "WIF", parts: 6 }, { symbol: "BOME", parts: 3 }] }, /sum to 10, got 9/],
-    [{ legs: [{ symbol: "WIF", parts: 6.5 }, { symbol: "BOME", parts: 3.5 }] }, /positive integer/],
-    [{ legs: [{ symbol: "WIF", parts: 10 }, { symbol: "BOME", parts: 0 }] }, /positive integer/],
+    [{ legs: [{ symbol: "WIF", parts: 0 }, { symbol: "BOME", parts: 0 }] }, /at least one coin needs 1 or more parts/],
+    [{ legs: [{ symbol: "WIF", parts: 6.5 }, { symbol: "BOME", parts: 3.5 }] }, /whole number from 0 to 99/],
+    [{ legs: [{ symbol: "WIF", parts: -1 }, { symbol: "BOME", parts: 4 }] }, /whole number from 0 to 99/],
+    [{ legs: [{ symbol: "WIF", parts: 100 }] }, /whole number from 0 to 99/],
+    [{ legs: [{ symbol: "WIF", parts: 0 }, { symbol: "$WIF", parts: 5 }] }, /appears twice/],
     [{ legs: [{ symbol: "WIF", parts: 5 }, { symbol: "$WIF", parts: 5 }] }, /appears twice/],
     [{ legs: [{ symbol: "DOGE", parts: 10 }] }, /unknown Solana token/],
     [{ legs: [] }, /at least one leg/],

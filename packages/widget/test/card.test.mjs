@@ -9,6 +9,7 @@ import {contract} from '../../../contracts/validate.mjs';
 const BRIDGES = ['apps', 'openai'];
 const VALID_MS = 110_000;
 const parts = (card) => card.$$('.row output.parts').map((o) => Number(o.textContent));
+const shares = (card) => card.$$('.row [data-role=share]').map((o) => o.textContent);
 const primary = (card) => card.$('button[data-role=trade]');
 const toolCalls = (card) => card.calls.map((c) => c.name);
 
@@ -19,7 +20,8 @@ function quoteHost(base) {
     const p = structuredClone(base);
     revision += 1;
     p.structuredContent.revision = revision;
-    if (args.legs) p.structuredContent.legs = p.structuredContent.legs.map((l, i) => ({...l, parts: args.legs[i].parts}));
+    // Like the server: a coin at 0 parts is left out of the quote.
+    if (args.legs) p.structuredContent.legs = p.structuredContent.legs.map((l, i) => ({...l, parts: args.legs[i].parts})).filter((l) => l.parts > 0);
     p._meta['yeet/confirm'] = {code: `Q${String(revision).padStart(42, 'x')}`, expires_at: new Date(Date.now() + VALID_MS).toISOString().replace(/\.\d+Z$/, 'Z')};
     return p;
   };
@@ -32,43 +34,86 @@ function outboundExceptExecute(card) {
 }
 
 for (const bridge of BRIDGES) {
-  test(`${bridge}: steppers keep the sum at 10, each part at least 1, and re-quote through yeet_quote`, async () => {
+  test(`${bridge}: steppers set a free ratio of whole parts, show each coin's share live, and re-quote through yeet_quote`, async () => {
     const start = withExpiry(fixture('basket').result, VALID_MS);
     const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
     try {
       assert.deepEqual(parts(card), [4, 3, 3]);
-      // "+" on BOME takes one part from the largest other row (WIF).
+      assert.deepEqual(shares(card), ['40% · $8.00', '30% · $6.00', '30% · $6.00']);
+      // "+" on BOME changes only BOME: 4, 4 and 3 is 11 parts, and that is fine.
       await card.click(card.$$('.row')[1].querySelector('button[aria-label^=More]'));
-      assert.deepEqual(parts(card), [3, 4, 3]);
-      assert.deepEqual(card.calls.at(-1), {name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', legs: [{symbol: 'WIF', parts: 3}, {symbol: 'BOME', parts: 4}, {symbol: 'PENGU', parts: 3}]}});
-      // "−" on PENGU gives its part to the largest other row (BOME).
+      assert.deepEqual(parts(card), [4, 4, 3]);
+      assert.deepEqual(card.calls.at(-1), {name: 'yeet_quote', args: {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', legs: [{symbol: 'WIF', parts: 4}, {symbol: 'BOME', parts: 4}, {symbol: 'PENGU', parts: 3}]}});
+      // 20 USDC at 4:4:3 in micro-units: 7.272727 each for the 4s, 5.454545 for PENGU, the 1 left over to WIF.
+      assert.deepEqual(shares(card), ['36% · $7.27', '36% · $7.27', '27% · $5.45']);
+      // "−" on PENGU changes only PENGU.
       await card.click(card.$$('.row')[2].querySelector('button[aria-label^=Less]'));
-      assert.deepEqual(parts(card), [3, 5, 2]);
-      // Many taps in a row: always 10, never below 1, and every quote request sums to 10 as well.
-      let seed = 7;
-      for (let i = 0; i < 120; i++) {
-        seed = (seed * 1103515245 + 12345) % 2 ** 31;
-        const row = card.$$('.row')[seed % 3];
-        const b = row.querySelectorAll('button')[(seed >> 8) % 2];
-        if (!b.disabled) await card.click(b);
-        const p = parts(card);
-        assert.equal(p.reduce((a, b) => a + b, 0), 10, `tap ${i}: ${p}`);
-        assert.ok(p.every((v) => v >= 1), `tap ${i}: ${p}`);
-      }
-      for (const c of card.calls.filter((c) => c.name === 'yeet_quote')) assert.equal(c.args.legs.reduce((a, l) => a + l.parts, 0), 10);
+      assert.deepEqual(parts(card), [4, 4, 2]);
+      assert.deepEqual(shares(card), ['40% · $8.00', '40% · $8.00', '20% · $4.00']);
       assert.ok(!toolCalls(card).includes('execute_trade'), 'stepping never trades');
     } finally { await card.close(); }
   });
 
-  test(`${bridge}: "+" stops when every other row is at 1, "−" stops at 1`, async () => {
+  test(`${bridge}: a coin under the 3 USDC minimum holds the quote and says what to change; a coin at 0 is dimmed and left out`, async () => {
+    const start = withExpiry(fixture('basket').result, VALID_MS);
+    const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
+    const less = (i) => card.$$('.row')[i].querySelector('button[aria-label^=Less]');
+    const more = (i) => card.$$('.row')[i].querySelector('button[aria-label^=More]');
+    const quotes = () => card.calls.filter((c) => c.name === 'yeet_quote');
+    try {
+      await card.click(less(2)); await card.click(less(2));
+      assert.deepEqual(parts(card), [4, 3, 1]);
+      // PENGU would get 20 × 1/8 = 2.50 USDC: no quote is asked, and the card says what to change.
+      const asked = quotes().length;
+      const hold = card.$('[data-role=hold]');
+      assert.ok(hold, 'the hold message shows');
+      assert.match(hold.textContent, /PENGU \(\$2\.50\) is under the \$3\.00 minimum per coin\. Give PENGU more parts, set it to 0, or ask in the chat for at least \$24\.00 in total\./);
+      assert.equal(primary(card).disabled, true, 'no trade while held');
+      // Down to 0: PENGU is dimmed, out of the trade, and the quote sends it at 0.
+      await card.click(less(2));
+      assert.deepEqual(parts(card), [4, 3, 0]);
+      assert.equal(card.$('[data-role=hold]'), null);
+      assert.equal(quotes().length, asked + 1);
+      assert.deepEqual(card.calls.at(-1).args.legs, [{symbol: 'WIF', parts: 4}, {symbol: 'BOME', parts: 3}, {symbol: 'PENGU', parts: 0}]);
+      const row = card.$$('.row')[2];
+      assert.ok(row.classList.contains('off'));
+      assert.equal(row.querySelector('[data-role=share]').textContent, '0% · not in this trade');
+      assert.equal(less(2).disabled, true, '"−" stops at 0');
+      assert.equal(more(2).disabled, false, 'a coin at 0 can come back');
+      assert.match(card.$('.head').textContent, /2 coins/);
+      // Every coin at 0: the card asks for at least one coin and sends nothing.
+      for (const i of [0, 1]) while (!less(i).disabled) await card.click(less(i));
+      assert.deepEqual(parts(card), [0, 0, 0]);
+      assert.match(card.$('[data-role=hold]').textContent, /Every coin is at 0 parts\. Tap \+ on a coin to put it back in the basket\./);
+      for (const c of quotes()) if (c.args.legs) assert.ok(c.args.legs.some((l) => l.parts > 0));
+      // One coin back gets the whole amount.
+      await card.click(more(1));
+      assert.deepEqual(parts(card), [0, 1, 0]);
+      assert.deepEqual(shares(card), ['0% · not in this trade', '100% · $20.00', '0% · not in this trade']);
+      assert.deepEqual(card.calls.at(-1).args.legs, [{symbol: 'WIF', parts: 0}, {symbol: 'BOME', parts: 1}, {symbol: 'PENGU', parts: 0}]);
+      assert.ok(!toolCalls(card).includes('execute_trade'));
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: "+" works up to 99 parts and "−" works down to 0, whatever the other coins hold`, async () => {
     const start = withExpiry(fixture('basket-five').result, VALID_MS);
     const card = await mount('basket', {bridge, initial: start, tools: {yeet_quote: quoteHost(start)}});
     try {
       assert.deepEqual(parts(card), [3, 2, 2, 2, 1]);
-      assert.equal(card.$$('.row')[4].querySelector('button[aria-label^=Less]').disabled, true, 'at 1');
+      assert.equal(card.$$('.row')[4].querySelector('button[aria-label^=Less]').disabled, false, '"−" works at 1');
       const plus = () => card.$$('.row')[4].querySelector('button[aria-label^=More]');
       while (!plus().disabled) await card.click(plus());
-      assert.deepEqual(parts(card), [1, 1, 1, 1, 6]);
+      assert.deepEqual(parts(card), [3, 2, 2, 2, 99]);
+      for (const c of card.calls.filter((c) => c.name === 'yeet_quote' && c.args.legs)) assert.ok(c.args.legs.every((l) => Number.isInteger(l.parts) && l.parts >= 0 && l.parts <= 99));
+    } finally { await card.close(); }
+  });
+
+  test(`${bridge}: a 3:1:1 basket shows 60%, 20% and 20% of the amount`, async () => {
+    const card = await mount('basket', {bridge, initial: withExpiry(fixture('basket-ratio').result, VALID_MS)});
+    try {
+      assert.deepEqual(parts(card), [3, 1, 1]);
+      assert.deepEqual(shares(card), ['60% · $12.00', '20% · $4.00', '20% · $4.00']);
+      assert.equal(primary(card).disabled, false);
     } finally { await card.close(); }
   });
 

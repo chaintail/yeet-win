@@ -32,6 +32,10 @@ button{font:inherit;color:inherit}
 .who{display:flex;flex-direction:column;min-width:0}
 .sym{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .name{color:var(--muted);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.share{color:var(--yellow);font-size:.75rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* A coin at 0 parts: dimmed and out of the trade; its stepper stays usable so it can come back. */
+.row.off>.avatar,.row.off>.who,.row.off>.est{opacity:.45}
+.row.off .share{color:var(--muted);font-weight:400}
 .est{display:flex;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap;font-size:.8125rem}
 .est .amt{font-weight:700}
 .est .usd,.est.muted{color:var(--muted);font-size:.75rem}

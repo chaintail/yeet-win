@@ -90,7 +90,9 @@ test('shared pieces match the plan', () => {
   assert.ok(ok('proposal_id', 'p_abcdefghij0123456789') && !ok('proposal_id', 'p_short'));
   assert.ok(ok('trade_id', 't_abcdefghij0123456789'));
   assert.ok(ok('confirm', 'A'.repeat(43)) && !ok('confirm', 'A'.repeat(44)));
-  assert.ok(ok('leg_in', {symbol: 'WIF', parts: 10}) && !ok('leg_in', {symbol: 'WIF', parts: 0}) && !ok('leg_in', {symbol: 'WIF', parts: 3, x: 1}));
+  // Parts are a free ratio of whole numbers: 0 (left out) to 99 per coin, no fixed total.
+  assert.ok(ok('leg_in', {symbol: 'WIF', parts: 10}) && ok('leg_in', {symbol: 'WIF', parts: 0}) && ok('leg_in', {symbol: 'WIF', parts: 99}));
+  assert.ok(!ok('leg_in', {symbol: 'WIF', parts: 100}) && !ok('leg_in', {symbol: 'WIF', parts: -1}) && !ok('leg_in', {symbol: 'WIF', parts: 1.5}) && !ok('leg_in', {symbol: 'WIF', parts: 3, x: 1}));
   assert.ok(ok('time', '2026-11-12T13:30:00Z') && !ok('time', '2026-11-12 13:30'));
 });
 

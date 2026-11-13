@@ -5,7 +5,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"error\":\"AMOUNT_TOO_SMALL\",\"message\":\"Each coin needs at least the minimum per coin, so raise the amount or use fewer coins.\",\"retryable\":false}"
+        "text": "{\"error\":\"AMOUNT_TOO_SMALL\",\"message\":\"Each coin needs at least the minimum per coin (3 USDC), so raise the amount, give the smallest coin more parts or set it to 0.\",\"retryable\":false}"
       }
     ]
   }

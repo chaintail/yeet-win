@@ -71,7 +71,7 @@ card polls trade_status every 5 s ──> receipt (status per coin, where the fu
 
 1. The assistant calls `yeet_propose`. The result carries the quote for the card and the confirm code in `_meta`, which the model does not read.
 2. The router splits the USDC by parts in whole base units and asks 1Click for one quote per coin, in parallel.
-3. The card shows each coin, its cost, the minimum you get, and the total cost. Steppers re-quote through `yeet_quote`.
+3. The card shows each coin, its cost, the minimum you get, and the total cost. Its steppers set each coin's parts (0 to 99, any total) and show each coin's percent and USDC as you tap; each change re-quotes through `yeet_quote`.
 4. A tap calls `execute_trade` with the code for that exact proposal and revision. Only the card can make that call.
 5. The server checks the code and limits, takes a live quote, and sends USDC on Base to each coin's deposit address.
 6. Solvers swap and deliver to the Solana wallet. A leg that cannot fill is refunded to the Base address.
@@ -115,7 +115,7 @@ Entered in Unstoppable DeFi, Agent Economy, Memecoins With Mechanics and Open In
 - The dry quote above: 19.99 USD in, about 19.37 USD of coins out, so about 3% of cost at that moment, with a minimum-received floor at 1% slippage. Without a 1Click partner key (`ONECLICK_JWT`) the [1Click docs](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) state an extra 0.25% fee, which the CLI flags.
 - Estimated time is about 34 seconds after the deposit confirms. Legs run in parallel.
 - A quote expires. The confirm code carries an `expires_at`; after it the button turns off and the card offers **Refresh quote**.
-- At most 5 coins per basket; parts are whole numbers summing to 10.
+- At most 5 coins per basket. Parts are a ratio of whole numbers, 0 to 99 per coin: 6 and 4 is 60% and 40%, 3, 1 and 1 is 60%, 20% and 20%. A coin at 0 is left out; at least one coin needs 1 or more.
 - A basket is several independent swaps, so it can partly fill. The receipt says which coins arrived, which were refunded, and where each leg's funds are.
 - Meme coins can go to zero. Only your tap trades.
 

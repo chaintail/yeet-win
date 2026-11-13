@@ -1,0 +1,12 @@
+{
+  "tool": "yeet_propose",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"PARTS_EMPTY\",\"message\":\"Every coin is at 0 parts, so give at least one coin 1 or more parts.\",\"retryable\":false}"
+      }
+    ]
+  }
+}

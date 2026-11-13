@@ -19,16 +19,19 @@ describe("splitByParts", () => {
     expect(splitByParts(1_000_001n, [2, 4, 4])).toEqual([200_000n, 400_001n, 400_000n]);
   });
 
+  it("splits any ratio, including sums other than 10 and coins at 0", () => {
+    expect(splitByParts(20_000_000n, [3, 1, 1])).toEqual([12_000_000n, 4_000_000n, 4_000_000n]);
+    expect(splitByParts(10_000_000n, [1, 2])).toEqual([3_333_333n, 6_666_667n]);
+    expect(splitByParts(7_000_000n, [0, 99, 1])).toEqual([0n, 6_930_000n, 70_000n]);
+  });
+
   it("always sums to the total", () => {
     for (let i = 0; i < 500; i++) {
       const total = BigInt(Math.floor(Math.random() * 1e12));
       const parts: number[] = [];
-      let left = 10;
-      while (left > 0) {
-        const p = 1 + Math.floor(Math.random() * left);
-        parts.push(p);
-        left -= p;
-      }
+      const n = 1 + Math.floor(Math.random() * 5);
+      for (let k = 0; k < n; k++) parts.push(Math.floor(Math.random() * 100));
+      if (!parts.some((p) => p > 0)) parts[0] = 1;
       const shares = splitByParts(total, parts);
       expect(shares.reduce((a, b) => a + b, 0n)).toBe(total);
       expect(shares.every((s) => s >= 0n)).toBe(true);

@@ -22,7 +22,7 @@ All paths are relative to `packages/router`. Every response is parsed with zod (
 | Field | Value | Why |
 |---|---|---|
 | `swapType` | `EXACT_INPUT` | The person picks how much USDC each coin gets; the output floats. |
-| `amount` | the leg's share in base units | `splitByParts` splits the USDC by parts (summing to 10) in whole base units; the rounding remainder goes to the leg with the most parts, so the legs always add up to the request exactly. |
+| `amount` | the leg's share in base units | `splitByParts` splits the USDC by parts (any ratio; each leg gets floor(total × parts / sum of parts)) in whole base units; the rounding remainder goes to the leg with the most parts, so the legs always add up to the request exactly. |
 | `originAsset` / `destinationAsset` | NEP-141 asset ids from `catalog.json` | For example USDC on Base is `nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near`, WIF on Solana is `nep141:sol-b9c68f94ec8fd160137af8cdfe5e61cd68e2afba.omft.near`. |
 | `depositType` | `ORIGIN_CHAIN` | Funds are sent on Base (YEET) or Solana (SKEET), not from a NEAR Intents balance. |
 | `recipient`, `recipientType` | the person's wallet, `DESTINATION_CHAIN` | Coins land in the person's own Solana wallet (YEET) or USDC in their own Base wallet (SKEET). |
