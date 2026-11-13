@@ -10,7 +10,7 @@ const LOGOS=__LOGOS__;     // {SYMBOL: data URI}: each coin's own logo (src/coin
 const SPIN=__SPIN__;
 const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow (brand/tools/outline.py)
 const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
-const WheelCard=__WHEELCARD__(window); // src/wheel-card.js: the daily and lucky wheel card
+const WheelCard=__WHEELCARD__(window); // src/wheel-card.js: the daily wheel (views home and wheel) and the lucky wheel (view lucky)
 const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over src/vendor/wallet-request.mjs
 const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
 const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer';
@@ -25,7 +25,7 @@ const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
 const EVM_TX=/^0x[0-9a-fA-F]{64}$/,SOL_TX=/^[1-9A-HJ-NP-Za-km-z]{43,90}$/;
 const EXPLORERS=new Set(['basescan.org','solscan.io','explorer.near-intents.org','nearblocks.io']);
-const WAITING={overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
+const WAITING={wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…'};
 
 const root=document.getElementById('root');
 const pending=new Map();let sequence=0;
@@ -43,7 +43,7 @@ let shareOpen=false,shareSay=null,lastKind=null,prevKeys=new Map();
 let roster=null;           // {proposal_id,symbols}: every coin of the YEET basket, also those stepped to 0 parts
 let hold=null;             // {title,text}: why the stepped parts can't be quoted yet (a coin under the minimum, or no parts)
 let spinBusy=false,spinRecalled=false,luckyData=null,homeStack=null;
-spinWon=VIEW==='home'&&state.spin?state.spin:null;
+spinWon=(VIEW==='home'||VIEW==='wheel')&&state.spin?state.spin:null;
 let expiryTimer=null,pollTimer=null,polls=0,pollFailures=0,lastKey=null,lastHeight=-1,heightFrame=null;
 
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined&&text!==null)n.textContent=String(text);return n};
@@ -137,7 +137,9 @@ function kindOf(d){
  if(d.wallets&&typeof d.ready==='string')return 'home';
  if(d.solana&&d.base&&has(d,'priced_at'))return 'portfolio';
  if(Array.isArray(d.rows)&&d.me)return 'leaderboard';
- if(WheelCard.logic.normalizeLucky(d))return 'lucky';
+ if(d.checkin&&typeof d.checkin==='object'&&Number.isInteger(d.checkin.total))return 'checkin';
+ // The lucky wheel is its own card (a trading offer); the daily wheel never shows it.
+ if(VIEW==='lucky'&&WheelCard.logic.normalizeLucky(d))return 'lucky';
  if(Number.isInteger(d.xp_won))return 'spin';
  return null;
 }
@@ -179,10 +181,12 @@ function show(data,meta){
  if(kind==='lucky')luckyData=data;
  if(kind==='spin'){
   spinWon=data;saveState({spin:spinToday(data)??undefined});
-  if(current?.kind==='home'){
-   const x=current.data.xp||{};const m=x.next_streak_milestone&&x.next_streak_milestone.days>data.streak_days?x.next_streak_milestone:null;
+  // The daily wheel's numbers live in the home card's xp block, or in the check-in card's checkin block.
+  const at=current?.kind==='home'?'xp':current?.kind==='checkin'?'checkin':null;
+  if(at){
+   const x=current.data[at]||{};const m=x.next_streak_milestone&&x.next_streak_milestone.days>data.streak_days?x.next_streak_milestone:null;
    const left=Number.isInteger(data.spins_available)?data.spins_available:0;
-   current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:left>0,spins_available:left,extra_spin_reason:data.extra_spin_reason??null,
+   current.data={...current.data,[at]:{...x,total:data.total,streak_days:data.streak_days,spin_available:left>0,spins_available:left,extra_spin_reason:data.extra_spin_reason??null,
     ...(Array.isArray(data.stamps)?{stamps:data.stamps}:{}),...(Number.isInteger(data.sets_completed)?{sets_completed:data.sets_completed}:{}),next_streak_milestone:m}};
    render();return;
   }
@@ -998,6 +1002,13 @@ function renderOverview(d){
  return c;
 }
 //#end
+/** The daily check-in card: the wheel card alone (XP, streak, stamps, the spin). */
+function renderCheckin(d){
+ const xp=d.checkin;
+ if(spinsLeft(xp)===0&&!spinWon&&!spinBusy)recallSpin();
+ return wheelSection(xp);
+}
+//#if home
 const READY={ready:['Ready to YEET','ok'],needs_signer:['Finish wallet set-up','wait'],needs_funds:['Add USDC','wait'],paused:['Trading paused','bad']};
 function renderHome(h){
  const c=card('home',null,null);const [label,tone]=READY[h.ready]??['Checking…','wait'];
@@ -1025,6 +1036,7 @@ function renderHome(h){
  if(w.parentNode!==homeStack)homeStack.append(w);
  return homeStack;
 }
+//#end
 function renderSpin(){return wheelSection(null)}
 function renderLucky(){return wheelSection(null)}
 //#if portfolio
@@ -1103,14 +1115,14 @@ function entrance(node){
  node.querySelectorAll('[data-count-to]').forEach((n,i)=>{const to=Number(n.dataset.countTo);const pre=n.textContent.startsWith('+')?'+':'';window.setTimeout(()=>windup(n,to,{pre,dur:900}),500+i*70)});
 }
 let lockTimer=null;
-const WHEEL_KINDS=new Set(['spin','lucky']);
+const WHEEL_KINDS=new Set(['spin','lucky','checkin']);
 function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
   node=current.kind==='overview'?renderOverview(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
-   :current.kind==='lucky'?renderLucky(current.data):renderError(current.data,current.proposal_id);
+   :current.kind==='lucky'?renderLucky(current.data):current.kind==='checkin'?renderCheckin(current.data):renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
  if(kind!=='basket')basketUi=null;
  if(kind!=='receipt')settleUi=null;

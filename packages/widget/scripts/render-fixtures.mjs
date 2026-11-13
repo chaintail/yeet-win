@@ -14,7 +14,7 @@ mkdirSync(out, {recursive: true});
 // Pages from an earlier run go first, so a fixture that no longer exists leaves no page behind. Only .html files.
 for (const f of readdirSync(out)) if (f.endsWith('.html')) unlinkSync(new URL(f, out));
 
-const VIEW_OF = {overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'home', lucky: 'home', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const VIEW_OF = {overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 const json = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
 const pages = [];
 for (const file of readdirSync(new URL('fixtures/', root)).filter((f) => f.endsWith('.json')).sort()) {

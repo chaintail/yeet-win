@@ -756,7 +756,7 @@ test('already spun: a reopened card shows today\'s spin at rest, from widget sta
 
 test('the lucky wheel: five hot coins, a spin picks one, the offer opens a 5 USDC YEET quote for it', async () => {
   const lucky = (slice) => ({structuredContent: {lucky: {lucky_id: 'l_7k2m9q4x8v1b', wheel: ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT'].map((coin) => ({coin})), slice, amount_usdc: '5', claimed: false}}});
-  const card = await mount('home', {bridge: 'openai', initial: lucky(null), tools: {lucky_spin: () => lucky(2), yeet_propose: () => withExpiry(fixture('basket').result, VALID_MS)}});
+  const card = await mount('lucky', {bridge: 'openai', initial: lucky(null), tools: {lucky_spin: () => lucky(2), yeet_propose: () => withExpiry(fixture('basket').result, VALID_MS)}});
   try {
     assert.equal(phase(card), 'lucky-ready');
     assert.deepEqual(coins(card), ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT']);

@@ -1,7 +1,9 @@
 (function yeetWheelCardFactory(window){
 'use strict';
-// The daily wheel card: every slice is a coin; a spin lands on one, pays XP and adds a stamp of that coin.
-// The same component runs the lucky wheel (five hot coins; YEET into the landed coin for a bonus spin).
+// The daily wheel card (a check-in): every slice is a coin; a spin lands on one, pays XP and adds a stamp of that coin.
+// The lucky wheel card (a trading offer: five hot coins, YEET into the landed coin) is drawn by the same rotor in its
+// own card, never inside the daily wheel: the lucky wheel spins only its own draw, and the bonus spin a lucky YEET
+// earns is spun on the daily wheel.
 // The server draws (daily_spin, docs/WHEEL-STAMPS.md); this only moves to the slice it names.
 // Motion is transform and opacity only, and only while something moves: no frame loop at rest.
 
@@ -166,7 +168,8 @@ function extraLine(m){
 function describe(m,now=Date.now()){
  const phase=phaseOf(m),last=m.last;
  const out={phase,hub:{main:'SPIN',sub:'',enabled:false},title:m.mode==='lucky'?'Lucky wheel':'Daily spin',say:[],award:null,rail:null,streak:null,offer:null};
- if(phase==='ready'||phase==='extra'||phase==='lucky-ready'||phase==='lucky-claimed')out.hub={main:'SPIN',sub:phase==='extra'?'AGAIN':phase==='lucky-claimed'?'BONUS':'',enabled:true};
+ if(phase==='ready'||phase==='extra'||phase==='lucky-ready')out.hub={main:'SPIN',sub:phase==='extra'?'AGAIN':'',enabled:true};
+ else if(phase==='lucky-claimed')out.hub={main:m.lucky.coin??'',sub:'',enabled:false};
  else if(phase==='spinning')out.hub={main:'',sub:'',enabled:false};
  else if(phase==='spent')out.hub=last?{main:`+${last.xp_won+last.set_bonus_xp}`,sub:'XP',enabled:false}:{main:'SPIN',sub:'',enabled:false};
  else if(phase==='lucky-landed')out.hub={main:m.lucky.coin,sub:'',enabled:false};
@@ -176,7 +179,7 @@ function describe(m,now=Date.now()){
   if(phase==='spinning')out.say.push('Spinning…');
   if(phase==='lucky-landed'){out.say.push(`The wheel picked ${L.coin}.`);out.offer={coin:L.coin,amount_usdc:L.amount_usdc,lucky_id:L.lucky_id,
    label:`YEET $${L.amount_usdc} into ${L.coin}`,line:`YEET $${L.amount_usdc} into ${L.coin} and get a bonus spin: more XP and another stamp.`}}
-  if(phase==='lucky-claimed')out.say.push('Your bonus spin is ready. Tap the wheel.');
+  if(phase==='lucky-claimed')out.say.push('Bonus spin earned. It is waiting on your daily wheel.');
   return out;
  }
  if(last){

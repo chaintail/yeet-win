@@ -161,7 +161,8 @@ describe('the words', () => {
     d = say({lucky: lucky(2)});
     assert.deepEqual(d.offer, {coin: 'PENGU', amount_usdc: '5', lucky_id: 'l_7k2m9q4x8v1b', label: 'YEET $5 into PENGU', line: 'YEET $5 into PENGU and get a bonus spin: more XP and another stamp.'});
     d = say({lucky: lucky(2, {claimed: true})});
-    assert.deepEqual([d.hub, d.say], [{main: 'SPIN', sub: 'BONUS', enabled: true}, ['Your bonus spin is ready. Tap the wheel.']]);
+    // The lucky wheel never spins the daily wheel: the bonus spin it earned waits on the daily wheel card.
+    assert.deepEqual([d.hub, d.say], [{main: 'PENGU', sub: '', enabled: false}, ['Bonus spin earned. It is waiting on your daily wheel.']]);
   });
   it('never says a banned word, never promises a multiplier, never "Only your tap trades"', () => {
     const text = all.join(' ') + readFileSync(new URL('../src/wheel-card.js', import.meta.url), 'utf8');
