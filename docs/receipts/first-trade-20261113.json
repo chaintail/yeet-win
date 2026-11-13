@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "kind": "yeet-first-trade-public-receipt",
+  "date_et": "2026-11-13",
+  "server_commit": "c7cef1e",
+  "outcome": "FAILED_AT_SIGNING",
+  "summary": "First supervised real trade, 5 USDC on Base to WIF on Solana via NEAR Intents 1Click. The sponsored Base USDC transfer was refused by the wallet signer with HTTP 400. No USDC left the wallet, nothing was deposited, no WIF was received. Trading was switched off right after.",
+  "request": {
+    "amount_in_usdc": "5",
+    "coin": "WIF",
+    "coin_chain": "solana",
+    "slippage_bps": 100,
+    "gas_mode": "sponsored"
+  },
+  "quote": {
+    "est_out_wif": "31.464784",
+    "min_out_wif": "31.150136",
+    "cost_bps": 541,
+    "max_cost_bps": 800,
+    "time_estimate_s": 34
+  },
+  "oneclick": {
+    "deposit_address": "0x23Ad24799ee3894e7bA81dB7357Ab1985d29A778",
+    "status_trail": ["PENDING_DEPOSIT"],
+    "final_status_at_report": "PENDING_DEPOSIT",
+    "deposit_deadline_utc": "2026-11-16T09:20:33.258Z",
+    "near_intents_explorer": "https://explorer.near-intents.org/transactions/0x23Ad24799ee3894e7bA81dB7357Ab1985d29A778"
+  },
+  "base": {
+    "tx_hash": null,
+    "note": "No Base transaction was created: the signer refused the sponsored send (HTTP 400).",
+    "deposit_address_basescan": "https://basescan.org/address/0x23Ad24799ee3894e7bA81dB7357Ab1985d29A778"
+  },
+  "solana": {
+    "tx_hash": null,
+    "wif_received": "0"
+  },
+  "timeline_et": [
+    {"at": "2026-11-13T03:49:48-05:00", "event": "trading enabled for one allowlisted account"},
+    {"at": "2026-11-13T03:50:24-05:00", "event": "public /version reports trading live"},
+    {"at": "2026-11-13T03:50:32-05:00", "event": "live proposal: 5 USDC -> est 31.464784 WIF, cost 5.41%"},
+    {"at": "2026-11-13T03:50:34-05:00", "event": "execute: live 1Click quote with deposit address; transfer to signer refused, HTTP 400"},
+    {"at": "2026-11-13T03:50:52-05:00", "event": "trading disabled (live off, kill switch on)"},
+    {"at": "2026-11-13T03:51:24-05:00", "event": "public /version reports trading paused"}
+  ],
+  "independent_checks_et_2026-11-13T03:52": {
+    "base_wallet_usdc": "20 (unchanged; public Base RPC eth_call balanceOf)",
+    "deposit_address_usdc": "0 (public Base RPC)",
+    "solana_wif_token_accounts": "none (public Solana RPC getTokenAccountsByOwner, WIF mint EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm)",
+    "oneclick_status": "PENDING_DEPOSIT (public 1Click /v0/status)"
+  },
+  "usdc_out": "0",
+  "wif_in": "0",
+  "xp_awarded": null
+}
