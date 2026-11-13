@@ -84,7 +84,7 @@ function saveState(patch){state={...state,...patch,version:1,view:VIEW};try{wind
 // replaces the last, so the last six events ride together; widget state carries the same text as modelContent).
 // The kinds in SAY also post one chat message so ChatGPT answers right away (window.openai.sendFollowUpMessage, else
 // ui/message). One report per event: `told` survives a reload of the card through widget state.
-const SAY=new Set([]);
+const SAY=new Set(['spin','refused','trade','funds']);
 const told=new Set(state.told??[]);let events=[];
 const eventText=()=>events.map(e=>`YEET card: ${e}`).join('\n');
 function tell(kind,key,text){
@@ -177,7 +177,7 @@ function show(data,meta){
   if(TRADE.key!==`${data.proposal_id}:${data.revision}`&&!busy){TRADE.phase='idle';TRADE.key=null}
  }
  if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. This is the new quote.';return show(data.requote,meta)}
- if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status))poll(POLL_MS);else window.clearTimeout(pollTimer)}
+ if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status)){openTrades.add(data.trade_id);poll(POLL_MS)}else{window.clearTimeout(pollTimer);if(openTrades.has(data.trade_id))tellTrade(data)}}
  if(kind==='lucky')luckyData=data;
  if(kind==='spin'){
   spinWon=data;saveState({spin:spinToday(data)??undefined});
@@ -249,6 +249,35 @@ const firstSeen=new Map(); // trade_id -> when this card first showed it (elapse
 const FAIL_NOTE={inline:'This card couldn’t send your trade. Nothing was sent.',page_timeout:'The YEET page didn’t finish the trade. Ask in the chat for your trade status.',
  expired:'Time ran out before the trade went out. Nothing was sent. Refresh for a new quote.',not_sent:'Nothing was sent. Your funds are still in your wallet.',
  wallet:'This sign-in has a different wallet than your YEET account. Nothing was sent.'};
+// What the model is told when a trade is refused or stops: the reason in one sentence, then what was protected, so it
+// can say so in its own words (owner: "it looks like the AI saved their ass"). The card keeps its own short message.
+const SAFE='Nothing left their wallet.';
+const REFUSED={COST_TOO_HIGH:`The trade was stopped before anything was sent, because the swap cost had risen above the YEET limit. ${SAFE}`,
+ REQUOTE_REQUIRED:`The trade was stopped before anything was sent, because the price moved past their minimum between the quote and the hold. ${SAFE} The card shows a fresh quote.`,
+ TRADING_PAUSED:`The trade did not go out, because trading is paused right now. ${SAFE}`,
+ CONFIRMATION_REQUIRED:`The trade did not go out, because the quote had expired. ${SAFE} A fresh quote is needed.`,
+ LIMIT_EXCEEDED:`The trade did not go out, because it is over their limit. ${SAFE}`,
+ BALANCE_LOW:`The trade did not go out, because they do not hold enough USDC for it. ${SAFE}`,
+ expired:`Time ran out before the trade went out. ${SAFE} A fresh quote is needed.`,not_sent:`The trade was not sent. ${SAFE}`,
+ inline:`The card could not send the trade from this window. ${SAFE}`,page_timeout:'The trade was not finished on the YEET page in time. Check its status before a retry.',
+ wallet:`This device is signed in with another account than their YEET account, so the trade was not sent. ${SAFE}`};
+function tellRefused(key,code,message){
+ const own=OWN_MESSAGE.has(code)&&typeof message==='string'&&message?` ${message.slice(0,300)}`:'';
+ tell('refused',`refused:${key}:${code}`,(REFUSED[code]??`The trade did not go out (${ERRORS[code]?.[0]??'YEET could not reach a service it needs'}). ${SAFE}`)+own);
+}
+// The trades this card saw before they were final: only those are reported when they finish.
+const openTrades=new Set();
+function tellTrade(t){
+ const skeet=t.direction==='skeet',legs=Array.isArray(t.legs)?t.legs:[],landed=legs.filter(l=>l?.status==='SUCCESS').length;
+ const got=(Array.isArray(t.received)?t.received:[]).filter(r=>safeSymbol(r?.symbol)&&amount(r?.amount)).map(r=>`${amount(r.amount)} ${r.symbol}`);
+ const xp=t.xp_award&&Number.isInteger(t.xp_award.points)&&t.xp_award.points>0?` They earned ${t.xp_award.points} XP.`:'';
+ const what=skeet?'SKEET':'YEET';
+ const text=t.status==='success'?`The ${what} landed${got.length?`: they got ${listOf(got)}`:''}.${xp}`
+  :t.status==='partial'?`The ${what} is done: ${landed} of ${legs.length} coins landed${got.length?` (${listOf(got)})`:''} and the rest was refunded to their wallet.${xp}`
+  :t.status==='refunded'?`Nothing was ${skeet?'sold':'bought'}: the ${what} was refunded to their wallet.`
+  :`The ${what} did not go through. Check their portfolio before a retry.`;
+ tell('trade',`trade:${t.trade_id}`,text);
+}
 async function tap(){
  const p=current?.data;if(current?.kind!=='basket'||!canTap(p))return;
  const c=confirm;const key=`${c.proposal_id}:${c.revision}`;
@@ -272,13 +301,14 @@ async function tap(){
  signin=null;
  if(out.kind==='answer'){
   trading=null;const u=out.result;
-  if(kindOf(u.data)==='error'){TRADE.phase='idle';TRADE.key=null;busy=false;current={kind:'error',data:u.data,proposal_id:p.proposal_id};render();return}
+  if(kindOf(u.data)==='error'){TRADE.phase='idle';TRADE.key=null;busy=false;tellRefused(key,u.data.error,u.data.message);current={kind:'error',data:u.data,proposal_id:p.proposal_id};render();return}
+  if(u.data?.status==='requote_required')tellRefused(key,'REQUOTE_REQUIRED');
   TRADE.phase='done';busy=false;show(u.data,u.meta);return;
  }
  if(out.kind==='idle'){trading=null;TRADE.phase='idle';TRADE.key=null;busy=false;render();return}
  TRADE.phase=out.kind==='sending'?'sending':out.kind;busy=false;
  if(out.kind==='sending')note='Live updates paused. Ask in the chat for your trade status.';
- else if(out.kind==='failed'&&FAIL_NOTE[out.reason])note=FAIL_NOTE[out.reason];
+ else if(out.kind==='failed'&&FAIL_NOTE[out.reason]){note=FAIL_NOTE[out.reason];tellRefused(key,out.reason)}
  if(out.data&&kindOf(out.data)==='receipt')show(out.data,null);else render();
 }
 /** Each step of the signing machine. Once the trade exists the card shows it as a receipt: one row per coin. */
@@ -499,12 +529,22 @@ function wheelCard(){
    if(k===(lucky?'lucky':'spin'))return {data:u.data};
    return {error:typeof u.data?.error==='string'&&Object.hasOwn(ERRORS,u.data.error)?u.data.error:'TEMPORARILY_UNAVAILABLE'};
   },
-  landed(data){spinBusy=false;show(data,null)},
+  landed(data){spinBusy=false;tellSpin(data);show(data,null)},
   failed(code){spinBusy=false;note=ERRORS[code]?.[0]??ERRORS.TEMPORARILY_UNAVAILABLE[0];render()},
   // The lucky wheel's offer opens a normal YEET quote for the landed coin; the trade itself is the basket's tap.
   yeet(offer,b){fromHolding('yeet_propose',{amount_usdc:offer.amount_usdc,legs:[{symbol:offer.coin,parts:1}],lucky_id:offer.lucky_id},b)},
  });
  return wcard;
+}
+/** A spin the person just made, for the model: the coin, the XP, the stamp count, the streak, an extra spin. */
+function tellSpin(d){
+ const L=WheelCard.logic.normalizeLucky(d);
+ if(L){if(L.coin)tell('lucky',`lucky:${L.lucky_id}`,`The lucky wheel landed on ${L.coin}. The offer on the card: YEET ${L.amount_usdc} USDC into ${L.coin} for a bonus daily spin and a ${L.coin} stamp.`);return}
+ if(!Number.isInteger(d?.xp_won))return;
+ const s=d.stamp&&safeSymbol(d.stamp.coin)?d.stamp:null,left=Number.isInteger(d.spins_available)?d.spins_available:0;
+ const stamp=s?` and a ${s.coin} stamp, ${s.filled} of ${s.slots} on their ${s.coin} card${s.set_completed?` (the set is complete${d.set_bonus_xp>0?`, ${d.set_bonus_xp} bonus XP`:''})`:''}`:'';
+ const extra=left>0?`${left} extra spin${left===1?'':'s'} earned and waiting${d.extra_spin_reason==='streak_milestone'?' (streak milestone)':d.extra_spin_reason==='trade_bonus'?' (bonus from their YEET)':''}`:'no extra spin';
+ tell('spin',`spin:${d.next_spin_at}:${d.total}`,`Daily check-in done. The wheel${s?` landed on ${s.coin}:`:' paid'} ${d.xp_won} XP${stamp}. Streak: ${d.streak_days} day${d.streak_days===1?'':'s'}; ${extra}; ${Number(d.total).toLocaleString('en-US')} XP in all.`);
 }
 /** The wheel card for what the card holds now: the home xp block, today's last spin, a lucky wheel. */
 function wheelSection(xp){
@@ -796,7 +836,9 @@ function renderBasket(p){
   if(skeet){a.append(num(null,String(traded.length),'parts'),document.createTextNode(` coin${traded.length===1?'':'s'}`));z.append(document.createTextNode('Get '),mark(el('b','num',`≈ ${money(t.out_usd)??'—'}`),'total',true))}
   else{a.append(num(null,String(sum),'parts'),document.createTextNode(' parts'));const tb=mark(el('b','num',usdFmt.format(Number(amt)||0)),'total',true);z.append(document.createTextNode('Total '),tb);ui.total=tb}
   f.append(a,z);c.append(f)}
- const warns=(Array.isArray(p.warnings)?p.warnings:[]).filter(w=>Object.hasOwn(WARN,w)&&w!=='COST_HIGH');
+ // Not enough USDC: the YEET button is shut and says why beside it (owner, voice 39611); no chip repeats it.
+ const short=!skeet&&(Array.isArray(p.warnings)?p.warnings:[]).includes('BALANCE_LOW');
+ const warns=(Array.isArray(p.warnings)?p.warnings:[]).filter(w=>Object.hasOwn(WARN,w)&&w!=='COST_HIGH'&&w!=='BALANCE_LOW');
  if(warns.length){const box=mark(el('div','chips'),'warns');for(const w of warns)box.append(el('span','chip plain',WARN[w]));c.append(box)}
  if(hold){const h=alertBox(hold.title,hold.text,'hold');h.dataset.role='hold';c.append(h)}
  else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;c.append(alertBox(e[0],OWN_MESSAGE.has(inlineError)&&inlineMessage?inlineMessage.slice(0,500):e[1],'problem'))}
@@ -824,14 +866,14 @@ function renderBasket(p){
  kv.append(kvRow('Lands in',document.createTextNode(landsIn(t.time_estimate_s))));
  if(amountDraft!==null||draft)kv.classList.add('stale');
  c.append(kv);
- const live=canTap(p);
+ const live=canTap(p)&&!short;
  // Nothing holds a price: the numbers are an estimate, and the trade takes the live price or does not happen.
  {const e=mark(el('p','est-note',`Estimate. The live price is taken when you ${skeet?'SKEET':'YEET'}.`),'estimate',true);e.dataset.role='estimate';c.append(e)}
  if(signin&&TRADE.key===`${p.proposal_id}:${p.revision}`)c.append(signinBox());
  // The signer loads while the quote is up, so a tap goes straight to signing.
  else if(live&&canCall()&&signerCfg.script&&!signerP)loadSigner().then(s=>s?.session()).catch(()=>{});
- const primary=tradeButton(p,live);ui.trade=primary;if(!signin){c.append(primary);if(primary.hint&&live)c.append(primary.hint)}
- const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live&&TRADE.phase==='idle';
+ const primary=tradeButton(p,live);ui.trade=primary;if(!signin){c.append(primary);if(short&&TRADE.phase==='idle'){const w=mark(el('p','hold-hint warn','Not enough USDC for this basket. Add funds or pick a smaller amount.'),'short',true);w.dataset.role='short';w.setAttribute('role','status');c.append(w)}else if(primary.hint&&live)c.append(primary.hint)}
+ const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live&&!short&&TRADE.phase==='idle';
  const acts=el('div','acts-row');
  if(expired&&canCall()){const r=button('ghost sm','Refresh quote',()=>refresh(p.proposal_id));r.dataset.role='refresh';acts.append(r)}
  if(back&&!busy){const r=button('ghost sm','Back',goBack);r.dataset.role='back';acts.append(r)}

@@ -199,7 +199,8 @@ for (const bridge of BRIDGES) {
       for (const s of card.states) assert.ok(!JSON.stringify(s).includes(code), 'not in widget state');
       assert.ok(card.states.length === 0 || card.states.at(-1).trade_id === 't_q8w2e6r4t1y9u3i7o5p0');
       assert.ok(!logs.some((l) => l.includes(code)), 'not logged');
-      assert.ok(!card.outbound.some(({via, msg}) => via === 'sendFollowUpMessage' || msg?.method === 'ui/message'), 'no chat messages');
+      // The card reports the finished trade to the chat (test/reports.test.mjs); the code is in none of it (checked above).
+      assert.ok(card.reports().said.every((t) => t.startsWith('YEET card: ') && !t.includes(code)));
     } finally {
       Object.assign(console, saved);
       await card.close();
