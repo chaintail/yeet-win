@@ -2,7 +2,7 @@
 
 Meme-coin trading inside ChatGPT, settled through NEAR Intents, where the assistant can propose a trade but cannot execute it.
 
-You ask for a basket ("20 USDC into WIF and BOME, 6 to 4"). A card appears in the chat with one row per coin, a stepper on each row, and a live NEAR Intents 1Click quote. **The trade tool is hidden from the model** and runs only with a one-time code that the card alone receives, so only your tap on **⚡ YEET** trades. YEET is built so that the tap sends your USDC on Base to one 1Click deposit address per coin; NEAR Intents solvers swap it and deliver the coins to your own Solana wallet, or refund it to your Base wallet. **SKEET** sells a coin back to USDC the same way.
+You ask for a basket ("20 USDC into WIF and BOME, 6 to 4"). A card appears in the chat with one row per coin, a stepper on each row, an amount slider, and a live NEAR Intents 1Click quote. **The trade tool is hidden from the model** and runs only with a one-time code that the card alone receives, so only your tap on **⚡ YEET** trades. YEET is built so that the tap sends your USDC on Base to one 1Click deposit address per coin; NEAR Intents solvers swap it and deliver the coins to your own Solana wallet, or refund it to your Base wallet. **SKEET** sells a coin back to USDC the same way.
 
 The problem it solves: buying a Solana meme coin from a chat today means a separate wallet app, a bridge, SOL for gas, and an assistant that either cannot act or can act without you. YEET keeps the assistant in the loop for prices and baskets and keeps the money step in your hands.
 
@@ -50,7 +50,7 @@ Then, in any order:
 |---|---|
 | `npm test` | Three suites pass. Contract: `tests 7, pass 7`. Router: `Tests 72 passed \| 3 skipped (75)` (the 3 skipped are the live tests). Cards: `tests 54, pass 54` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers, with deposit, NEAR and delivery tx links per coin, ending `receipt matches …` ([what it is](examples/receipt/README.md)) |
-| `npm run cards` | 32 card previews (basket, receipt states, every error, home, spin, portfolio, leaderboard). Open `packages/widget/dist/preview/index.html` |
+| `npm run cards` | 40 card previews (basket and its amounts, receipt states, every error, home, spin, portfolio, share pictures, leaderboard, the win-code box). Open `packages/widget/dist/preview/index.html` |
 | `npm run test:live -w @yeet/router` | 3 tests against the real 1Click API: catalogue still listed, a YEET plan, a SKEET plan |
 | `npm run yeet-router -- help` | The CLI: `quote`, `skeet`, `catalog`, `status`, `track`, `replay` |
 
@@ -62,7 +62,7 @@ Then, in any order:
 person ──"20 USDC into WIF 6 / BOME 4"──> assistant
 assistant ── yeet_propose ──> basket card (quote + one-time code, code visible to the card only)
 person ── steppers ──> card calls yeet_quote (new revision, new code)
-person ── taps ⚡ YEET ──> card calls execute_trade {proposal_id, revision, confirm}
+person ── taps YEET ────> card calls execute_trade {proposal_id, revision, confirm}
 server ── checks code + limits, live quote ──> one deposit address per coin
 USDC on Base ── transfer per coin ──> 1Click deposit address
 NEAR Intents solvers ── swap + deliver ──> coins in the person's Solana wallet (or refund to Base)

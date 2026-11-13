@@ -1,15 +1,17 @@
 (function yeetCard(window){
 'use strict';
-// One runtime for every YEET card. build.mjs stamps the view, the error copy and the coin names per template.
-// Rendering uses textContent only. The one-time confirm code lives in one closure variable and nowhere else.
+// One runtime for every YEET card. build.mjs stamps the view, the error copy, the coin names and the brand's
+// outlines per template. Rendering uses textContent and node-by-node SVG only. The one-time confirm code lives in one closure variable and nowhere else.
 const document=window.document;
 const VIEW=__VIEW__;
 const ERRORS=__ERRORS__;
 const COINS=__COINS__;
 const SPIN=__SPIN__;
+const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow (brand/tools/outline.py)
+const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
 const Wheel=__WHEEL__(window);
 const CONFIRM_KEY='yeet/confirm';
-const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,MAX_PARTS=99;
+const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,MAX_PARTS=99,AMOUNT_MAX=25,MORE_USDC='5';
 const FINAL=new Set(['success','partial','refunded','failed']);
 const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
@@ -25,6 +27,10 @@ let current=null;          // {kind,data}: what the card shows
 let confirm=null;          // {proposal_id,revision,code,expires}: memory only, cleared on use or change
 const spent=new Set();     // proposal revisions already tapped; their code is never accepted again
 let draft=null,busy=false,quoting=false,queuedQuote=null,inlineError=null,note=null,spinWon=null;
+let amountDraft=null;      // the USDC amount set on the slider or in the field, not yet quoted
+let basketUi=null;         // the live basket's nodes, so the slider can repaint without a full render
+let back=null;             // the holdings a basket was opened from, for the Back button
+let shareOpen=false,shareSay=null,lastKind=null,prevKeys=new Map();
 let roster=null;           // {proposal_id,symbols}: every coin of the YEET basket, also those stepped to 0 parts
 let hold=null;             // {title,text}: why the stepped parts can't be quoted yet (a coin under the minimum, or no parts)
 let wheel=null,wheelBox=null,spinBusy=false,spinLanding=null,spinRecalled=false;
@@ -34,6 +40,11 @@ let expiryTimer=null,pollTimer=null,polls=0,pollFailures=0,lastKey=null,lastHeig
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined&&text!==null)n.textContent=String(text);return n};
 const has=(o,k)=>o!==null&&typeof o==='object'&&Object.hasOwn(o,k);
 const now=()=>Date.now();
+const NS='http://www.w3.org/2000/svg';
+const svg=(tag,attrs,kids)=>{const n=document.createElementNS(NS,tag);for(const k of Object.keys(attrs||{}))n.setAttribute(k,attrs[k]);if(kids)n.append(...kids);return n};
+const REDUCED=typeof window.matchMedia==='function'&&!!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mark=(n,k,text)=>{n.dataset.k=k;if(text)n.dataset.t='1';return n};
+const newId=()=>typeof window.crypto?.randomUUID==='function'?window.crypto.randomUUID():`r${now()}${Math.random().toString(36).slice(2)}`;
 
 // ---- Host bridge: the Apps JSON-RPC channel first, ChatGPT's window.openai second -----------------
 function request(method,params,timeoutMs=4000){return new Promise((resolve,reject)=>{const id=++sequence;const timer=window.setTimeout(()=>{pending.delete(id);reject(Error('timeout'))},timeoutMs);pending.set(id,{resolve,reject,timer});window.parent.postMessage({jsonrpc:'2.0',id,method,params},'*')})}
@@ -105,13 +116,15 @@ function show(data,meta){
   const cur=current?.kind==='basket'?current.data:null;
   if(cur&&cur.proposal_id===data.proposal_id&&data.revision<cur.revision)return;
   if(state.trade_id&&state.proposal_id===data.proposal_id){current={kind:'receipt',data:{trade_id:state.trade_id,direction:data.direction,status:'submitted',legs:[]}};render();poll(0);return}
-  takeConfirm(data,meta);keepRoster(data);if(!hold)draft=null;inlineError=null;
+  takeConfirm(data,meta);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
  }
  if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. Check the new quote, then tap again.';return show(data.requote,meta)}
  if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status))poll(POLL_MS);else window.clearTimeout(pollTimer)}
  if(kind==='spin'){spinWon=data;saveState({spin:spinToday(data)??undefined});if(current?.kind==='home'){const x=current.data.xp||{};const m=x.next_streak_milestone&&x.next_streak_milestone.days>data.streak_days?x.next_streak_milestone:null;current.data={...current.data,xp:{...x,total:data.total,streak_days:data.streak_days,spin_available:false,next_streak_milestone:m}};render();return}}
  if(kind!=='basket'&&kind!=='receipt'){confirm=null;window.clearTimeout(expiryTimer)}
  if(kind!=='receipt')note=kind==='basket'?note:null;
+ if(kind!=='basket')back=null;
+ if(kind!==current?.kind){shareOpen=false;shareSay=null}
  current={kind:kind??'error',data:kind?data:{error:'TEMPORARILY_UNAVAILABLE'}};
  render();
 }
@@ -127,7 +140,7 @@ function receive(structured,meta,isError,raw){
 }
 
 // ---- Actions -----------------------------------------------------------------------------------
-function canTap(p){return !!confirm&&confirm.proposal_id===p.proposal_id&&confirm.revision===p.revision&&now()<confirm.expires-SKEW_MS&&!busy&&!quoting&&!draft&&canCall()}
+function canTap(p){return !!confirm&&confirm.proposal_id===p.proposal_id&&confirm.revision===p.revision&&now()<confirm.expires-SKEW_MS&&!busy&&!quoting&&!draft&&amountDraft===null&&canCall()}
 async function tap(){
  const p=current?.data;if(current?.kind!=='basket'||!canTap(p))return;
  const c=confirm;confirm=null;window.clearTimeout(expiryTimer);spent.add(`${c.proposal_id}:${c.revision}`);
@@ -150,14 +163,14 @@ async function requestQuote(args){
  if(current?.kind==='basket'){inlineError=typeof u.data?.error==='string'?u.data.error:'TEMPORARILY_UNAVAILABLE';render();return}
  current={kind:'error',data:u.data,proposal_id:args.proposal_id};render();
 }
-function refresh(proposal_id){confirm=null;draft=null;hold=null;note=null;if(current?.kind!=='basket')current={kind:'waiting'};requestQuote({proposal_id})}
+function refresh(proposal_id){confirm=null;draft=null;amountDraft=null;hold=null;note=null;if(current?.kind!=='basket')current={kind:'waiting'};requestQuote({proposal_id})}
 // Stepper rule: parts are a free ratio of whole numbers, 0 to 99 per coin; a coin's share is parts / sum(parts).
 // "+" and "−" only change their own coin. A coin at 0 is dimmed and left out of the trade, and stays on the card.
 function step(parts,i,delta){const p=parts.slice();const v=(p[i]??0)+delta;if(v<0||v>MAX_PARTS)return null;p[i]=v;return p}
 function keepRoster(p){
  if(p.direction!=='yeet'){roster=null;return}
  const syms=p.legs.map(l=>safeSymbol(l.symbol)).filter(Boolean).slice(0,5);
- if(!roster||roster.proposal_id!==p.proposal_id){roster={proposal_id:p.proposal_id,symbols:syms};draft=null;hold=null;return}
+ if(!roster||roster.proposal_id!==p.proposal_id){roster={proposal_id:p.proposal_id,symbols:syms};draft=null;amountDraft=null;hold=null;return}
  for(const s of syms)if(!roster.symbols.includes(s)&&roster.symbols.length<5){roster.symbols.push(s);if(draft)draft.push(p.legs.find(l=>l.symbol===s)?.parts??0)}
 }
 const legOf=(p,sym)=>p.legs.find(l=>l.symbol===sym)||null;
@@ -172,10 +185,10 @@ function split(total,parts){
 const usdMicro=raw=>usdFmt.format(Number(raw)/1e6);
 const listOf=a=>a.length<2?a.join(''):`${a.slice(0,-1).join(', ')} and ${a.at(-1)}`;
 /** Why these parts can't be quoted, in words that say what to change; null when they can. */
-function holdFor(p,parts,symbols){
+function holdFor(p,parts,symbols,usdc=p.amount_usdc){
  const sum=parts.reduce((a,b)=>a+b,0);
  if(sum<=0)return {title:ERRORS.PARTS_EMPTY?.[0]??'Pick at least one coin',text:'Every coin is at 0 parts. Tap + on a coin to put it back in the basket.'};
- const min=micro(p.min_leg_usdc),total=micro(p.amount_usdc),shares=split(total,parts);
+ const min=micro(p.min_leg_usdc),total=micro(usdc),shares=split(total,parts);
  if(min===null||!shares)return null;
  const low=parts.map((x,k)=>k).filter(k=>parts[k]>0&&shares[k]<min);
  if(!low.length)return null;
@@ -184,16 +197,55 @@ function holdFor(p,parts,symbols){
  const names=low.map(k=>symbols[k]??'?');const one=names.length===1;
  const said=listOf(low.map(k=>`${symbols[k]??'?'} (${usdMicro(shares[k])})`));
  return {title:ERRORS.AMOUNT_TOO_SMALL?.[0]??'A coin gets too little',
-  text:`${said} ${one?'is':'are'} under the ${usdMicro(min)} minimum per coin. Give ${one?names[0]:'them'} more parts, set ${one?'it':'them'} to 0, or ask in the chat for at least ${usdMicro(need)} in total.`};
+  text:`${said} ${one?'is':'are'} under the ${usdMicro(min)} minimum per coin. Give ${one?names[0]:'them'} more parts, set ${one?'it':'them'} to 0, or ${need<=BigInt(Math.max(AMOUNT_MAX,Math.ceil(Number(p.amount_usdc)||0)))*1000000n?`raise the amount to at least ${usdMicro(need)}.`:`ask in the chat for at least ${usdMicro(need)} in total.`}`};
 }
+// What to ask yeet_quote for: the stepped parts and the new amount, each only when it was changed on the card.
+function quoteArgs(p){return {proposal_id:p.proposal_id,...(draft?{legs:roster.symbols.map((s,k)=>({symbol:s,parts:draft[k]}))}:{}),...(amountDraft!==null?{amount_usdc:amountDraft}:{})}}
 function onStep(i,delta){
  const p=current?.data;if(current?.kind!=='basket'||busy||!roster)return;
  const next=step(partsOf(p),i,delta);if(!next)return;
  draft=next;confirm=null;window.clearTimeout(expiryTimer);inlineError=null;
- hold=holdFor(p,next,roster.symbols);
+ hold=holdFor(p,next,roster.symbols,amountOf(p));
  if(hold){queuedQuote=null;render();return}
- requestQuote({proposal_id:p.proposal_id,legs:roster.symbols.map((s,k)=>({symbol:s,parts:next[k]}))});
+ requestQuote(quoteArgs(p));
 }
+// ---- Amount: a field and a slider, 3 USDC per coin up to 25. The word on the button gets wider with the amount. ----
+const amountOf=p=>amountDraft??p.amount_usdc;
+const trimAmount=n=>String(Math.round(n*100)/100);
+function amountBounds(p,parts){
+ const coins=Math.max(1,parts.filter(x=>x>0).length),leg=Number(p.min_leg_usdc)||3,cur=Number(p.amount_usdc)||0;
+ let min=Math.ceil(leg*coins);if(cur>0&&cur<min)min=Math.max(1,Math.floor(cur));
+ return {min,max:Math.max(AMOUNT_MAX,Math.ceil(cur),min)};
+}
+const widthAt=(v,b)=>b.max>b.min?Math.min(1,Math.max(0,(v-b.min)/(b.max-b.min))):1;
+function touchAmount(){confirm=null;window.clearTimeout(expiryTimer);inlineError=null;note=null}
+/** While the slider moves or digits are typed: repaint the shares and the word in place. No quote yet. */
+function onAmountInput(raw,from){
+ const p=current?.data,ui=basketUi;if(current?.kind!=='basket'||p.direction==='skeet'||busy||!ui||!roster)return;
+ const n=Number(raw);if(raw===''||!Number.isFinite(n))return;
+ const v=Math.min(ui.bounds.max,Math.max(ui.bounds.min,Math.round(n*100)/100));
+ touchAmount();amountDraft=trimAmount(v);
+ if(from==='field'&&v!==n){ui.trade.disabled=true;return}
+ if(from!=='field')ui.num.value=amountDraft;
+ if(from!=='range')ui.range.value=String(Math.round(v));
+ paintRange(ui.range,ui.bounds);ui.range.setAttribute('aria-valuetext',`${amountDraft} USDC`);
+ const parts=partsOf(p),sum=parts.reduce((a,c)=>a+c,0),shares=split(micro(amountDraft),parts);
+ ui.shares.forEach((node,i)=>{if(node&&parts[i]>0)node.textContent=`${pct(sum>0?parts[i]*100/sum:NaN)??'—'} · ${shares?usdMicro(shares[i]):'—'}`});
+ ui.trade.disabled=true;ui.spend.textContent=`Spend ${usdFmt.format(v)}`;ui.totals.classList.add('stale');
+ stretchTo(ui.word,widthAt(v,ui.bounds),from==='field');
+ if(ui.note)ui.note.textContent='New amount. The quote updates when you let go.';
+}
+/** The slider was let go, or the field was left: ask for a quote at the new amount. */
+function onAmountCommit(raw){
+ const p=current?.data,ui=basketUi;if(current?.kind!=='basket'||p.direction==='skeet'||busy||!ui||!roster)return;
+ if(raw!==undefined){const n=Number(raw);if(raw===''||!Number.isFinite(n)){amountDraft=null;render();return}
+  touchAmount();amountDraft=trimAmount(Math.min(ui.bounds.max,Math.max(ui.bounds.min,n)))}
+ if(amountDraft===null)return;
+ hold=holdFor(p,partsOf(p),roster.symbols,amountDraft);
+ if(hold){queuedQuote=null;render();return}
+ requestQuote(quoteArgs(p));
+}
+function paintRange(range,b){const v=Number(range.value);range.style.setProperty('--fill',`${(widthAt(v,b)*100).toFixed(1)}%`)}
 function poll(delay){
  window.clearTimeout(pollTimer);
  const id=state.trade_id;if(!id||!canCall()||polls>=POLL_MAX)return;
@@ -205,16 +257,21 @@ function poll(delay){
   pollFailures=0;note=null;show(u.data,u.meta);
  },delay);
 }
-async function skeet(symbol,button){
- button.disabled=true;
- const id=typeof window.crypto?.randomUUID==='function'?window.crypto.randomUUID():`r${now()}${Math.random().toString(36).slice(2)}`;
- let u;try{u=unwrap(await callTool('skeet_propose',{request_id:id,legs:[{symbol,percent:100}]}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
+// Holdings: SKEET sells the whole coin; YEET more opens a buy for that coin, and the slider on the basket sets how much.
+async function fromHolding(tool,args,button){
+ for(const b of button.parentElement?.querySelectorAll('button')??[button])b.disabled=true;
+ button.classList.add('wait');const from=current;
+ let u;try{u=unwrap(await callTool(tool,{request_id:newId(),...args}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
+ back=from?.kind==='portfolio'?from:null;
  show(u.data,u.meta);
 }
+const skeet=(symbol,button)=>fromHolding('skeet_propose',{legs:[{symbol,percent:100}]},button);
+const yeetMore=(symbol,button)=>fromHolding('yeet_propose',{amount_usdc:MORE_USDC,legs:[{symbol,parts:1}]},button);
+function goBack(){if(!back||busy)return;current=back;back=null;draft=null;amountDraft=null;hold=null;note=null;inlineError=null;window.clearTimeout(expiryTimer);render()}
 // ---- Daily spin: the wheel starts on the tap, the server draws, the wheel lands on the slice it names --------
-const WHEEL_COLORS=[{color:'#ff3d8b',deep:'#8a0f4f',ink:'#ffffff'},{color:'#3ee8ff',deep:'#0a6378',ink:'#0b0814'},{color:'#9dff4f',deep:'#2f6b08',ink:'#0b0814'},
- {color:'#8b5cf6',deep:'#3f1f99',ink:'#ffffff'},{color:'#ff8a2e',deep:'#9a3a06',ink:'#0b0814'}];
-const WHEEL_TOP={color:'#ffe14d',deep:'#a87a05',ink:'#3b2500'};
+const WHEEL_COLORS=[{color:'#2430FF',deep:'#141A9E',ink:'#ffffff'},{color:'#EEF0FF',deep:'#AEB5F2',ink:'#0F1240'},{color:'#FF4D8D',deep:'#B3205A',ink:'#0F1240'},
+ {color:'#4A55FF',deep:'#1820C4',ink:'#ffffff'},{color:'#22E27A',deep:'#0B8C47',ink:'#0F1240'}];
+const WHEEL_TOP={color:'#FFE03A',deep:'#C79A00',ink:'#0F1240'};
 /** One slice per base + bonus value from the contract, small and large alternating round the wheel; tier 0..5 by size. */
 const SLICES=(()=>{
  const base=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
@@ -270,7 +327,7 @@ async function recallSpin(){
 }
 function spinPanel(h){
  const won=spinWon;const box=el('div','spin');
- const top=el('div','spin-head');top.append(el('h2',null,'Daily spin'));
+ const top=el('div','spin-head');top.append(display('h2','Daily spin','spin'));mark(box,'spin');
  box.append(top);
  const node=wheelNode(won);if(!node)return null;
  {const b=button('quiet small sound',wheel.sound.on?'Sound on':'Sound off',null);b.setAttribute('aria-pressed',String(wheel.sound.on));b.onclick=()=>{wheel.sound.set(!wheel.sound.on);render()};top.append(b)}
@@ -296,42 +353,195 @@ function shortAddr(a){return typeof a==='string'&&a.length>12?`${a.slice(0,6)}�
 function clock(iso){const t=new Date(iso);return Number.isFinite(t.getTime())?new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'}).format(t):null}
 function safeSymbol(s){return typeof s==='string'&&SYMBOL.test(s)?s:null}
 function coinName(s){return s&&Object.hasOwn(COINS,s)?COINS[s]:null}
-function avatar(symbol){
- const a=el('span','avatar',symbol?symbol[0]:'?');a.setAttribute('aria-hidden','true');
- let h=0;for(const ch of symbol||'?')h=(h*31+ch.charCodeAt(0))>>>0;a.dataset.tone=String(h%6);return a;
-}
 function txUrl(hash,chain){if(chain==='base'&&EVM_TX.test(hash))return `https://basescan.org/tx/${hash}`;if(chain==='solana'&&SOL_TX.test(hash))return `https://solscan.io/tx/${hash}`;return null}
 function safeUrl(v){try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&EXPLORERS.has(u.hostname)?u.href:null}catch{return null}}
 // Where to add funds: any https page without credentials (the server names it; the card only opens it on a tap).
 function fundUrl(v){if(typeof v!=='string'||v.length>2048||/\s/.test(v))return null;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
+
+// ---- Brand parts, lifted from apps/landing/ui.js and brand/kit.html: outlines, icons, coin chips, living buttons ----
+const ICONS={
+ bolt:[['path',{d:'M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z',fill:'currentColor',stroke:'currentColor','stroke-width':'1.2','stroke-linejoin':'round'}]],
+ flame:[['path',{d:'M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-3.8 2.2-4.8.2 1.6.9 2.6 1.8 3.1C10.6 8.4 11 5 12 2z',fill:'currentColor'}]],
+ crown:[['path',{d:'M3 18 2 7l5.5 4L12 4l4.5 7L22 7l-1 11z',fill:'currentColor'}]],
+ check:[['path',{d:'m4 12.5 5 5L20 6',fill:'none',stroke:'currentColor','stroke-width':'3.2','stroke-linecap':'round','stroke-linejoin':'round'}]],
+ share:[['path',{d:'M12 19V5M6 11l6-6 6 6',fill:'none',stroke:'currentColor','stroke-width':'2.8','stroke-linecap':'round','stroke-linejoin':'round'}]],
+};
+function icon(name,cls){const s=svg('svg',{viewBox:'0 0 24 24','aria-hidden':'true',focusable:'false'},ICONS[name].map(([t,a])=>svg(t,a)));if(cls)s.setAttribute('class',cls);return s}
+function brandMark(which,cls){const b=BRAND[which];const s=svg('svg',{viewBox:b.box,'aria-hidden':'true',focusable:'false'},[svg('path',{d:b.d})]);s.setAttribute('class',cls);return s}
+// Display type: Archivo outlines, one svg per word. The words stay in the page as hidden text for readers and tests.
+const NUM=/-?\d+(?:\.\d+)?/g;
+function shift(d,dx){return d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,(m,x,y)=>`${Math.round((+x+dx)*10)/10} ${y}`)}
+function setLine(set,text,track,kern){
+ let x=0,d='',prev='';
+ for(const ch of text){const g=set[ch];if(!g){x+=TYPE.space;prev='';continue}
+  if(kern&&prev&&TYPE.kern[prev+ch])x+=TYPE.kern[prev+ch];
+  d+=shift(g[1],x);x+=g[0]+track;prev=ch}
+ return {d,w:x-track};
+}
+function canSet(text){if(!TYPE||!text)return false;for(const c of text)if(c!==' '&&!Object.hasOwn(TYPE.wide,c))return false;return true}
+function display(tag,text,em){
+ const h=el(tag,'display');if(!canSet(text)){h.textContent=text;return h}
+ const vis=el('span','set');vis.setAttribute('aria-hidden','true');
+ for(const w of text.split(' ').filter(Boolean)){
+  const L=setLine(TYPE.wide,w,-34,true);const s=svg('svg',{viewBox:`0 0 ${Math.round(L.w)} ${TYPE.em}`,focusable:'false'},[svg('path',{d:L.d})]);
+  s.style.width=`${(L.w/TYPE.em).toFixed(3)}em`;const span=el('span',em&&w.toLowerCase().replace(/[^a-z]/g,'')===em.toLowerCase()?'yw em':'yw');span.append(s);vis.append(span);
+ }
+ h.append(el('span','sr',text),vis);return h;
+}
+// The word on a button: outlines that run between the narrow cut (0) and the wide cut (1). The button keeps its size.
+const MORPH=new Map();
+function morph(text){
+ if(MORPH.has(text))return MORPH.get(text);
+ let m=null;
+ if(TYPE&&[...text].every(c=>Object.hasOwn(TYPE.wide,c)&&Object.hasOwn(TYPE.narrow,c))){
+  const A=setLine(TYPE.wide,text,-6,true),B=setLine(TYPE.narrow,text,10,false);
+  const dB=shift(B.d,Math.round((A.w-B.w)/2));
+  const wide=A.d.match(NUM).map(Number),narrow=dB.match(NUM).map(Number),glue=A.d.split(NUM);
+  if(wide.length===narrow.length&&dB.split(NUM).join()===glue.join())m={w:Math.round(A.w),wideD:A.d,narrowD:dB,
+   at:t=>{let d=glue[0];for(let i=0;i<wide.length;i+=1)d+=`${Math.round((narrow[i]+(wide[i]-narrow[i])*t)*10)/10}${glue[i+1]}`;return d}};
+ }
+ MORPH.set(text,m);return m;
+}
+/** Puts the word on a button as outlines at width t (0 narrow, 1 wide); with `idle` it runs between the two on its own. */
+function wordLabel(b,text,t,idle){
+ const m=morph(text);if(!m)return null;
+ const path=svg('path',{d:m.at(t)});
+ const s=svg('svg',{viewBox:`0 ${TYPE.base-700} ${m.w} 720`,focusable:'false'},[path]);s.style.aspectRatio=`${m.w} / 720`;
+ if(idle&&!REDUCED)path.append(svg('animate',{attributeName:'d',dur:'5.2s',begin:'-2.6s',repeatCount:'indefinite',calcMode:'spline',keyTimes:'0;0.5;1',keySplines:'.45 0 .2 1;.45 0 .2 1',values:`${m.wideD};${m.narrowD};${m.wideD}`}));
+ const wrap=el('span','lbl');wrap.setAttribute('aria-hidden','true');wrap.append(s);
+ b.replaceChildren(el('span','sr',text),wrap);
+ return {path,m,t,frame:null};
+}
+function stretchTo(word,t,smooth){
+ if(!word)return;
+ if(word.frame!==null){window.cancelAnimationFrame?.(word.frame);word.frame=null}
+ if(!smooth||REDUCED||typeof window.requestAnimationFrame!=='function'){word.t=t;word.path.setAttribute('d',word.m.at(t));return}
+ const from=word.t,t0=window.performance?.now?.()??0,ms=220;
+ const tick=()=>{const k=Math.min(1,((window.performance?.now?.()??t0+ms)-t0)/ms),e=1-(1-k)*(1-k);word.t=from+(t-from)*e;word.path.setAttribute('d',word.m.at(word.t));word.frame=k<1?window.requestAnimationFrame(tick):null};
+ word.frame=window.requestAnimationFrame(tick);
+}
+/** The living button: breathing glow, a light that runs the border, a moving fill and a glint. All CSS. */
+function liven(b){const fx=el('span','fx');fx.setAttribute('aria-hidden','true');const ring=el('i','fx-ring');ring.append(el('b'));const fill=el('i','fx-fill');fill.append(el('b','fx-flow'),el('b','fx-sheen'));fx.append(el('i','fx-glow'),ring,fill);b.classList.add('zap');b.prepend(fx);return b}
+function coinChip(symbol,cls){
+ const usd=symbol==='USDC';const a=el('span',`coin${usd?' usd':''}${cls?` ${cls}`:''}`,usd?'$':symbol?symbol.slice(0,3):'?');a.setAttribute('aria-hidden','true');
+ if(!usd){let h=0;for(const ch of symbol||'?')h=(h*31+ch.charCodeAt(0))>>>0;if(h%5)a.classList.add(`c${h%5+1}`)}
+ return a;
+}
+const COIN_FILL=['#FFB238','#F27BB3','#9C84FF','#38D1C0','#E3A86B'];
+function coinFill(symbol){let h=0;for(const ch of symbol||'?')h=(h*31+ch.charCodeAt(0))>>>0;return COIN_FILL[h%5]}
 // Add funds: the host opens it (ui/open-link, then window.openai.openExternal); with neither, it is a plain link.
-function fundButton(url){const a=el('a','btn primary fund','Add funds');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
+function fundButton(url){const a=el('a','btn primary fund','Add funds');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';liven(a);
  a.onclick=async e=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(url)}catch{note='This link couldn’t open here.';render()}};
- const box=el('div','actions');box.append(a);return box}
+ const box=el('div','actions');box.append(a);return mark(box,'fund')}
 function link(text,url){const a=el('a','tx',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.onclick=async e=>{e.preventDefault();try{await openLink(url)}catch{note='This link couldn’t open here.';render()}};return a}
 function button(cls,text,onclick){const b=el('button',`btn ${cls}`,text);b.type='button';if(onclick)b.onclick=onclick;return b}
-function head(title,sub){const h=el('div','head');h.append(el('h1',null,title));if(sub)h.append(el('span','sub',sub));return h}
-function noteLine(text,cls='note'){const n=el('p',cls,text);n.setAttribute('role','status');return n}
+function head(title,sub,em){const h=el('div','head');const t=el('div','title');t.append(brandMark('mark','mark'),display('h1',title,em));h.append(t);if(sub)h.append(el('span','sub',sub));return mark(h,'head',true)}
+function noteLine(text,cls='note'){const n=el('p',cls,text);n.setAttribute('role','status');return mark(n,'note',true)}
+function xpChip(text){const x=el('p','xp');x.append(icon('bolt'),document.createTextNode(text));return mark(x,'xp',true)}
+
+// ---- Share: a 1200 x 630 picture drawn on a canvas. The logo, the coins and yeet.win; never an address or a balance. ----
+function shareScene(){
+ const c=current;if(!c||typeof document.createElement('canvas').getContext!=='function')return null;
+ if(c.kind==='receipt'&&(c.data.status==='success'||c.data.status==='partial')){
+  const t=c.data,skeet=t.direction==='skeet';
+  const coins=skeet?(Array.isArray(t.legs)?t.legs:[]).filter(l=>l?.status==='SUCCESS').map(l=>safeSymbol(l.symbol)).filter(Boolean)
+   :(Array.isArray(t.received)?t.received:[]).map(r=>safeSymbol(r?.symbol)).filter(Boolean);
+  return coins.length?{lines:skeet?['Cashed','out.']:['I got a','win.'],coins}:null;
+ }
+ if(c.kind==='portfolio'){
+  const coins=(Array.isArray(c.data.solana?.holdings)?c.data.solana.holdings:[]).map(h=>safeSymbol(h?.symbol)).filter(Boolean);
+  return coins.length?{lines:['My','coins.'],coins}:null;
+ }
+ return null;
+}
+function paintShare(cv,scene){
+ let ctx=null;try{ctx=cv.getContext('2d')}catch{/* no canvas here */}
+ if(!ctx||typeof window.Path2D!=='function'||!TYPE)return false;
+ const W=1200,H=630,TAU=Math.PI*2,RAD=Math.PI/180;cv.width=W;cv.height=H;
+ const outline=(d,x,y,k,fill)=>{ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.fillStyle=fill;ctx.fill(new window.Path2D(d));ctx.restore()};
+ const disc=(x,y,r,fill)=>{ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=fill;ctx.fill()};
+ let g=ctx.createLinearGradient(0,0,W,0);g.addColorStop(.2,'#06071C');g.addColorStop(.7,'#1820C4');g.addColorStop(1,'#2430FF');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // The wheel, cut off at the right edge, under the dark side of the ground.
+ const cx=1152,cy=269,r=408;disc(cx,cy,r+26,'#FFE03A');disc(cx,cy,r+19,'#0F1240');
+ ['#FFE03A','#2430FF','#EEF0FF','#1820C4','#FF4D8D','#4A55FF','#FFE03A','#2430FF','#EEF0FF','#1820C4','#22E27A','#4A55FF'].forEach((c,i)=>{
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,(i*30-98)*RAD,(i*30-68)*RAD);ctx.closePath();ctx.fillStyle=c;ctx.fill()});
+ disc(cx,cy,74,'#FFE03A');disc(cx,cy,64,'#0F1240');outline(BRAND.mark.d,cx-40,cy-40,2.5,'#FFE03A');
+ ctx.save();ctx.beginPath();ctx.arc(cx,cy,r+27,0,TAU);ctx.clip();
+ g=ctx.createLinearGradient(700,0,1060,0);g.addColorStop(0,'rgba(6,7,28,.9)');g.addColorStop(1,'rgba(6,7,28,0)');ctx.fillStyle=g;ctx.fillRect(690,0,380,H);ctx.restore();
+ for(const [x,y,s,c] of [[628,92,15,'#FFFFFF'],[548,214,10,'#FFE03A'],[664,402,13,'#FFFFFF'],[452,84,9,'#FFFFFF'],[600,566,11,'#FFE03A']]){
+  ctx.beginPath();[[0,-1],[.2,-.2],[1,0],[.2,.2],[0,1],[-.2,.2],[-1,0],[-.2,-.2]].forEach(([a,b],i)=>ctx[i?'lineTo':'moveTo'](x+a*s,y+b*s));ctx.closePath();ctx.fillStyle=c;ctx.fill()}
+ // The wordmark.
+ const [lx,ly,,lh]=BRAND.logo.box.split(/[ ,]+/).map(Number),lk=66/lh;outline(BRAND.logo.d,72-lx*lk,60-ly*lk,lk,'#FFFFFF');
+ // Two lines of display type, the last one yellow.
+ const set=scene.lines.map(t=>setLine(TYPE.wide,t,-34,true));const k=Math.min(.144,600/Math.max(...set.map(L=>L.w)));
+ set.forEach((L,i)=>outline(L.d,72,184+i*124*(k/.144)+(.144-k)*500,k,i===set.length-1?'#FFE03A':'#FFFFFF'));
+ // The coins, then the address of the site.
+ const coins=scene.coins.slice(0,5);
+ coins.forEach((sym,i)=>{const x=114+i*98,y=520;disc(x,y,44,'#0F1240');disc(x,y,38,coinFill(sym));
+  ctx.fillStyle='#0F1240';ctx.font='italic 900 25px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sym.slice(0,3),x,y+1)});
+ if(scene.coins.length>coins.length){ctx.fillStyle='#F4F5FF';ctx.font='800 30px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(`+${scene.coins.length-coins.length}`,114+coins.length*98-34,521)}
+ const U=setLine(TYPE.wide,'yeet.win',-34,true),uk=.034,pw=U.w*uk+52,px=W-72-pw,py=488,ph=64;
+ const pill=(x,y,w,h,fill)=>{const q=h/2;ctx.beginPath();ctx.moveTo(x+q,y);ctx.lineTo(x+w-q,y);ctx.arc(x+w-q,y+q,q,-Math.PI/2,Math.PI/2);ctx.lineTo(x+q,y+h);ctx.arc(x+q,y+q,q,Math.PI/2,Math.PI*1.5);ctx.closePath();ctx.fillStyle=fill;ctx.fill()};
+ pill(px-5,py-5,pw+10,ph+10,'#0F1240');pill(px,py,pw,ph,'#FFE03A');outline(U.d,px+26,py+ph/2-TYPE.em*uk*.56,uk,'#0F1240');
+ return true;
+}
+async function sendPicture(mode,cv){
+ let blob=null;try{blob=await new Promise(done=>cv.toBlob(done,'image/png'))}catch{/* handled below */}
+ if(!blob){shareSay='This picture can’t be saved here. Take a screenshot of it.';render();return}
+ const nav=window.navigator;
+ if(mode==='share'){
+  try{const file=new window.File([blob],'yeet-win.png',{type:'image/png'});const data={files:[file],title:'YEET',text:'yeet.win'};
+   if(typeof nav.canShare==='function'&&!nav.canShare(data))throw Error('unsupported');
+   await nav.share(data);return}
+  catch(e){if(e?.name==='AbortError')return}
+ }
+ try{const url=window.URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='yeet-win.png';a.rel='noopener';document.body.append(a);a.click();a.remove();
+  window.setTimeout(()=>window.URL.revokeObjectURL(url),60000);shareSay='Saved as yeet-win.png. If no download starts, take a screenshot of it.'}
+ catch{shareSay='This picture can’t be saved here. Take a screenshot of it.'}
+ render();
+}
+function shareButton(){const b=button('quiet small',null,()=>{shareOpen=!shareOpen;shareSay=null;render()});if(!shareOpen)b.append(icon('share','ico'));b.append(document.createTextNode(shareOpen?'Close':'Share'));b.dataset.role='share';b.setAttribute('aria-expanded',String(shareOpen));return b}
+function sharePanel(scene){
+ const box=mark(el('div','share-panel'),'share');const cv=el('canvas');cv.setAttribute('role','img');cv.setAttribute('aria-label',`YEET share picture: ${scene.lines.join(' ')} ${listOf(scene.coins.slice(0,5))}`);
+ box.append(cv);
+ if(!paintShare(cv,scene)){cv.remove();box.append(el('p','note','A picture can’t be made in this window.'));return box}
+ const acts=el('div','actions');
+ if(typeof window.navigator?.share==='function'){const s=button('small','Share picture',()=>sendPicture('share',cv));s.dataset.role='share-send';acts.append(s)}
+ const save=button('small','Save picture',()=>sendPicture('save',cv));save.dataset.role='share-save';acts.append(save);
+ box.append(acts);if(shareSay)box.append(el('p','note',shareSay));
+ return box;
+}
 
 // ---- Views -------------------------------------------------------------------------------------
 const WARN={COST_HIGH:'Cost is above 3%',LEG_SMALL:'One coin is near the minimum',BALANCE_LOW:'Not enough funds yet',SIGNER_MISSING:'Wallet needs set-up'};
+/** The trade wire: USDC on Base, through NEAR Intents, to the coins on Solana (the other way for a SKEET). */
+function route(direction,symbols,state){
+ const skeet=direction==='skeet';const box=mark(el('div','route'),'route');box.dataset.state=state;box.dataset.direction=skeet?'skeet':'yeet';box.setAttribute('aria-hidden','true');
+ const node=(ic,title,sub)=>{const n=el('div','nd');n.append(ic,el('b',null,title),document.createTextNode(sub));return n};
+ const usdc=()=>{const i=coinChip('USDC','ic');return node(i,'USDC','Base')};
+ const coins=()=>{const i=coinChip(symbols[0]??null,'ic');return node(i,symbols.length===1?symbols[0]:`${symbols.length} coins`,'Solana')};
+ const near=el('span','ic');near.style.background=state==='off'?'var(--line-strong)':'var(--yeet)';near.style.color='var(--ink)';near.append(icon(state==='done'?'check':'bolt'));
+ box.append(skeet?coins():usdc(),el('div','wire'),node(near,'NEAR','Intents'),el('div','wire'),skeet?usdc():coins());
+ return box;
+}
 function renderBasket(p){
  const skeet=p.direction==='skeet';
  if(!skeet&&(!roster||roster.proposal_id!==p.proposal_id))keepRoster(p);
  const parts=skeet?[]:partsOf(p);
  const rows=skeet?p.legs.slice(0,5).map(l=>({sym:safeSymbol(l.symbol),leg:l})):roster.symbols.map(s=>({sym:s,leg:legOf(p,s)}));
  const inTrade=skeet?rows.length:parts.filter(x=>x>0).length;
- const sum=parts.reduce((a,b)=>a+b,0);const shares=skeet?null:split(micro(p.amount_usdc),parts);
+ const sum=parts.reduce((a,b)=>a+b,0);const shares=skeet?null:split(micro(amountOf(p)),parts);
  const card=el('section','card basket');card.dataset.direction=skeet?'skeet':'yeet';
- card.append(head(skeet?'SKEET to USDC':'⚡ YEET basket',skeet?`${inTrade} coin${inTrade>1?'s':''} → USDC`:`${amount(p.amount_usdc)??"—"} USDC · ${inTrade} coin${inTrade===1?'':'s'}`));
+ card.append(head(skeet?'SKEET to USDC':'YEET basket',`${inTrade} coin${inTrade===1?'':'s'}`,skeet?'skeet':'yeet'));
+ const ui={shares:[],bounds:null,num:null,range:null,trade:null,word:null,note:null,spend:null,totals:null};
  const list=el('ul','rows');
  rows.forEach(({sym,leg:l},i)=>{
   const off=!skeet&&parts[i]===0;
-  const li=el('li',off?'row off':'row');li.append(avatar(sym));
+  const li=mark(el('li',off?'row off':'row'),`row:${sym}`);li.append(coinChip(sym));
   const who=el('div','who');who.append(el('span','sym',sym??'?'));
-  if(!skeet){const share=el('span','share',off?'0% · not in this trade':`${pct(sum>0?parts[i]*100/sum:NaN)??'—'} · ${shares?usdMicro(shares[i]):'—'}`);share.dataset.role='share';who.append(share)}
+  if(!skeet){const share=el('span','share',off?'0% · not in this trade':`${pct(sum>0?parts[i]*100/sum:NaN)??'—'} · ${shares?usdMicro(shares[i]):'—'}`);share.dataset.role='share';who.append(share);ui.shares[i]=share}
   const name=coinName(sym);if(name)who.append(el('span','name',name));li.append(who);
-  const est=el('div','est');
+  const est=el('div',skeet?'est end':'est');
   if(skeet){est.append(el('span','amt',`${amount(l.amount_in)??'—'} ${sym??''}`.trim()),el('span','usd',`≈ ${money(l.est_out_usd)??'—'}`))}
   else if(off||!l){est.classList.add('muted');est.append(el('span','amt','—'))}
   else{est.append(el('span','amt',`≈ ${amount(l.est_out)??'—'}`),el('span','usd',money(l.est_out_usd)??'—'))}
@@ -346,45 +556,70 @@ function renderBasket(p){
   list.append(li);
  });
  card.append(list);
- const t=p.totals||{};const totals=el('p','totals');
- totals.append(el('span',null,`${skeet?'Sell':'Spend'} ${money(t.in_usd)??'—'}`),el('span',null,`Get ≈ ${money(t.out_usd)??'—'}`),el('span',(p.warnings||[]).includes('COST_HIGH')?'cost high':'cost',`Cost ${pct(t.cost_pct)??'—'}`));
- card.append(totals);
+ if(!skeet){
+  // Amount: the field and the slider set the same number. Parts stay as they are; the quote follows on release.
+  const b=amountBounds(p,parts),cur=Number(amountOf(p))||0;ui.bounds=b;
+  const box=mark(el('div','amount'),'amount');
+  const field=el('label','field');const num=el('input');num.type='number';num.inputMode='decimal';num.min=String(b.min);num.max=String(b.max);num.step='0.5';num.value=trimAmount(cur);num.setAttribute('aria-label','Amount in USDC');
+  field.append(num,el('span',null,'USDC'));
+  const slide=el('div','slide');const range=el('input');range.type='range';range.min=String(b.min);range.max=String(b.max);range.step='1';range.value=String(Math.min(b.max,Math.max(b.min,Math.round(cur))));
+  range.setAttribute('aria-label','Amount in USDC, slider');range.setAttribute('aria-valuetext',`${trimAmount(cur)} USDC`);range.dataset.role='amount';paintRange(range,b);
+  const ends=el('div','ends');ends.setAttribute('aria-hidden','true');ends.append(el('span',null,String(b.min)),el('span',null,`${b.max} USDC`));
+  slide.append(range,ends);box.append(field,slide);
+  num.disabled=range.disabled=busy||!canCall();
+  range.oninput=()=>onAmountInput(range.value,'range');range.onchange=()=>onAmountCommit();
+  num.oninput=()=>onAmountInput(num.value,'field');num.onchange=()=>onAmountCommit(num.value);
+  ui.num=num;ui.range=range;card.append(box);
+ }
+ const t=p.totals||{};const totals=mark(el('p','totals'),'totals');if(amountDraft!==null||draft)totals.classList.add('stale');
+ const spend=el('span',null,`${skeet?'Sell':'Spend'} ${amountDraft!==null?usdFmt.format(Number(amountDraft)):money(t.in_usd)??'—'}`);
+ totals.append(spend,el('span',null,`Get ≈ ${money(t.out_usd)??'—'}`),el('span',(p.warnings||[]).includes('COST_HIGH')?'cost high':'cost',`Cost ${pct(t.cost_pct)??'—'}`));
+ ui.spend=spend;ui.totals=totals;card.append(totals);
  const warns=(Array.isArray(p.warnings)?p.warnings:[]).filter(w=>Object.hasOwn(WARN,w)&&w!=='COST_HIGH');
- if(warns.length){const box=el('div','chips');for(const w of warns)box.append(el('span','chip',WARN[w]));card.append(box)}
- if(hold){const box=el('div','inline-error');box.setAttribute('role','alert');box.dataset.role='hold';box.append(el('strong',null,hold.title),el('span',null,hold.text));card.append(box)}
- else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;const box=el('div','inline-error');box.setAttribute('role','alert');box.append(el('strong',null,e[0]),el('span',null,e[1]));card.append(box)}
- const actions=el('div','actions');
+ if(warns.length){const box=mark(el('div','chips'),'warns');for(const w of warns)box.append(el('span','chip plain',WARN[w]));card.append(box)}
+ if(hold){const box=mark(el('div','inline-error'),'hold');box.setAttribute('role','alert');box.dataset.role='hold';box.append(el('strong',null,hold.title),el('span',null,hold.text));card.append(box)}
+ else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;const box=mark(el('div','inline-error'),'problem');box.setAttribute('role','alert');box.append(el('strong',null,e[0]),el('span',null,e[1]));card.append(box)}
+ if(busy)card.append(route(p.direction,rows.filter((r,i)=>skeet||parts[i]>0).map(r=>r.sym).filter(Boolean),'run'));
+ const actions=mark(el('div','actions'),'actions');
  const live=canTap(p);
- const primary=button(`primary ${skeet?'skeet':'yeet'}`,busy?'Sending…':skeet?'SKEET':'⚡ YEET',()=>tap());primary.disabled=!live;primary.dataset.role='trade';
- actions.append(primary);
- const expired=!busy&&!quoting&&!draft&&!live;
+ const primary=button(`primary ${skeet?'skeet':'yeet'}`,busy?'Sending…':skeet?'SKEET':'YEET',()=>tap());primary.disabled=!live;primary.dataset.role='trade';
+ if(!busy)ui.word=wordLabel(primary,skeet?'SKEET':'YEET',skeet?1:widthAt(Number(amountOf(p))||0,ui.bounds),skeet);
+ liven(primary);ui.trade=primary;actions.append(primary);
+ const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live;
  if(expired&&canCall()){const r=button('quiet','Refresh quote',()=>refresh(p.proposal_id));r.dataset.role='refresh';actions.append(r)}
+ if(back&&!busy){const r=button('quiet','Back',goBack);r.dataset.role='back';actions.append(r)}
  card.append(actions);
- if(note)card.append(noteLine(note));
- else if(hold)card.append(noteLine('Change the parts above to get a new quote.'));
- else if(quoting||draft)card.append(noteLine('Updating quote…'));
- else if(busy)card.append(noteLine('Sending your trade…'));
- else if(!canCall())card.append(noteLine('Open this card in the chat to trade.'));
- else if(expired)card.append(noteLine('Quote expired. Refresh for live numbers.'));
- else card.append(noteLine(`Ready${Number.isInteger(t.time_estimate_s)?` · about ${Math.max(1,Math.round(t.time_estimate_s/60))} min to land`:''}`));
+ let said;
+ if(note)said=noteLine(note);
+ else if(hold)said=noteLine(skeet?'Change the coins to get a new quote.':'Change the parts or the amount to get a new quote.');
+ else if(quoting||draft||amountDraft!==null)said=noteLine('Updating quote…');
+ else if(busy)said=noteLine('Sending your trade…');
+ else if(!canCall())said=noteLine('Open this card in the chat to trade.');
+ else if(expired)said=noteLine('Quote expired. Refresh for live numbers.');
+ else said=noteLine(`Ready${Number.isInteger(t.time_estimate_s)?` · about ${Math.max(1,Math.round(t.time_estimate_s/60))} min to land`:''}`);
+ ui.note=said;card.append(said);
  card.append(el('p','fine','Meme coins can go to zero. Only your tap trades.'));
+ basketUi=skeet?null:ui;
  return card;
 }
-const TRADE_TITLE={signing:'Signing…',submitted:'Sent',settling:'Swapping…',success:'Done',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
+const TRADE_TITLE={signing:'Signing',submitted:'Sent',settling:'Swapping',success:'Done',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
 /** Where a leg's funds are at each status: [YEET, SKEET]. FAILED has no line; the refund reason covers it. */
 const FUNDS_AT={not_sent:['still in your Base wallet','still in your Solana wallet'],sent:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],PENDING_DEPOSIT:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],KNOWN_DEPOSIT_TX:['at the 1Click deposit address','at the 1Click deposit address'],INCOMPLETE_DEPOSIT:['at the 1Click deposit address, short of the quote','at the 1Click deposit address, short of the quote'],PROCESSING:['being swapped on NEAR Intents','being swapped on NEAR Intents'],SUCCESS:['in your Solana wallet','in your Base wallet'],REFUNDED:['refunded to your Base wallet','refunded to your Solana wallet']};
 const LEG_STATUS={PENDING_DEPOSIT:['Waiting for deposit','wait'],KNOWN_DEPOSIT_TX:['Deposit seen','wait'],INCOMPLETE_DEPOSIT:['Deposit short','bad'],PROCESSING:['Swapping','wait'],SUCCESS:['Received','ok'],REFUNDED:['Refunded','bad'],FAILED:['Failed','bad'],sent:['Sent','wait'],failed:['Failed','bad'],not_sent:['Not sent','bad']};
+const ROUTE_STATE={success:'done',partial:'part',refunded:'off',failed:'off'};
 function renderReceipt(t){
  const skeet=t.direction==='skeet';const final=FINAL.has(t.status);
  const card=el('section','card receipt');card.dataset.status=t.status??'';
- card.append(head(TRADE_TITLE[t.status]??'Your trade',skeet?'SKEET':'⚡ YEET'));
+ card.append(head(TRADE_TITLE[t.status]??'Your trade',skeet?'SKEET':'YEET'));
  const legs=Array.isArray(t.legs)?t.legs.slice(0,5):[];
+ const syms=legs.map(l=>safeSymbol(l.symbol)).filter(Boolean);
+ if(syms.length)card.append(route(t.direction,syms,ROUTE_STATE[t.status]??'run'));
  const list=el('ul','rows');
  for(const l of legs){
-  const sym=safeSymbol(l.symbol);const li=el('li','row');li.append(avatar(sym));
+  const sym=safeSymbol(l.symbol);const li=mark(el('li','row'),`row:${sym}`);li.append(coinChip(sym));
   const who=el('div','who');who.append(el('span','sym',sym??'?'));
-  const [label,tone]=LEG_STATUS[l.status]??['Pending','wait'];const badge=el('span',`status ${tone}`,label);who.append(badge);li.append(who);
-  const right=el('div','est');
+  const [label,tone]=LEG_STATUS[l.status]??['Pending','wait'];const badge=mark(el('span',`status ${tone}`,label),`status:${sym}`,true);who.append(badge);li.append(who);
+  const right=el('div','est end');
   if(has(l,'amount_out')&&amount(l.amount_out))right.append(el('span','amt',`+${amount(l.amount_out)} ${skeet?'USDC':sym??''}`.trim()));
   else if(amount(l.amount_in))right.append(el('span','usd',`${amount(l.amount_in)} ${skeet?sym??'':'USDC'} in`.trim()));
   const links=el('span','links');
@@ -395,93 +630,120 @@ function renderReceipt(t){
   if(links.childElementCount)right.append(links);
   li.append(right);
   const at=Object.hasOwn(FUNDS_AT,l.status)?FUNDS_AT[l.status][skeet?1:0]:null;
-  if(at)li.append(el('p','where',`Funds ${at}`));
+  if(at)li.append(mark(el('p','where',`Funds ${at}`),`where:${sym}`,true));
   if(typeof l.refund_reason==='string'&&l.refund_reason)li.append(el('p','reason',l.refund_reason.slice(0,200)));
   list.append(li);
  }
  if(legs.length)card.append(list);
  const got=(Array.isArray(t.received)?t.received:[]).filter(r=>safeSymbol(r?.symbol)&&amount(r?.amount));
- if(got.length){const p=el('p','got');p.append(el('span','label','You got'));for(const r of got)p.append(el('strong',null,`${amount(r.amount)} ${r.symbol}`));card.append(p)}
- if(t.xp_award&&Number.isInteger(t.xp_award.points))card.append(el('p','xp',`+${t.xp_award.points} XP · ${Number(t.xp_award.total).toLocaleString('en-US')} total`));
+ if(got.length){const p=mark(el('p','got'),'got');p.append(el('span','label','You got'));for(const r of got)p.append(el('strong',null,`${amount(r.amount)} ${r.symbol}`));card.append(p)}
+ if(t.xp_award&&Number.isInteger(t.xp_award.points))card.append(xpChip(`+${t.xp_award.points} XP · ${Number(t.xp_award.total).toLocaleString('en-US')} total`));
+ const scene=final?shareScene():null;
+ if(scene){const acts=mark(el('div','actions'),'actions');acts.append(shareButton());card.append(acts);if(shareOpen)card.append(sharePanel(scene))}
  if(note)card.append(noteLine(note));
  else if(!final)card.append(noteLine(canCall()?'Updating every 5 s…':'Ask in the chat for your trade status.'));
  const when=clock(t.updated_at);if(when)card.append(el('p','fine',`Updated ${when}`));
  return card;
 }
 const READY={ready:['Ready to YEET','ok'],needs_signer:['Finish wallet set-up','wait'],needs_funds:['Add USDC on Base','wait'],paused:['Trading paused','bad']};
+/** XP, the streak chip and one square per day up to the next streak bonus (seven days when none is ahead). */
+function streakBox(xp){
+ const box=mark(el('div','xpbox'),'xpbox');const top=el('div','top');
+ top.append(mark(el('span','xpnum',`${xp.total.toLocaleString('en-US')} XP`),'xpnum',true));
+ const days=Number.isInteger(xp.streak_days)?xp.streak_days:0;
+ if(days>0){const chip=mark(el('span','stchip'),'stchip',true);chip.append(icon('flame'),document.createTextNode(`${days}-day streak`));top.append(chip)}
+ box.append(top);
+ const m=xp.next_streak_milestone;const ahead=m&&Number.isInteger(m.days)&&Number.isInteger(m.xp)&&m.days>days&&m.xp>0;
+ const slots=ahead&&m.days<=10?m.days:7,first=ahead&&m.days<=10?1:Math.max(1,days-(xp.spin_available?5:6));
+ const strip=el('div','days');strip.setAttribute('aria-hidden','true');
+ for(let d=first;d<first+slots;d+=1){
+  const on=d<=days,today=d===days+1&&xp.spin_available===true,goal=ahead&&d===m.days;
+  const cell=el('div',`dd${on?' on':''}${today?' today':''}${goal?' goal':''}`);const sq=el('i');if(on)sq.append(icon('flame'));
+  cell.append(sq,document.createTextNode(goal?`+${m.xp}`:String(d)));strip.append(cell);
+ }
+ box.append(strip);
+ if(ahead)box.append(el('span','streak next',`Day ${m.days}: +${m.xp} XP streak bonus`));
+ return box;
+}
 function renderHome(h){
  const card=el('section','card home');const [label,tone]=READY[h.ready]??['Checking…','wait'];
- const top=head('YEET');top.append(el('span',`status ${tone}`,label));card.append(top);
+ const top=mark(el('div','head'),'head',true);const logo=el('h1','logo');logo.append(el('span','sr','YEET'),brandMark('logo','wordmark'));
+ top.append(logo,el('span',`status ${tone}`,label));card.append(top);
  const list=el('ul','rows');
- const base=el('li','row');base.append(avatar('USDC'));const bw=el('div','who');bw.append(el('span','sym','USDC on Base'),el('span','name',shortAddr(h.wallets?.base?.address)));base.append(bw);
- const bal=el('div','est');bal.append(el('span','amt',money(h.wallets?.base?.usdc)??'—'));base.append(bal);list.append(base);
- const sol=el('li','row');sol.append(avatar('SOL'));const sw=el('div','who');sw.append(el('span','sym','Solana wallet'),el('span','name',shortAddr(h.wallets?.solana?.address)));sol.append(sw);
- sol.append(el('div','est muted','Coins land here'));list.append(sol);
+ const base=mark(el('li','row'),'row:base');base.append(coinChip('USDC'));const bw=el('div','who');bw.append(el('span','sym','USDC on Base'),el('span','name',shortAddr(h.wallets?.base?.address)));base.append(bw);
+ const bal=el('div','est end');bal.append(el('span','amt',money(h.wallets?.base?.usdc)??'—'));base.append(bal);list.append(base);
+ const sol=mark(el('li','row'),'row:sol');sol.append(coinChip('SOL'));const sw=el('div','who');sw.append(el('span','sym','Solana wallet'),el('span','name',shortAddr(h.wallets?.solana?.address)));sol.append(sw);
+ sol.append(el('div','est end muted','Coins land here'));list.append(sol);
  card.append(list);
- if(h.xp&&Number.isInteger(h.xp.total)){
-  const xp=el('div','xpbox');const wheel=el('span','wheel');wheel.setAttribute('aria-hidden','true');
-  const words=el('div','who');words.append(el('span','xpnum',`${h.xp.total.toLocaleString('en-US')} XP`));
-  if(h.xp.streak_days>0)words.append(el('span','streak',`🔥 ${h.xp.streak_days}-day streak`));
-  const m=h.xp.next_streak_milestone;
-  if(m&&Number.isInteger(m.days)&&Number.isInteger(m.xp)&&m.days>h.xp.streak_days&&m.xp>0)words.append(el('span','streak next',`Day ${m.days}: +${m.xp} XP streak bonus`));
-  xp.append(wheel,words);
-  card.append(xp);
- }
+ if(h.xp&&Number.isInteger(h.xp.total))card.append(streakBox(h.xp));
  const fund=h.ready==='needs_funds'?fundUrl(h.fund_url):null;
  if(fund)card.append(fundButton(fund));
  let panel=null;
  if(h.xp&&Number.isInteger(h.xp.total)&&canWheel()&&(spinWon||spinBusy||(h.xp.spin_available&&canCall())))panel=spinPanel(h);
- if(panel)card.append(panel);else if(spinWon)card.append(el('p','xp',`+${spinWon.xp_won} XP from today’s spin`));
+ if(panel)card.append(panel);else if(spinWon)card.append(xpChip(`+${spinWon.xp_won} XP from today’s spin`));
  if(h.xp&&h.xp.spin_available===false&&!spinWon&&canCall())recallSpin();
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
- if(wins.length){const box=el('div','chips');for(const w of wins)box.append(el('span',`chip ${w.pct>=0?'up':'down'}`,`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));card.append(box)}
+ if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const c=el('span',`chip ${w.pct>=0?'up':'down'}`);c.append(coinChip(w.symbol,'mini'),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(c)}card.append(box)}
  if(note)card.append(noteLine(note));
- card.append(el('p','fine','Say “yeet me a win” to start.'));
+ const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));card.append(say);
  return card;
 }
 function renderSpin(s){
  const card=el('section','card home');
  const panel=canWheel()?spinPanel(null):null;
  if(panel)card.append(panel);
- else{card.append(head('Daily spin'),el('p','big',`+${s.xp_won} XP`));const next=clock(s.next_spin_at);if(next)card.append(el('p','fine',`Next spin after ${next}`))}
+ else{card.append(head('Daily spin',null,'spin'),el('p','big',`+${s.xp_won} XP`));const next=clock(s.next_spin_at);if(next)card.append(el('p','fine',`Next spin after ${next}`))}
  card.append(el('p','note',`${s.total.toLocaleString('en-US')} XP total · ${s.streak_days}-day streak`));
  return card;
 }
 function renderPortfolio(d){
- const card=el('section','card portfolio');card.append(head('Your coins',money(d.total_usd)?`${money(d.total_usd)} total`:null));
+ const card=el('section','card portfolio');card.append(head('Your coins',money(d.total_usd)?`${money(d.total_usd)} total`:null,'coins'));
  const list=el('ul','rows');
- const base=el('li','row');base.append(avatar('USDC'));const bw=el('div','who');bw.append(el('span','sym','USDC'),el('span','name','On Base, ready to YEET'));base.append(bw);
- const bv=el('div','est');bv.append(el('span','amt',money(d.base?.usdc)??'—'));base.append(bv);list.append(base);
+ const base=mark(el('li','row'),'row:usdc');base.append(coinChip('USDC'));const bw=el('div','who');bw.append(el('span','sym','USDC'),el('span','name','On Base, ready to YEET'));base.append(bw);
+ const bv=el('div','est end');bv.append(el('span','amt',money(d.base?.usdc)??'—'));base.append(bv);list.append(base);
  const rows=(Array.isArray(d.solana?.holdings)?d.solana.holdings:[]).filter(h=>safeSymbol(h?.symbol)).slice(0,25);
  rows.sort((a,b)=>(Number(b.usd)||0)-(Number(a.usd)||0));
  for(const h of rows){
-  const li=el('li','row');li.append(avatar(h.symbol));
+  const li=mark(el('li','row'),`row:${h.symbol}`);li.append(coinChip(h.symbol));
   const who=el('div','who');who.append(el('span','sym',h.symbol));const n=coinName(h.symbol);if(n)who.append(el('span','name',n));li.append(who);
-  const est=el('div','est');est.append(el('span','amt',amount(h.amount)??'—'),el('span','usd',money(h.usd)??'No price'));li.append(est);
-  if(canCall()){const b=button('skeet small','SKEET',null);b.onclick=()=>skeet(h.symbol,b);b.setAttribute('aria-label',`SKEET ${h.symbol}`);li.append(b)}
+  const est=el('div','est end');est.append(el('span','amt',amount(h.amount)??'—'),el('span','usd',money(h.usd)??'No price'));li.append(est);
+  if(canCall()){
+   // Two actions per coin, side by side: YEET more buys it again, SKEET sells it.
+   const pair=el('div','pair');
+   const more=button('yeet small','YEET more',null);more.onclick=()=>yeetMore(h.symbol,more);more.setAttribute('aria-label',`YEET more ${h.symbol}`);
+   const sell=button('skeet small','SKEET',null);sell.onclick=()=>skeet(h.symbol,sell);sell.setAttribute('aria-label',`SKEET ${h.symbol}`);
+   pair.append(more,sell);li.append(pair);
+  }
   list.append(li);
  }
  card.append(list);
- if(!rows.length)card.append(el('p','note','No coins yet. Say “yeet me a win”.'));
+ if(!rows.length)card.append(el('p','note','No coins yet. Type @yeet me a win in the chat.'));
+ const scene=shareScene();
+ if(scene){const acts=mark(el('div','actions'),'actions');acts.append(shareButton());card.append(acts);if(shareOpen)card.append(sharePanel(scene))}
  if(note)card.append(noteLine(note));
  const when=clock(d.priced_at);if(when)card.append(el('p','fine',`Prices as of ${when}`));
  return card;
 }
 function renderLeaderboard(d){
  const card=el('section','card leaderboard');card.append(head('Leaderboard','XP'));
- const list=el('ol','board');
- for(const r of (Array.isArray(d.rows)?d.rows:[]).slice(0,50)){
-  const li=el('li','line');li.append(el('span','rank',Number.isInteger(r.rank)?`#${r.rank}`:'—'),el('span','who-name',typeof r.name==='string'?r.name.slice(0,32):'—'),el('span','pts',Number.isInteger(r.xp)?r.xp.toLocaleString('en-US'):'—'));list.append(li);
- }
+ const list=el('ol','lb');
+ (Array.isArray(d.rows)?d.rows:[]).slice(0,50).forEach((r,i)=>{
+  const top=Number.isInteger(r.rank)&&r.rank<=3;
+  const li=mark(el('li',top?'lr top':'lr'),`lr:${i}`);const av=el('span',`av${i%6?` g${i%6}`:''}`);av.setAttribute('aria-hidden','true');if(r.rank===1)av.append(icon('crown'));
+  li.append(el('span','rk',Number.isInteger(r.rank)?String(r.rank):'—'),av,el('span','nm',typeof r.name==='string'?r.name.slice(0,32):'—'),el('span','pts',Number.isInteger(r.xp)?`${r.xp.toLocaleString('en-US')} XP`:'—'));list.append(li);
+ });
  card.append(list);
- const me=d.me||{};card.append(el('p','me',`You: ${Number.isInteger(me.rank)?`#${me.rank}`:'not ranked yet'} · ${Number.isInteger(me.xp)?me.xp.toLocaleString('en-US'):0} XP`));
+ const me=d.me||{};const mine=mark(el('div','lb'),'me');
+ const row=el('div','lr me');const av=el('span','av');av.setAttribute('aria-hidden','true');av.append(icon('bolt'));
+ row.append(el('span','rk',Number.isInteger(me.rank)?String(me.rank):'—'),av,el('span','nm',Number.isInteger(me.rank)?'You':'You · not ranked yet'),el('span','pts',`${Number.isInteger(me.xp)?me.xp.toLocaleString('en-US'):0} XP`));
+ const gap=el('div','gap','· · ·');gap.setAttribute('aria-hidden','true');mine.append(gap,row);card.append(mine);
  return card;
 }
 const REFRESHABLE=new Set(['REQUOTE_REQUIRED','CONFIRMATION_REQUIRED','COST_TOO_HIGH','TEMPORARILY_UNAVAILABLE']);
 function renderError(d,proposal_id){
  const code=typeof d?.error==='string'&&Object.hasOwn(ERRORS,d.error)?d.error:'TEMPORARILY_UNAVAILABLE';const [title,body,retryable]=ERRORS[code];
  const card=el('section','card problem');card.dataset.code=code;card.setAttribute('role','alert');
- card.append(el('h1',null,title),el('p',null,body));
+ card.append(display('h1',title),el('p',null,body));
  const fund=code==='BALANCE_LOW'?fundUrl(d.fund_url):null;
  if(fund)card.append(fundButton(fund));
  const pid=proposal_id||state.proposal_id;
@@ -489,15 +751,67 @@ function renderError(d,proposal_id){
  if(note)card.append(noteLine(note));
  return card;
 }
+// ---- Render: every card enters with an animation, changed parts tick, and what leaves fades out ------------------
+const clockS=()=>(((window.performance?.now?.()??0)/1000)%3600).toFixed(2);
+const STARS=[[64,22,9,5.2,-1.4,'#FFFFFF'],[72,64,6,4.4,-3.1,'#FFE03A'],[56,10,5,6.1,-.6,'#FFFFFF'],[68,84,7,5.6,-4.2,'#FFFFFF']];
+/** Adds the card's trim (stars, the light on the top edge) and numbers its parts for the staggered entrance. */
+function dress(card){
+ const stars=el('div','stars');stars.setAttribute('aria-hidden','true');
+ for(const [x,y,s,t,dl,c] of STARS){const i=el('i','tw');i.style.cssText=`--x:${x}%;--y:${y}%;--s:${s}px;--t:${t}s;--dl:${dl}s;--c:${c}`;stars.append(i)}
+ const edge=el('div','edge-line');edge.setAttribute('aria-hidden','true');
+ let i=0;for(const child of [...card.children]){child.style.setProperty('--i',String(i));i+=1;
+  if(child.matches('.rows,.lb')){let j=0;for(const li of child.children){li.style.setProperty('--i',String(i-1));li.style.setProperty('--j',String(j));j+=1}i+=Math.min(j,4)}}
+ card.prepend(stars,edge);
+}
+function fadeOut(node,frames,after){
+ let a=null;try{a=node.animate(frames,{duration:260,easing:'cubic-bezier(.6,0,.9,.4)',fill:'forwards'})}catch{/* no animation here */}
+ const done=()=>{node.remove();after?.()};
+ if(a&&typeof a.finished?.then==='function')a.finished.then(done,done);else done();
+}
+/** A copy of something that just left the card, to animate out. Never a live control: no roles, keys, ids or focus. */
+function copyOf(node,cls){
+ const g=node.cloneNode(true);g.classList.remove('enter','in','tick');g.classList.add(cls);g.setAttribute('aria-hidden','true');g.inert=true;
+ for(const n of [g,...g.querySelectorAll('[data-role],[data-k],[id]')]){n.removeAttribute('data-role');n.removeAttribute('data-k');n.removeAttribute('id')}
+ return g;
+}
+function leavers(old,card){
+ const keep=new Set([...card.querySelectorAll('[data-k]')].map(n=>n.dataset.k));
+ for(const o of old.querySelectorAll('[data-k]')){
+  if(keep.has(o.dataset.k))continue;
+  const parent=o.parentElement,target=parent===old?card:parent?.matches?.('.rows')&&parent.parentElement===old?card.querySelector('.rows'):null;
+  const h=o.getBoundingClientRect().height;if(!target||!(h>0))continue;
+  let next=o.nextElementSibling,before=null;
+  while(next&&!before){if(next.dataset?.k&&keep.has(next.dataset.k))before=[...target.children].find(n=>n.dataset.k===next.dataset.k)??null;next=next.nextElementSibling}
+  const g=copyOf(o,'going');g.style.minHeight='0';target.insertBefore(g,before);
+  const gap=parseFloat(window.getComputedStyle(target).rowGap)||0;
+  fadeOut(g,[{opacity:1,height:`${h}px`,marginBottom:'0px'},{opacity:0,height:'0px',marginBottom:`${-gap}px`,paddingTop:'0px',paddingBottom:'0px'}],reportHeight);
+ }
+}
 function render(){
- let node;
- if(!current||current.kind==='waiting')node=el('p','waiting',WAITING[VIEW]??'Loading…');
+ let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
+ if(kind==='waiting')node=el('p','waiting',WAITING[VIEW]??'Loading…');
  else try{
   node=current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}
- root.replaceChildren(node);reportHeight();
+ if(kind!=='basket')basketUi=null;
+ const old=[...root.children].find(c=>!c.classList.contains('ghost'))??null;
+ const ghosts=[...root.children].filter(c=>c.classList.contains('ghost'));
+ const moving=!REDUCED&&!!old&&old.getBoundingClientRect().height>0;
+ const keys=new Map([...node.querySelectorAll('[data-k]')].map(n=>[n.dataset.k,n.textContent]));
+ root.style.setProperty('--clk',clockS());
+ if(node.matches('.card'))dress(node);
+ if(kind!==lastKind){
+  node.classList.add('enter');
+  if(moving){const g=copyOf(old,'ghost');ghosts.push(g);fadeOut(g,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX(16px) skewX(-4deg)'}])}
+ }else{
+  for(const n of node.querySelectorAll('[data-k]')){const k=n.dataset.k;if(!prevKeys.has(k))n.classList.add('in');else if(n.dataset.t&&prevKeys.get(k)!==n.textContent)n.classList.add('tick')}
+  if(moving)leavers(old,node);
+ }
+ lastKind=kind;prevKeys=keys;
+ root.replaceChildren(node,...ghosts);reportHeight();
+ if(shareOpen&&moving){const p=node.querySelector('.share-panel');p?.scrollIntoView?.({block:'nearest',behavior:'smooth'})}
 }
 
 // ---- Wiring ------------------------------------------------------------------------------------
@@ -507,7 +821,7 @@ window.addEventListener('message',event=>{
  if(msg.method==='ping'&&has(msg,'id'))window.parent.postMessage({jsonrpc:'2.0',id:msg.id,result:{}},'*');
  if(msg.method==='ui/notifications/tool-result'){const p=msg.params||{};receive(p.structuredContent,p._meta,p.isError===true,p)}
  if(msg.method==='ui/notifications/host-context-changed'&&msg.params?.safeAreaInsets)applyInsets(msg.params.safeAreaInsets);
- if(msg.method==='ui/notifications/tool-cancelled'&&!current){root.replaceChildren(el('p','waiting','Cancelled.'));reportHeight()}
+ if(msg.method==='ui/notifications/tool-cancelled'&&!current){lastKind='cancelled';root.replaceChildren(el('p','note','Cancelled.'));reportHeight()}
 });
 window.addEventListener('openai:set_globals',event=>{
  const g=event.detail?.globals;if(!g)return;if(g.safeArea)applyInsets(g.safeArea.insets);

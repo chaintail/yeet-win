@@ -1,0 +1,14 @@
+/* The six-slot code box (src/win-code.js). Colours fall back to the brand's values, so the box also works on a page
+   without brand/tokens.css. Filled slots sit on the left; the rest are empty. */
+.win-code{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%;max-width:348px}
+.win-code>span{aspect-ratio:5/6;border-radius:14px;display:grid;place-items:center;font:italic 900 clamp(20px,6vw,30px)/1 var(--font-display,"Archivo",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif)}
+.win-code>span.f{background:var(--yellow,#FFE03A);color:var(--ink,#0F1240);box-shadow:inset 0 -3px 0 rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.6);animation:winCodeIn .5s var(--ease-out,cubic-bezier(.2,.8,.2,1)) both;animation-delay:calc(var(--n,0)*70ms)}
+.win-code>span.e{background:rgba(255,255,255,.06);border:2px dashed var(--line-strong,rgba(255,255,255,.22));animation:winCodeWait 1.6s ease-in-out infinite;animation-delay:calc(var(--n,0)*.11s)}
+.win-code>span.e.out{animation:winCodeOut .28s var(--ease-in,cubic-bezier(.6,0,.9,.4)) both,winCodeWait 1.6s ease-in-out .28s infinite}
+.win-code>span.at{border-style:solid;border-color:var(--yellow,#FFE03A)}
+.win-code>input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:text}
+.win-code:focus-within{outline:3px solid var(--yellow,#FFE03A);outline-offset:4px;border-radius:14px}
+@keyframes winCodeIn{from{opacity:0;transform:translateY(8px) scale(.9)}}
+@keyframes winCodeOut{from{background:var(--yellow,#FFE03A);transform:scale(.92)}}
+@keyframes winCodeWait{50%{background:rgba(255,255,255,.14)}}
+@media (prefers-reduced-motion:reduce){.win-code>span{animation:none!important}}

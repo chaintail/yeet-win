@@ -38,7 +38,9 @@ test('the landing page carries the same wheel, built from the same source', () =
     assert.deepEqual(text.match(BANNED) ?? [], [], `${file}: banned words`);
   }
   const page = readFileSync(new URL('../../../apps/landing/index.html', import.meta.url), 'utf8');
-  assert.ok(page.indexOf('src="wheel.js"') < page.indexOf('src="app.js"'), 'the engine loads before the page script');
+  // The page may version its asset URLs (wheel.js?v=7).
+  const at = (file) => page.search(new RegExp(`src="${file.replace('.', '\\.')}(\\?[^"]*)?"`));
+  assert.ok(at('wheel.js') >= 0 && at('wheel.js') < at('app.js'), 'the engine loads before the page script');
 });
 
 test('rendering uses textContent only', () => {
