@@ -464,6 +464,57 @@ test('basket fallback: per-leg requests (one tx did not fit) are signed one by o
   assert.deepEqual(h.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => c.args.leg), [0, 2]);
 });
 
+test('basket fallback re-batched after expiry: the stale per-leg requests are never signed and never mark a leg in flight as expired', async () => {
+  const THREE = ['WIF', 'BOME', 'PENGU'];
+  // Client-side expiry: A0, A1, A2 all past their time; the replay answers ONE basket B[0,1,2].
+  const wallet = fakeWallet();
+  let e = 0;
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(THREE, ++e === 1
+      ? [solBasket([0], 1, T0 - 1), solBasket([1], 2, T0 - 1), solBasket([2], 3, T0 - 1)]
+      : [solBasket([0, 1, 2], 4, T0 + t + 60_000)]),
+    submit_trade_signature: () => submitAnswer('signing', THREE.map((s) => [s, 'signing'])),
+    trade_status: () => statusAnswer('success', THREE.map((s) => [s, 'SUCCESS'])),
+  }, {signer: wallet});
+  assert.equal((await h.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(h.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => c.args.attempt_id), [attempt(4)]);
+  assert.equal(wallet.calls.filter((c) => c.body).length, 1);
+  assert.deepEqual(Object.values(h.updates.at(-1).send), ['signing', 'signing', 'signing']);
+  assert.ok(!h.updates.some((u) => Object.values(u.send).includes('expired')), 'no leg ever reads expired');
+
+  // Server-side expiry: A0 reaches YEET late, the answer carries B[0,1,2]; A1 and A2 (still queued, not yet past their
+  // time) are ended by it and are skipped; B is signed once.
+  const w2 = fakeWallet();
+  let s = 0;
+  const srv = harness({
+    execute_trade: (_a, t) => executeAnswer(THREE, [solBasket([0], 1, T0 + t + 60_000), solBasket([1], 2, T0 + t + 60_000), solBasket([2], 3, T0 + t + 60_000)]),
+    submit_trade_signature: (_a, t) => (++s === 1
+      ? submitAnswer('signing', THREE.map((x) => [x, 'awaiting_signature']), {sign_requests: [solBasket([0, 1, 2], 4, T0 + t + 60_000)]})
+      : submitAnswer('signing', THREE.map((x) => [x, 'signing']))),
+    trade_status: () => statusAnswer('success', THREE.map((x) => [x, 'SUCCESS'])),
+  }, {signer: w2});
+  assert.equal((await srv.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(srv.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => c.args.attempt_id), [attempt(1), attempt(4)]);
+  assert.equal(w2.calls.filter((c) => c.body).length, 2);
+  assert.deepEqual(Object.values(srv.updates.at(-1).send), ['signing', 'signing', 'signing']);
+
+  // The replay answers B while B is also still queued: B is signed once, not twice.
+  const w3 = fakeWallet();
+  let r = 0;
+  const dup = harness({
+    execute_trade: (_a, t) => executeAnswer(THREE, ++r === 1
+      ? [solBasket([0], 1, T0 + t + 60_000), solBasket([1], 2, T0 - 1), solBasket([2], 3, T0 - 1)]
+      : [solBasket([0, 1, 2], 4, T0 + t + 60_000)]),
+    submit_trade_signature: (a, t) => (a.attempt_id === attempt(1)
+      ? submitAnswer('signing', THREE.map((x) => [x, 'awaiting_signature']), {sign_requests: [solBasket([0, 1, 2], 4, T0 + t + 60_000)]})
+      : submitAnswer('signing', THREE.map((x) => [x, 'signing']))),
+    trade_status: () => statusAnswer('success', THREE.map((x) => [x, 'SUCCESS'])),
+  }, {signer: w3});
+  assert.equal((await dup.run.run(ARGS)).kind, 'done');
+  assert.deepEqual(dup.calls.filter((c) => c.name === 'submit_trade_signature').map((c) => c.args.attempt_id), [attempt(1), attempt(4)]);
+  assert.deepEqual(Object.values(dup.updates.at(-1).send), ['signing', 'signing', 'signing']);
+});
+
 test('5-leg basket, inline signing fails: the signing page opens once for the whole trade', async () => {
   const wallet = fakeWallet({fail: Object.assign(Error('Frame ancestor is not allowed'), {code: 'FRAME_ANCESTOR'})});
   const h = harness({

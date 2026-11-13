@@ -14,6 +14,8 @@
 const POLL_MS=5000,PAGE_POLL_MS=3000,POLL_FOR_MS=1800000,PAGE_FOR_MS=900000,SKEW_MS=1500;
 const END={success:'done',partial:'done',refunded:'failed',failed:'failed'};
 const OUT=new Set(['failed','not_sent']);
+// A leg YEET already took from a signed request (the sign page's SENT): never signed again, never marked back.
+const SENT=new Set(['signing','awaiting_gas','sent']);
 const HEX64=/^[0-9a-f]{64}$/;
 const sameAddress=(req,a)=>typeof a==='string'&&typeof req.wallet==='string'&&(req.kind==='evm_tx'?a.toLowerCase()===req.wallet.toLowerCase():a===req.wallet);
 /** Every leg one request pays: `legs` (one Solana transaction for several coins), else just its own leg. */
@@ -89,9 +91,12 @@ function createTradeRun(d){
   // One request = one signature = one submit, however many legs it pays. `again` (keyed by the request's leg, its
   // anchor) lets each request be signed once more after it expired.
   const again=new Set();let replayed=false;
-  const mark=(ls,v,extra={})=>{const send={...st.send};for(const l of ls)send[l]=v;up({send,...extra})};
+  const mark=(ls,v,extra={})=>{const send={...st.send};for(const l of ls)if(!SENT.has(send[l]))send[l]=v;up({send,...extra})};
   // The fresh requests that pay any of these legs (usually one, re-covering them all).
   const covering=(list,ls)=>requestsOf(list,id).filter(x=>legsOf(x).some(l=>ls.includes(l)));
+  // New requests replace every queued one (after position i) that pays any of their legs: after a re-batch (per-leg
+  // requests answered again as one basket) the old per-leg requests are ended and must not be signed or reported.
+  const supersede=(i,n)=>{const ls=new Set(n.flatMap(legsOf));reqs=[...reqs.slice(0,i+1),...reqs.slice(i+1).filter(x=>!legsOf(x).some(l=>ls.has(l)))]};
   // A request already past its time: one more execute_trade with the same code answers the trade again, with fresh requests.
   const fresh=async ls=>{
    if(replayed)return [];replayed=true;
@@ -99,10 +104,11 @@ function createTradeRun(d){
   };
   for(let i=0;i<reqs.length;i++){
    let req=reqs[i];
+   if(legsOf(req).every(l=>SENT.has(st.send[l])))continue;
    if(d.now()>Date.parse(req.expires_at)-SKEW_MS){
-    const n=await fresh(legsOf(req));
+    const n=(await fresh(legsOf(req))).filter(x=>!legsOf(x).every(l=>SENT.has(st.send[l])));
     if(!n.length){mark(legsOf(req),'expired');continue}
-    req=n[0];reqs.push(...n.slice(1));
+    supersede(i,n);req=n[0];reqs.push(...n.slice(1));
    }
    const ls=legsOf(req);
    up({phase:'signing',step:'wallet',leg:req.leg,legs:ls,symbol:symbols[req.leg]??null});
@@ -120,7 +126,7 @@ function createTradeRun(d){
    if(b?.error){
     if(b.error==='SIGN_EXPIRED'&&!again.has(req.leg)){
      again.add(req.leg);const n=await fresh(ls);
-     if(n.length){for(const x of n)again.add(x.leg);reqs.push(...n);continue}
+     if(n.length){for(const x of n)again.add(x.leg);supersede(i,n);reqs.push(...n);continue}
     }
     mark(ls,b.error==='SIGN_EXPIRED'?'expired':'not_sent',{error:b.error});continue;
    }
@@ -129,7 +135,7 @@ function createTradeRun(d){
    const next=covering(b?.sign_requests,ls);
    if(next.length){
     // SIGN_EXPIRED: the request ran out before it reached YEET. Sign the new one(s), once.
-    if(!again.has(req.leg)){again.add(req.leg);for(const x of next)again.add(x.leg);reqs.push(...next)}
+    if(!again.has(req.leg)){again.add(req.leg);for(const x of next)again.add(x.leg);supersede(i,next);reqs.push(...next)}
     else mark(next.flatMap(legsOf).filter(l=>ls.includes(l)),'expired');
    }
   }
