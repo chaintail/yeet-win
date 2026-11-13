@@ -88,3 +88,9 @@
   wire(document.getElementById("copy-url"), CONNECTOR_URL, "Copied chatgpt.yeet.win");
   wire(document.getElementById("copy-agent"), AGENT_PROMPT, "Setup prompt copied");
 })();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("/sw.js").catch(function () {});
+  });
+}
