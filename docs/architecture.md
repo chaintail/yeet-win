@@ -83,7 +83,9 @@ The trade as a whole (`trade_status.status`): `signing`, `submitted`, `settling`
             history: [ { status, observedAt, updatedAt } ], anomalies, lastError? } ] }
 ```
 
-`replay` re-queries `/status` for every leg of a stored receipt and reports status, origin and destination tx hashes, `amountOut` and `refundedAmount` that differ. The plan id is the sha256 of the canonical request without timestamps, so the same request gets the same id.
+`replay` re-queries `/status` for every leg of a stored receipt and reports status, origin and destination tx hashes, `amountOut` and `refundedAmount` that differ. The CLI prints each stored tx hash with an explorer link; `--statuses <file>` reads the `/status` answers from a file instead of the network (`examples/receipt/`).
+
+On the receipt card each leg also says where its funds are now (`FUNDS_AT` in `yeet-card.js`): still in the origin wallet, on the way to or at the 1Click deposit address, being swapped on NEAR Intents, in the destination wallet, or refunded to the origin wallet. The plan id is the sha256 of the canonical request without timestamps, so the same request gets the same id.
 
 ## Failure cases
 

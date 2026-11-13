@@ -1,18 +1,60 @@
 # YEET
 
-Meme-coin trading inside ChatGPT. Ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears in the chat: one row per coin, a stepper on each row (the parts always add up to 10), and a live NEAR Intents quote. Tap **⚡ YEET** and USDC on Base becomes Solana coins in your wallet. Tap **SKEET** on a coin you hold and it goes back to USDC. The assistant can propose and quote, but it can never execute: the trade tool is hidden from the model and only runs with a one-time code that the card alone holds. Every trade settles cross-chain through NEAR Intents (the 1Click API). There is no smart contract.
+Meme-coin trading inside ChatGPT, settled through NEAR Intents, where the assistant can propose a trade but cannot execute it.
+
+You ask for a basket ("20 USDC into WIF and BOME, 6 to 4"). A card appears in the chat with one row per coin, a stepper on each row, and a live NEAR Intents 1Click quote. **The trade tool is hidden from the model** and runs only with a one-time code that the card alone receives, so only your tap on **⚡ YEET** trades. YEET is built so that the tap sends your USDC on Base to one 1Click deposit address per coin; NEAR Intents solvers swap it and deliver the coins to your own Solana wallet, or refund it to your Base wallet. **SKEET** sells a coin back to USDC the same way.
+
+The problem it solves: buying a Solana meme coin from a chat today means a separate wallet app, a bridge, SOL for gas, and an assistant that either cannot act or can act without you. YEET keeps the assistant in the loop for prices and baskets and keeps the money step in your hands.
 
 ![The four cards: basket, swapping, done, your coins](docs/screens/cards.png)
 
-*The in-chat cards rendered from `packages/widget/fixtures`. The figures on them (amounts, USD values, XP) come from the card test fixtures, not from live trades.*
+*The in-chat cards, rendered from `packages/widget/fixtures`. The amounts and XP on them are fixture values.*
 
-### Daily spin
+## Status
 
-| Ready | Spinning | Won |
-|---|---|---|
-| ![The wheel ready to spin](docs/screens/wheel-ready.png) | ![The wheel spinning](docs/screens/wheel-mid-spin.png) | ![The wheel landed on +17 XP](docs/screens/wheel-won.png) |
+| Part | State |
+|---|---|
+| Router, tool contract, cards, landing page (this repo) | Built and tested; `npm test` passes; dry quotes run against the real 1Click API |
+| yeet.win landing page | Live |
+| Connector at chatgpt.yeet.win (private repo) | Deployed; `/health` and the OAuth metadata respond; sign-in is being enabled |
+| Trading on the connector | Switched off until the first supervised live trade |
+| Real trades executed | None yet. The first receipt will be committed under `docs/receipts/` with its explorer links and a `replay` command |
+| Demo video and X post | Not published yet |
 
-The home card carries a prize wheel (`packages/widget/src/wheel.js`): a tap or a swipe starts it at once, the card calls `daily_spin`, and the wheel lands on the slice that names the XP the server awarded. The client never picks the result. Its slices come from `x-yeet-spin` in the contract. The landing page mounts the same engine, muted, as its background.
+## Verify in 60 seconds
+
+Needs Node 24 or newer (`.nvmrc`) and network access to `1click.chaindefuser.com`. No keys, no funds.
+
+```
+git clone https://github.com/chaintail/yeet-win && cd yeet-win
+npm install
+npm run quote
+```
+
+`npm run quote` asks NEAR Intents 1Click for a dry quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. It creates no deposit address and moves nothing. The two addresses in the command are well formed and random, not wallets. You see:
+
+```
+YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)  slippage 100 bps  (no API key: +25 bps 1Click fee)
+to 7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe  refund 0x8dc686928241e69d693a7a7a7270429e3c6c509c
+leg         parts    in           out      min out  usd in  usd out  eta s
+USDC->WIF       6  12.0     76.759023    75.991432   11.99    11.65     34
+USDC->BOME      4   8.0  13720.993081  13583.78315    8.00     7.72     34
+total          10    20             -            -   19.99    19.37     34
+```
+
+The prices are live and move between runs. The plan id does not: it is a hash of the request (`planId` in `plan.ts`), so you get `yeet_6d597398985d0c7e72d0a06c` too.
+
+Then, in any order:
+
+| Do | See |
+|---|---|
+| `npm test` | Three suites pass. Contract: `tests 7, pass 7`. Router: `Tests 72 passed \| 3 skipped (75)` (the 3 skipped are the live tests). Cards: `tests 54, pass 54` |
+| `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers, with deposit, NEAR and delivery tx links per coin, ending `receipt matches …` ([what it is](examples/receipt/README.md)) |
+| `npm run cards` | 32 card previews (basket, receipt states, every error, home, spin, portfolio, leaderboard). Open `packages/widget/dist/preview/index.html` |
+| `npm run test:live -w @yeet/router` | 3 tests against the real 1Click API: catalogue still listed, a YEET plan, a SKEET plan |
+| `npm run yeet-router -- help` | The CLI: `quote`, `skeet`, `catalog`, `status`, `track`, `replay` |
+
+`npm install` may print a note about an install script from `esbuild`, which `tsx` and `vitest` use; it is safe to ignore.
 
 ## How a trade works
 
@@ -21,140 +63,104 @@ person ──"20 USDC into WIF 6 / BOME 4"──> assistant
 assistant ── yeet_propose ──> basket card (quote + one-time code, code visible to the card only)
 person ── steppers ──> card calls yeet_quote (new revision, new code)
 person ── taps ⚡ YEET ──> card calls execute_trade {proposal_id, revision, confirm}
-USDC on Base ── transfer per leg ──> 1Click deposit address
-NEAR Intents solvers ── swap + deliver ──> coins in the person's Solana wallet
-card polls trade_status every 5 s ──> receipt (status per coin, explorer links)
+server ── checks code + limits, live quote ──> one deposit address per coin
+USDC on Base ── transfer per coin ──> 1Click deposit address
+NEAR Intents solvers ── swap + deliver ──> coins in the person's Solana wallet (or refund to Base)
+card polls trade_status every 5 s ──> receipt (status per coin, where the funds are, explorer links)
 ```
 
-1. The person asks for a basket. The assistant calls `yeet_propose`; the result carries the quote for the card and the confirm code in result `_meta`, which the model does not read.
+1. The assistant calls `yeet_propose`. The result carries the quote for the card and the confirm code in `_meta`, which the model does not read.
 2. The router splits the USDC by parts in whole base units and asks 1Click for one quote per coin, in parallel.
-3. The card shows each coin, what it will cost, the minimum you get, and the total cost. Steppers re-quote through `yeet_quote`.
-4. The person taps. Only the card can call `execute_trade`, and only with the code for that exact proposal and revision.
-5. A live quote returns a deposit address per coin. USDC on Base is sent to each address.
-6. NEAR Intents solvers swap and deliver to the Solana wallet. Failed legs are refunded to the Base address.
-7. Each leg's 1Click status is polled until it is final and written into a receipt that can be replayed against 1Click later.
+3. The card shows each coin, its cost, the minimum you get, and the total cost. Steppers re-quote through `yeet_quote`.
+4. A tap calls `execute_trade` with the code for that exact proposal and revision. Only the card can make that call.
+5. The server checks the code and limits, takes a live quote, and sends USDC on Base to each coin's deposit address.
+6. Solvers swap and deliver to the Solana wallet. A leg that cannot fill is refunded to the Base address.
+7. Each leg's 1Click status is polled until final and written into a receipt that can be replayed against 1Click later.
 
-SKEET is the same flow in reverse: Solana coin in, USDC on Base out, refund to the Solana wallet.
+Components, the leg state machine, the receipt format and the failure cases are in [docs/architecture.md](docs/architecture.md).
 
 ## Where NEAR Intents is used
 
-All calls go to `https://1click.chaindefuser.com/v0` (`DEFAULT_BASE_URL`).
+All calls go to `https://1click.chaindefuser.com/v0`. Paths are under `packages/router/src`.
 
 | Step | File | Function | Endpoint |
 |---|---|---|---|
-| Token list (asset ids, decimals) | `packages/router/src/oneclick.ts` | `OneClickClient.getTokens` | `GET /tokens` |
-| Quote one leg (`EXACT_INPUT`, dry or live) | `packages/router/src/oneclick.ts` | `OneClickClient.quote`, called per leg by `quoteLegs` in `plan.ts` | `POST /quote` |
-| Basket planning (USDC to coins, coins to USDC) | `packages/router/src/plan.ts` | `buildYeetPlan`, `buildSkeetPlan`, `splitByParts`, `planId` | none |
-| Tell 1Click the deposit tx hash | `packages/router/src/oneclick.ts` | `OneClickClient.submitDeposit` | `POST /deposit/submit` |
-| Leg status | `packages/router/src/oneclick.ts` | `OneClickClient.status` | `GET /status` |
-| Status tracking and receipt | `packages/router/src/receipt.ts` | `trackPlan`, `applyStatus`, `transitionAnomaly` | via `status` |
-| Receipt replay | `packages/router/src/receipt.ts` | `replay` | via `status` |
+| Token list (asset ids, decimals) | `oneclick.ts` | `OneClickClient.getTokens` | `GET /tokens` |
+| Quote one leg (`EXACT_INPUT`, dry or live) | `oneclick.ts`, `plan.ts` | `OneClickClient.quote`, called per leg by `quoteLegs` | `POST /quote` |
+| Basket planning | `plan.ts` | `buildYeetPlan`, `buildSkeetPlan`, `splitByParts`, `planId` | none |
+| Tell 1Click the deposit tx hash | `oneclick.ts` | `OneClickClient.submitDeposit` | `POST /deposit/submit` |
+| Leg status, receipt, replay | `oneclick.ts`, `receipt.ts` | `status`, `trackPlan`, `applyStatus`, `replay` | `GET /status` |
 
-The router validates every 1Click response with zod, retries once on 5xx, network errors and timeouts, and keeps the `correlationId` of every call in the receipt. Live quotes (which create deposit addresses) are refused by the CLI unless `--live` and `YEET_ALLOW_LIVE=1` are both set.
+Every response is validated with zod; 5xx, network errors and timeouts are retried once; every `correlationId` is kept. Assets are the bridged NEP-141 tokens NEAR Intents settles on `intents.near` (for example `nep141:base-0x8335…2913.omft.near` for USDC on Base). The receipt keeps the Base, NEAR and Solana tx hashes of each leg. The full walkthrough, field by field: [docs/near-intents.md](docs/near-intents.md).
 
-![The yeet.win landing page](docs/screens/landing.png)
+## Safety model
 
-*`apps/landing`: the static page for yeet.win.*
+- **The trade tool is hidden.** `execute_trade` has `visible: false` in `contracts/yeet-tools.json`; `contracts/yeet-tools.test.mjs` asserts it, asserts its input is exactly `proposal_id`, `revision`, `confirm`, and that no tool's model-visible output mentions `confirm`.
+- **Only the card holds the code.** `packages/widget/src/yeet-card.js` keeps it in one closure variable, clears it on use or change, and disables the button at expiry. `packages/widget/test/card.test.mjs` checks that one tap sends exactly one `execute_trade` and that the code appears nowhere else.
+- **The server checks every tap.** In the private server: a code bound to account, proposal, revision and quote that lives 120 s and works once; caps per coin, per trade and per day; a cost ceiling; a fresh live quote whose recipient and refund addresses must be your own wallets; a requote when the price moved; a kill switch.
 
-## Why the assistant cannot trade by itself
+Who holds the keys, the limit defaults, the threat model, and how to run the same swaps with no YEET server: [docs/safety.md](docs/safety.md).
 
-- **The trade tool is hidden.** In `contracts/yeet-tools.json`, `tools.execute_trade.visible` is `false` and `widgetAccessible` is `true`: the model cannot see or call it, the card can. It needs the `yeet:trade` scope. `contracts/yeet-tools.test.mjs` asserts `execute_trade.visible === false` and that its input is exactly `proposal_id`, `revision`, `confirm`.
-- **The code never reaches the model.** `yeet_propose`, `yeet_quote` and `skeet_propose` return the code only in `resultMeta` (`_meta["yeet/confirm"]`: `code`, `expires_at`). The same test asserts that no tool's `outputSchema` mentions `confirm`.
-- **Only the card holds it.** In `packages/widget/src/yeet-card.js` the code lives in one closure variable (`confirm`), is cleared on use or when the proposal or revision changes, an expiry timer disables the button, and a spent code is remembered. `packages/widget/test/card.test.mjs` checks that the button is disabled with no code or an expired one, that a tap sends exactly one `execute_trade {proposal_id, revision, confirm}`, and that the code appears nowhere else: not in the page, widget state, logs, other outbound messages, or chat follow-ups. A replayed result cannot trigger a second send.
-- **Limits.** `yeet_coins` returns `limits` (`min_leg_usdc`, `max_trade_usdc`, `max_legs`, at most 5, `default_usdc`); the error catalogue has `LIMIT_EXCEEDED`, `COST_TOO_HIGH`, `AMOUNT_TOO_SMALL`, `TRADING_PAUSED`. The router caps slippage at 1,000 bps (`MAX_SLIPPAGE_BPS`, default 100) and the contract at 50 to 300. The limit values themselves are set by the private server.
+## Tracks
+
+Entered in Unstoppable DeFi, Agent Economy, Memecoins With Mechanics and Open Innovation. [docs/judging.md](docs/judging.md) maps each track's criteria to files and says where an answer is partial or missing.
+
+- **DeFi:** cross-chain swaps through 1Click with refund handling, per-leg receipts, and a dry-run mode.
+- **Agent Economy:** an assistant with a hard boundary on spending; it proposes, you sign.
+- **Memecoins:** a daily spin and streaks on top of meme-coin baskets; the XP table is in the contract.
+- **Open Innovation:** the hidden-tool and card-held code pattern for letting a model prepare a money action without being able to take it.
+
+## Limits and costs
+
+- The dry quote above: 19.99 USD in, about 19.37 USD of coins out, so about 3% of cost at that moment, with a minimum-received floor at 1% slippage. Without a 1Click partner key (`ONECLICK_JWT`) the [1Click docs](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) state an extra 0.25% fee, which the CLI flags.
+- Estimated time is about 34 seconds after the deposit confirms. Legs run in parallel.
+- A quote expires. The confirm code carries an `expires_at`; after it the button turns off and the card offers **Refresh quote**.
+- At most 5 coins per basket; parts are whole numbers summing to 10.
+- A basket is several independent swaps, so it can partly fill. The receipt says which coins arrived, which were refunded, and where each leg's funds are.
+- Meme coins can go to zero. Only your tap trades.
+
+## Coins
+
+`packages/router/src/catalog.json` (at most 25 entries, enforced by `CatalogSchema`). Funding asset: USDC on Base. Tradable on Solana: USDC, SOL, and the meme coins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`. `npm run refresh-catalog -w @yeet/router` re-fetches `/tokens`, reports drift and exits 1 on it; a person edits the catalogue.
+
+## Daily spin
+
+| Ready | Spinning | Won |
+|---|---|---|
+| ![The wheel ready to spin](docs/screens/wheel-ready.png) | ![The wheel spinning](docs/screens/wheel-mid-spin.png) | ![The wheel landed on +17 XP](docs/screens/wheel-won.png) |
+
+The home card carries a prize wheel (`packages/widget/src/wheel.js`). A tap or a swipe starts it, the card calls `daily_spin`, and the wheel lands on the slice that names the XP the server awarded; the client never picks the result. The slices and rules are `x-yeet-spin` in the contract: `xp_won = base_xp (5) + one bonus_xp draw`, plus on a streak milestone `streak_bonus_xp (25)` and a second draw. The landing page mounts the same engine, muted, as its background.
 
 ## Repo map
 
 | Path | What it is |
 |---|---|
-| `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`), the `yeet-router` CLI (`src/cli.ts`), catalogue refresh (`scripts/refresh-catalog.ts`) |
-| `contracts/yeet-tools.json` | Tool contract: schemas, scopes, cards, error catalogue. See `contracts/README.md` |
-| `packages/widget` | The in-chat cards: one self-contained HTML file each, built by `build.mjs` (which also writes `apps/landing/wheel.js` and `wheel.css`), previews by `scripts/render-fixtures.mjs`, wheel screenshots by `scripts/capture-wheel.mjs` |
+| `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`), the `yeet-router` CLI (`src/cli.ts`), catalogue refresh and example-receipt scripts |
+| `contracts/yeet-tools.json` | Tool contract: schemas, scopes, cards, error catalogue, spin table. See `contracts/README.md` |
+| `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`; previews by `scripts/render-fixtures.mjs` |
 | `apps/landing` | The yeet.win page (static HTML, CSS, JS) |
-| `docs/architecture.md` | Components, data flow, state machine, receipt, failure cases |
+| `examples/receipt` | A replayable receipt and its `/status` answers |
+| `docs/` | `architecture.md`, `near-intents.md`, `safety.md`, `judging.md` |
 
-## Quick start
+## What is in the private repo
 
-Node 24 or newer.
+Sign-in (OAuth with the chat host), the wallet code that signs the USDC transfer through Privy, the confirm-code issuer and its limits, XP storage, and the connector host live in a separate private repo, because key handling and session code should not be public. It vendors the router, the tool contract and the cards from a pinned commit of this repo (e109037 at the time of writing) and does not yet report that commit publicly. [docs/safety.md](docs/safety.md) describes what it enforces.
 
-```
-npm install
-npm test
-```
+## What is new and what is reused
 
-`npm test` runs the contract checks, the router unit tests (on recorded 1Click payloads) and the card tests. At HEAD the last lines are:
+YEET is built on Folio, our earlier app for trading stocks from a chat assistant. The hackathon counts work from 2026-10-19; every commit in this repo is dated 2026-11-12 (`git log --reverse --format='%ad %s' --date=short`).
 
-```
-ℹ tests 28
-ℹ pass 28
-ℹ fail 0
-```
+| Part | Origin | Commit |
+|---|---|---|
+| `packages/router` (NEAR Intents router, CLI, receipts, tests) | New | fc26315 to 6803760 |
+| `contracts/yeet-tools.json` | New | 20e5da6 |
+| `packages/widget` cards (basket, receipt, home, portfolio, leaderboard, errors) | New | cf2e9f3, 372d900 and later |
+| `apps/landing` | New | 970b93d and later |
+| `packages/widget/src/wheel.js`, `wheel.css` (567 lines) | Started from the prize wheel in Folio's event app; re-skinned and set to land on the server's draw in the same commit | 74b47f3 |
+| Private connector (sign-in, accounts, sessions) | Folio's ChatGPT connector, imported and adapted to YEET's tools and scopes in the private repo on 2026-11-12 | private |
 
-A dry quote (prices the legs, creates no deposit address, moves nothing). The addresses below are random and well formed, not wallets:
-
-```
-cd packages/router
-npx tsx src/cli.ts quote --usdc 20 --legs WIF:6,BOME:4 \
-  --to 7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe \
-  --refund 0x8dc686928241e69d693a7a7a7270429e3c6c509c
-```
-
-```
-YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)  slippage 100 bps  (no API key: +25 bps 1Click fee)
-to 7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe  refund 0x8dc686928241e69d693a7a7a7270429e3c6c509c
-leg         parts    in           out       min out  usd in  usd out  eta s
-USDC->WIF       6  12.0     76.886672     76.117805   11.99    11.68     34
-USDC->BOME      4   8.0  13614.140685  13477.999278    8.00     7.76     34
-total          10    20             -             -   19.99    19.44     34
-```
-
-Card previews for every state (basket, receipt, errors, portfolio, home, leaderboard):
-
-```
-npm run build -w @yeet/widget
-node packages/widget/scripts/render-fixtures.mjs /tmp/yeet-cards
-```
-
-Other CLI commands: `skeet`, `catalog`, `status`, `track`, `replay` (see `npx tsx src/cli.ts help`). `npm run test:live -w @yeet/router` runs dry quotes against the real API.
-
-## Coins
-
-The curated list is `packages/router/src/catalog.json` (25 entries at most, enforced by `CatalogSchema`). Funding asset: USDC on Base. Tradable on Solana: USDC, SOL, and the meme coins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`. A token contract or mint is rejected as a wallet address.
-
-Refresh: `npm run refresh-catalog -w @yeet/router` (`scripts/refresh-catalog.ts`, `compareCatalog`) re-fetches `/tokens`, reports coins that disappeared or changed decimals, address or listed symbol, lists new Solana and Base assets, and exits 1 on drift. It is read-only; a person edits the catalogue.
-
-## Limits and costs
-
-- The dry quote above: 19.99 USD in, about 19.44 USD of coins out, so roughly 0.55 USD (2.75%) of cost at that moment, with a minimum-received floor at 1% slippage. This run had no 1Click partner key (`ONECLICK_JWT`), and the CLI flags that 1Click then adds a 0.25% fee. Prices move; the quote is a snapshot, not a promise.
-- Estimated time is 34 seconds after the deposit confirms. Legs run in parallel.
-- A quote expires. The confirm code carries an `expires_at`; after it the button turns off and the card offers **Refresh quote**. The expiry length is set by the private server; the card fixtures use two minutes.
-- At most 5 coins per basket, parts are whole numbers summing to 10, each coin gets at least `min_leg_usdc`.
-- A basket is several independent swaps, so it can partly fill: some coins arrive, others are refunded. The receipt says which.
-- Meme coins can go to zero. Only your tap trades.
-- The tests and the CLI default to dry quotes; nothing in this repo has to move funds to run.
-
-## What is in the private repo, and why
-
-Sign-in (OAuth with the chat host), the YEET wallet code that holds keys and signs the USDC transfer, the confirm-code issuer and its limits, and the connector host live in a separate private repo. Key custody and session handling should not be public. It consumes this repo at a pinned commit, so the router, the tool contract and the cards you read here are what runs.
-
-## What is reused from Folio and what is new
-
-YEET is built on Folio, our earlier app for trading stocks from a chat assistant.
-
-Reused from Folio:
-
-- **The private package** is Folio's existing ChatGPT connector and its sign-in (OAuth with the chat host, accounts, sessions). It is carried over and adapted to YEET's tools and scopes, and stays private for the reasons above.
-- **The prize wheel engine** (`packages/widget/src/wheel.js`) is lifted from Folio's event app, then re-skinned for the daily spin and set to land on the server's draw.
-
-New for this hackathon:
-
-- **The NEAR Intents router** (`packages/router`): token catalogue, typed 1Click client, weighted basket plans, receipts and the CLI.
-- **The trade cards** (`packages/widget`): basket, receipt, home, portfolio, leaderboard and the in-chat spin.
-- **The trade engine contract** (`contracts/yeet-tools.json`): tools, schemas, error catalogue, the confirm-code rule and the spin table.
-- **The YEET and SKEET flows**: USDC on Base into a meme-coin basket on Solana, and back to USDC, each run only by your tap.
-
-Build window: the hackathon counts work from 2026-10-19. Every commit in this repo is new work inside that window: its git history starts with "Workspace scaffold for @yeet/router" on 2026-11-12, and the private repo's starts the same day with the import of the kept Folio connector files (`git log --reverse --format='%ad %s' --date=short`). The Folio pieces listed above were written before the window and are the baseline.
+Libraries: zod (runtime validation), TypeScript, tsx, vitest, happy-dom (card tests), @types/node; versions in `package-lock.json`. The NEAR Intents 1Click API and its docs are the only NEAR dependency. The code was written with AI coding agents.
 
 ## Licence
 
-All rights reserved until a licence is added.
+All rights reserved by Chaintail Labs Inc., see [LICENSE](LICENSE).

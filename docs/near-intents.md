@@ -1,0 +1,62 @@
+# How YEET uses NEAR Intents
+
+Every YEET and SKEET trade is a set of NEAR Intents swaps requested through the 1Click API. YEET runs no contract of its own. This page lists each 1Click call, the code that makes it, and what happens on NEAR between the deposit and the delivery.
+
+Base URL: `https://1click.chaindefuser.com/v0` (`DEFAULT_BASE_URL`, `packages/router/src/oneclick.ts`). A partner JWT is read from `ONECLICK_JWT` when set and sent in the `x-api-key` header; every quote in this repo so far ran without one. Without one, the [1Click quickstart](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) says 1Click adds "the extra 0.25% unauthenticated fee", and the CLI prints `+25 bps 1Click fee` on every plan quoted without a key.
+
+## The calls
+
+| # | Endpoint | Client method | Called from | When |
+|---|---|---|---|---|
+| 1 | `GET /tokens` | `OneClickClient.getTokens` | `scripts/refresh-catalog.ts` (`compareCatalog`), `test/live.test.ts` | Catalogue refresh and drift check. The asset ids and decimals in `src/catalog.json` are copied from this list. |
+| 2 | `POST /quote` | `OneClickClient.quote` | `quoteLegs` in `src/plan.ts`, called by `buildYeetPlan` and `buildSkeetPlan` | Once per coin, in parallel. `dry: true` prices the leg; `dry: false` also returns the leg's deposit address. |
+| 3 | `POST /deposit/submit` | `OneClickClient.submitDeposit` | the private server, after it sends the USDC transfer | Tells 1Click the deposit tx hash so the swap starts without waiting for 1Click to notice the deposit. Optional for 1Click. |
+| 4 | `GET /status?depositAddress=` | `OneClickClient.status` | `trackPlan` and `replay` in `src/receipt.ts`; `yeet-router status` | Polled per leg until `SUCCESS`, `REFUNDED`, `FAILED` or `INCOMPLETE_DEPOSIT`. |
+
+All paths are relative to `packages/router`. Every response is parsed with zod (`TokenSchema`, `QuoteResponseSchema`, `StatusSchema` in `oneclick.ts`) before any field is used. A 5xx, network error or timeout is retried once; a 4xx is not. `OneClickError` keeps the HTTP status and the `correlationId` 1Click returns, and the receipt keeps every `correlationId` seen for a leg.
+
+## The quote request, field by field
+
+`quoteLegs` in `src/plan.ts` builds this body for each leg:
+
+| Field | Value | Why |
+|---|---|---|
+| `swapType` | `EXACT_INPUT` | The person picks how much USDC each coin gets; the output floats. |
+| `amount` | the leg's share in base units | `splitByParts` splits the USDC by parts (summing to 10) in whole base units; the rounding remainder goes to the leg with the most parts, so the legs always add up to the request exactly. |
+| `originAsset` / `destinationAsset` | NEP-141 asset ids from `catalog.json` | For example USDC on Base is `nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near`, WIF on Solana is `nep141:sol-b9c68f94ec8fd160137af8cdfe5e61cd68e2afba.omft.near`. |
+| `depositType` | `ORIGIN_CHAIN` | Funds are sent on Base (YEET) or Solana (SKEET), not from a NEAR Intents balance. |
+| `recipient`, `recipientType` | the person's wallet, `DESTINATION_CHAIN` | Coins land in the person's own Solana wallet (YEET) or USDC in their own Base wallet (SKEET). |
+| `refundTo`, `refundType` | the person's origin wallet, `ORIGIN_CHAIN` | A leg that cannot fill is refunded to where the funds came from. |
+| `slippageTolerance` | bps, default 100, max 1,000 (`MAX_SLIPPAGE_BPS`) | Sets `minAmountOut`. |
+| `deadline` | now + 30 min (`DEFAULT_DEADLINE_MINUTES`) | Deposits after it are refunded. |
+| `dry` | `true` unless a live quote is asked for | The CLI only sends `dry: false` with `--live` and `YEET_ALLOW_LIVE=1`. |
+
+`buildYeetPlan` then checks each answer: the quoted `amountIn` must equal the request, a dry quote must not carry a deposit address, and a live quote must. If any leg fails to quote, `PlanQuoteError` names the leg and its `correlationId`, and the plan is not returned. The plan keeps each leg's quote `signature` and `correlationId`; the router stores the signature but does not verify it.
+
+The plan id is a sha256 of the canonical request without timestamps (`planId`), so the same request gives the same id. That is why the README's dry quote prints the same `yeet_6d597398985d0c7e72d0a06c` on every machine.
+
+## What happens on NEAR
+
+1. The person's USDC is sent on Base to the leg's deposit address (one transfer per coin).
+2. 1Click credits the deposit inside NEAR Intents as the bridged NEP-141 asset (`…omft.near`, `…omdep.near`) on the `intents.near` verifier contract.
+3. Solvers compete to fill the intent; the swap settles on NEAR.
+4. The coin is withdrawn to the person's Solana wallet. If the intent cannot fill at `minAmountOut` before the deadline, the USDC is refunded to the Base address.
+
+`/status` reports this as `PENDING_DEPOSIT → KNOWN_DEPOSIT_TX → PROCESSING → SUCCESS | REFUNDED | FAILED` and returns three kinds of hashes: `originChainTxHashes` (Base), `nearTxHashes` (the NEAR side), and `destinationChainTxHashes` (Solana). `applyStatus` in `receipt.ts` keeps all three on the receipt leg; `yeet-router replay` prints each with an explorer link (basescan.org, nearblocks.io, solscan.io).
+
+SKEET is the same with the chains swapped: a Solana coin in, USDC on Base out, refunds to the Solana wallet.
+
+## Run it yourself
+
+From the repo root after `npm install`:
+
+| Command | Network | What you see |
+|---|---|---|
+| `npm run quote` | 1Click `POST /quote`, dry | A plan table for 20 USDC into WIF 6 / BOME 4 with live prices, plan id `yeet_6d597398985d0c7e72d0a06c` |
+| `npm run yeet-router -- catalog` | none | The 12 catalogue entries with chain, decimals and address |
+| `npm run test:live -w @yeet/router` | 1Click `GET /tokens`, `POST /quote`, dry | 3 tests pass: catalogue still listed with the same decimals, a YEET plan and a SKEET plan |
+| `npm run refresh-catalog -w @yeet/router` | 1Click `GET /tokens` | Drift report against `catalog.json`; exits 1 on drift |
+| `npm run replay:example` | none | The example receipt replayed against its stored `/status` answers (see `examples/receipt/README.md`) |
+| `npm run yeet-router -- status <depositAddress>` | 1Click `GET /status` | Status, amounts and tx hashes of any 1Click swap |
+
+A live quote creates real deposit addresses: `YEET_ALLOW_LIVE=1 npm run yeet-router -- quote … --live --save plan.json`. Sending USDC to them is a real swap; `npm run yeet-router -- track plan.json` then polls `/status` and writes a receipt to `receipts/`. This path needs no YEET server.
