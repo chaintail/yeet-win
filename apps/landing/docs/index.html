@@ -6,10 +6,12 @@
 <title>Docs · YEET</title>
 <meta name="description" content="How YEET works: who presses the button, the limits, what NEAR Intents does, your wallets, and XP.">
 <meta name="theme-color" content="#06071C">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32-light.png" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16-light.png" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
 <link rel="stylesheet" href="/tokens.css">
@@ -29,6 +31,7 @@
 </svg>
 <div class="page-ground" aria-hidden="true"><div class="stars" data-tw="18"></div></div>
 
+<div class="scroller" id="scroller" tabindex="-1" autofocus>
 <header class="doc-head">
   <a class="logo" href="/" aria-label="yeet.win home"><img class="appmark" src="/icons/app-icon.svg" alt="" width="30" height="30"><img src="/icons/logo.svg" alt="" width="156" height="30"></a>
   <a class="back" href="/">Home</a>
@@ -150,6 +153,7 @@
   <p>YEET is operated by Chaintail.</p>
   <p class="foot-links"><a href="/">Home</a><a href="/docs/" aria-current="page">Docs</a><a href="/terms/">Terms of Service</a><a href="/privacy/">Privacy Policy</a></p>
 </footer>
+</div>
 
 <script src="/type-data.js"></script>
 <script src="/ui.js"></script>

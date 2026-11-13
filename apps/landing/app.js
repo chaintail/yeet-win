@@ -43,7 +43,7 @@
   }
 
   // ---------- scenes ----------
-  var ask = $("#ask"), how = $("#how");
+  var ask = $("#ask"), how = $("#how"), scroller = $("#scroller");
   function order(scene) {
     $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
   }
@@ -58,7 +58,7 @@
     root.classList.add("s-how");
     function swap() {
       ask.hidden = true;
-      window.scrollTo(0, 0);
+      if (scroller) scroller.scrollTop = 0;
       enter(how);
       startComposer();
       var h = $("#how-h");
@@ -205,7 +205,14 @@
     if (broken || root.classList.contains("s-how")) return;
     broken = true;
     var theme = $('meta[name="theme-color"]');
-    function white() { root.classList.add("gone"); if (theme) theme.setAttribute("content", "#FFFFFF"); }
+    function white() {
+      root.classList.add("gone");
+      if (theme) theme.setAttribute("content", "#FFFFFF");
+      var poor = doc.createElement("p");
+      poor.className = "poor";
+      poor.textContent = "Have fun staying poor.";
+      doc.body.appendChild(poor);
+    }
     if (RM) { white(); return; }
     var W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, W < 600 ? 2 : 1.5);
     var snap = snapshot(W, H, dpr);
