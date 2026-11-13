@@ -71,26 +71,59 @@ window.YeetUI = (function () {
     el.appendChild(out);
     el.classList.add("set");
   }
-  /** The word on a YEET or SKEET button: outlines that run between the narrow and the wide cut. */
-  function setLabel(btn, offset) {
+  /**
+   * The word on a YEET or SKEET button: outlines that run between the narrow and the wide cut.
+   * The icon lives in the same svg and rides the same clock, so it keeps one small gap after the word at every frame;
+   * word and icon together stay centred in the box.
+   */
+  function setLabel(btn, offset, icon) {
     var text = btn.getAttribute("data-label");
     if (!D || !text || btn.querySelector(".lbl")) return;
     var A = setLine(D.wide, text, -6, true), B = setLine(D.narrow, text, 10, false);
-    var dB = shift(B.d, Math.round((A.w - B.w) / 2));
-    var s = svgEl("0 " + (D.base - 700) + " " + Math.round(A.w) + " 720", A.d);
-    s.style.aspectRatio = Math.round(A.w) + " / 720";
-    s.style.width = (A.w / 720 * .82).toFixed(3) + "em";
+    var half = Math.round((A.w - B.w) / 2);
+    var dB = shift(B.d, half);
+    // icon box in label units (720 units = .82em): bolt .8em, skeet mark .72em; the gap is about .2em
+    var iw = icon ? Math.round((icon === "i-skeet" ? .72 : .8) / .82 * 720) : 0, gap = icon ? 180 : 0;
+    var W = Math.round(A.w) + gap + iw;
+    var s = svgEl("0 " + (D.base - 700) + " " + W + " 720", A.d);
+    s.firstChild.setAttribute("class", "w");
+    s.style.aspectRatio = W + " / 720";
+    s.style.width = (W / 720 * .82).toFixed(3) + "em";
+    var mover = null;
+    if (icon) {
+      mover = doc.createElementNS(NS, "g");
+      var u = doc.createElementNS(NS, "use");
+      u.setAttribute("href", "#" + icon);
+      u.setAttribute("class", "ico-in");
+      u.setAttribute("x", Math.round(A.w) + gap);
+      u.setAttribute("y", D.base - 340 - iw / 2);
+      u.setAttribute("width", iw);
+      u.setAttribute("height", iw);
+      mover.appendChild(u);
+      s.appendChild(mover);
+    }
     if (!RM) {
-      var a = doc.createElementNS(NS, "animate");
+      var timing = function (el) {
+        el.setAttribute("dur", "5.2s");
+        el.setAttribute("begin", (offset || 0) + "s");
+        el.setAttribute("repeatCount", "indefinite");
+        el.setAttribute("calcMode", "spline");
+        el.setAttribute("keyTimes", "0;0.5;1");
+        el.setAttribute("keySplines", ".45 0 .2 1;.45 0 .2 1");
+        return el;
+      };
+      var a = timing(doc.createElementNS(NS, "animate"));
       a.setAttribute("attributeName", "d");
-      a.setAttribute("dur", "5.2s");
-      a.setAttribute("begin", (offset || 0) + "s");
-      a.setAttribute("repeatCount", "indefinite");
-      a.setAttribute("calcMode", "spline");
-      a.setAttribute("keyTimes", "0;0.5;1");
-      a.setAttribute("keySplines", ".45 0 .2 1;.45 0 .2 1");
       a.setAttribute("values", A.d + ";" + dB + ";" + A.d);
       s.firstChild.appendChild(a);
+      if (mover) {
+        // the narrow word ends `half` units before the wide one: the icon moves left by the same amount
+        var t = timing(doc.createElementNS(NS, "animateTransform"));
+        t.setAttribute("attributeName", "transform");
+        t.setAttribute("type", "translate");
+        t.setAttribute("values", "0 0;" + (-half) + " 0;0 0");
+        mover.appendChild(t);
+      }
     }
     var wrap = doc.createElement("span");
     wrap.className = "lbl";
@@ -106,10 +139,10 @@ window.YeetUI = (function () {
   function liven(root) {
     $$(".btn", root).forEach(function (b, i) {
       if (b.classList.contains("zap")) return;
-      if (b.hasAttribute("data-label")) setLabel(b, b.classList.contains("skeet") ? -2.6 : 0);
-      b.classList.add("zap");
       var ic = b.getAttribute("data-icon");
-      if (ic && !b.querySelector(".ico")) b.insertAdjacentHTML("beforeend", '<svg class="ico" aria-hidden="true" focusable="false"><use href="#' + ic + '"/></svg>');
+      if (b.hasAttribute("data-label")) setLabel(b, b.classList.contains("skeet") ? -2.6 : 0, ic);
+      b.classList.add("zap");
+      if (ic && !b.querySelector(".ico, .ico-in")) b.insertAdjacentHTML("beforeend", '<svg class="ico" aria-hidden="true" focusable="false"><use href="#' + ic + '"/></svg>');
       // flat button: one thin light runs part of the edge now and then, idle the rest of the time
       var fx = doc.createElement("span");
       fx.className = "fx";

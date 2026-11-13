@@ -184,7 +184,49 @@ function acrossLabel(ctx,Rw,c,s,SLICE_DEG,lower,topTier){
  if(unit){ctx.font=`800 ${fs*0.68}px ${FONT}`;ctx.fillText(unit,x0+m.a+fs*0.16,y)}
  ctx.restore();
 }
-function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels,lower){
+/**
+ * Labels for 'level' (the landing page), per slice at rotation R, so every label sits within 45 degrees of level on screen:
+ * 0 top quarter (across, upright), 1 bottom quarter (across, turned over), 2 right quarter (along the radius, hub to rim),
+ * 3 left quarter (along the radius, rim to hub). Redrawn like 'across': when a slice changes quarter and the wheel is slow.
+ */
+function levelModes(slices,SLICE_DEG,R){return slices.map((c,s)=>{const a=mod(s*SLICE_DEG+SLICE_DEG/2+R+45,360);return a<90?0:a<180?2:a<270?1:3})}
+function inkText(ctx,t,x,y){ctx.strokeText(t,x,y);ctx.fillText(t,x,y)}
+/** One label per slice, large and level: across the slice as the number over its unit, or along the radius as "+17 XP". */
+function levelLabel(ctx,Rw,c,s,SLICE_DEG,mode,topTier){
+ const half=rad(SLICE_DEG/2);
+ const main=String(c.label),unit=c.sub?String(c.sub):'';
+ const light=/^#f/i.test(c.ink);
+ ctx.save();
+ // a thin outline and a halo in the opposite tone keep the ink readable on every slice colour
+ ctx.shadowColor=c.tier===topTier?'rgba(255,255,255,.6)':light?'rgba(0,0,30,.55)':'rgba(255,255,255,.45)';
+ ctx.shadowBlur=Rw*0.012;ctx.shadowOffsetY=light?Rw*0.004:0;
+ ctx.lineJoin='round';ctx.strokeStyle=light?'rgba(6,8,48,.45)':'rgba(255,255,255,.35)';ctx.fillStyle=c.ink;
+ if(mode===0||mode===1){
+  // across: the number, its unit under it at half size; the block centred at 0.66 of the radius
+  ctx.rotate(rad(s*SLICE_DEG+SLICE_DEG/2+(mode===1?180:0)));
+  let fs=Rw*0.16;
+  const fit=()=>{ctx.font=`900 ${fs}px ${FONT}`;const a=ctx.measureText(main).width;const bh=fs*0.74+(unit?fs*0.52:0);const rIn=Rw*0.66-bh/2;return {a,bh,ok:a<=2*rIn*Math.sin(half)*0.9}};
+  let m=fit();while(!m.ok&&fs>Rw*0.05){fs*=0.96;m=fit()}
+  ctx.lineWidth=Math.max(1,fs*0.08);
+  const top=(mode===1?Rw*0.66:-Rw*0.66)-m.bh/2;
+  ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  ctx.font=`900 ${fs}px ${FONT}`;inkText(ctx,main,0,top+fs*0.74);
+  if(unit){ctx.font=`800 ${fs*0.5}px ${FONT}`;inkText(ctx,unit,0,top+m.bh)}
+ }else{
+  // along the radius: one line, the outer end near the rim, the text level on screen
+  ctx.rotate(rad(s*SLICE_DEG+SLICE_DEG/2-90+(mode===3?180:0)));
+  let fs=Rw*0.15;
+  const fit=()=>{ctx.font=`900 ${fs}px ${FONT}`;const a=ctx.measureText(main).width;let b=0;if(unit){ctx.font=`800 ${fs*0.62}px ${FONT}`;b=ctx.measureText(unit).width+fs*0.14}const w=a+b,rIn=Rw*0.86-w;return {a,w,ok:rIn>=Rw*0.22&&fs*0.8<=2*rIn*Math.sin(half)*0.92}};
+  let m=fit();while(!m.ok&&fs>Rw*0.05){fs*=0.96;m=fit()}
+  ctx.lineWidth=Math.max(1,fs*0.08);
+  const rc=Rw*0.86-m.w/2,x0=(mode===3?-rc:rc)-m.w/2,y=fs*0.36;
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  ctx.font=`900 ${fs}px ${FONT}`;inkText(ctx,main,x0,y);
+  if(unit){ctx.font=`800 ${fs*0.62}px ${FONT}`;inkText(ctx,unit,x0+m.a+fs*0.14,y)}
+ }
+ ctx.restore();
+}
+function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels,lower,level){
  const n=slices.length,rimIn=0.915*Rw;
  ctx.save();ctx.translate(Rw,Rw);
  // gold rim
@@ -215,7 +257,7 @@ function drawWheel(ctx,Rw,slices,SLICE_DEG,topTier,flipLabels,lower){
   ctx.strokeStyle='rgba(40,20,0,.55)';ctx.lineWidth=Rw*0.016;ctx.stroke();ctx.strokeStyle='#f6d77a';ctx.lineWidth=Rw*0.007;ctx.stroke();
  }
  // labels
- if(lower)for(let s=0;s<n;s+=1)acrossLabel(ctx,Rw,slices[s],s,SLICE_DEG,lower[s],topTier);
+ if(lower)for(let s=0;s<n;s+=1)(level?levelLabel:acrossLabel)(ctx,Rw,slices[s],s,SLICE_DEG,lower[s],topTier);
  else for(let s=0;s<n;s+=1){
   const c=slices[s];
   // flipLabels: the text reads hub-to-rim, upright on the wheel's left half (where a page cut-off shows it).
@@ -302,6 +344,7 @@ function finishWin(tier,effects){
  *  sound    false: never makes a sound.  ambient  false: no rays, darkening, flash or confetti outside the wheel.
  *  flipLabels  labels read upright on the left half instead of the right.
  *  labels   'across': each label runs across its slice, number then unit in one line, and stays upright as the wheel turns.
+ *           'level': larger labels kept within 45 degrees of level: across the slice at the top and bottom, along it at the sides.
  *  idle     ms between decorative spins to random slices (landing page background); 0: none.
  *  canSpin() / onSpin(v0, windup) / onStopped(slice)   the hub and a swipe call onSpin; the caller then calls start.
  * Returns {stage, start(v0, windup), land(slice), abort(), setHub(main, sub), setEnabled(on), sound, state(), destroy()}.
@@ -354,12 +397,13 @@ function createWheel(container,opts){
   paint();
  }
  // Labels across the slices are drawn for the wheel's angle: when a slice crosses to the other half, they are drawn again.
- const across=opts.labels==='across';let drawnKey='';
- const lowerKey=()=>across?lowerHalf(slices,SLICE_DEG,R).map(Number).join(''):'';
+ const level=opts.labels==='level',across=level||opts.labels==='across';let drawnKey='';
+ const modes=()=>level?levelModes(slices,SLICE_DEG,R):lowerHalf(slices,SLICE_DEG,R);
+ const lowerKey=()=>across?modes().map(Number).join(''):'';
  function paintSharp(){
   const Rw=geomRw;const c1=sharp.getContext?.('2d');if(!Rw||!c1)return null;
   const dpr=Math.min(window.devicePixelRatio||1,2);c1.setTransform(1,0,0,1,0,0);c1.clearRect(0,0,sharp.width,sharp.height);c1.setTransform(dpr,0,0,dpr,0,0);
-  drawnKey=lowerKey();drawWheel(c1,Rw,slices,SLICE_DEG,topTier,!!opts.flipLabels,across?lowerHalf(slices,SLICE_DEG,R):null);
+  drawnKey=lowerKey();drawWheel(c1,Rw,slices,SLICE_DEG,topTier,!!opts.flipLabels,across?modes():null,level);
   return c1;
  }
  function paint(){

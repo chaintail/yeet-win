@@ -83,7 +83,8 @@ a { color: inherit; }
 /* the word on YEET and SKEET: outlines that run from narrow to wide and back */
 .btn .lbl { display: block; line-height: 0; }
 .btn .lbl svg { display: block; height: .82em; width: auto; overflow: visible; }
-.btn .lbl path { fill: currentColor; }
+.btn .lbl .w { fill: currentColor; }
+.btn .lbl .ico-in { color: currentColor; }
 
 /* two buttons, side by side, always */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 460px; }

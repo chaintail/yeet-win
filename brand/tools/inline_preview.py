@@ -42,7 +42,7 @@ html = re.sub(r'src="(/icons/[^"]+)"', lambda m: f'src="{data_uri(local(m.group(
 for p in ("docs", "privacy", "terms"):
     html = html.replace(f'href="/{p}/"', f'href="https://yeet.win/{p}/"')
 html = html.replace('class="lockup" href="/"', 'class="lockup" href="https://yeet.win/"')
-html = html.replace('v.src = "media/add-to-chatgpt.mp4";', 'v.src = "https://yeet.win/media/add-to-chatgpt.mp4";')
+html = html.replace('v.src = "/media/add-to-chatgpt.mp4";', 'v.src = "https://yeet.win/media/add-to-chatgpt.mp4";')
 
 left = re.findall(r'(?:src|href)="/(?!/)[^"]*"', html)
 out.write_text(html)

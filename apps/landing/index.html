@@ -55,7 +55,7 @@
   <div class="climb" id="climb">
     <svg viewBox="0 0 640 520" focusable="false">
       <defs>
-        <linearGradient id="climb-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE03A" stop-opacity=".26"/><stop offset="1" stop-color="#FFE03A" stop-opacity="0"/></linearGradient>
+        <linearGradient id="climb-fill" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="520"><stop offset="0" stop-color="#FFE03A" stop-opacity=".26"/><stop offset="1" stop-color="#FFE03A" stop-opacity="0"/></linearGradient>
         <path id="climb-a" pathLength="1" d="M24 474 150 372 116 342 288 232 250 198 432 106 398 72 604 30"/>
         <path id="climb-b" pathLength="1" d="M96 500 214 418 186 392 362 300 330 270 486 196 458 168 620 112"/>
         <path id="star4" d="M0-14 3.2-3.2 14 0 3.2 3.2 0 14-3.2 3.2-14 0-3.2-3.2Z"/>
@@ -65,7 +65,8 @@
         <use class="hd" href="#star4"/>
       </g>
       <g class="cl a">
-        <path class="ar" d="M24 474 150 372 116 342 288 232 250 198 432 106 398 72 604 30V520H24Z" fill="url(#climb-fill)"/>
+        <!-- the glow under the line runs on past the tip and off the screen (up and right), so it never ends in an edge on screen -->
+        <path class="ar" d="M24 474 150 372 116 342 288 232 250 198 432 106 398 72 604 30 2400 -336V720H24Z" fill="url(#climb-fill)"/>
         <use class="ln gl" href="#climb-a"/>
         <use class="ln" href="#climb-a"/>
         <circle class="rg" cx="604" cy="30" r="16"/>

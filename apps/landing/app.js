@@ -32,7 +32,7 @@
         sound: false,
         ambient: false,
         idle: RM || freezeAt !== null ? 0 : 9000,
-        labels: "across",
+        labels: "level",
         hubLabel: "XP"
       });
     } catch (e) { wheel = null; /* the page reads the same without its background */ }
@@ -379,7 +379,7 @@
     v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-label", "Adding YEET in ChatGPT");
     v.addEventListener("loadeddata", function () { box.classList.add("has-video"); try { v.play(); } catch (e) { /* stays on its first frame */ } });
     v.addEventListener("error", function () { v.remove(); });
-    v.src = "media/add-to-chatgpt.mp4";
+    v.src = "/media/add-to-chatgpt.mp4";
     box.insertBefore(v, box.firstChild);
   }
   function openModal() {
