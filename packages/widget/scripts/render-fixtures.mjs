@@ -117,12 +117,15 @@ for (const [page, usdc] of [['basket-low', '10'], ['basket-high', '25']]) {
   const press = (role) => `document.querySelector('[data-role=${role}]')?.click()`;
   const backInChat = "document.dispatchEvent(new Event('visibilitychange'))";
   const meta = (acct) => ({...b._meta, 'yeet/signer': signer, ...(acct ? {'yeet/account': acct} : {})});
-  preview({page: 'handoff-first-google', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps()});
-  preview({page: 'handoff-first-apple', view: 'basket', output: b.structuredContent, meta: meta(account({google: false, apple: true})), tools, extra: steps()});
+  // The button at rest for an account whose trades finish on the YEET page: YEET with a lock, a tap.
+  preview({page: 'handoff-button-google', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: locked});
+  // An account with an email login, first trade on this device: press and hold, then "Trust this device".
+  preview({page: 'trusted-device-email', view: 'basket', output: b.structuredContent, meta: meta(account({email: 'gina@gmail.com', masked: 'g•••@g•••.com'})), tools, extra: steps()});
+  preview({page: 'trusted-device-code', view: 'basket', output: b.structuredContent, meta: meta(account({email: 'gina@gmail.com', masked: 'g•••@g•••.com'})), tools, extra: steps([1300, press('signin-send')])});
   preview({page: 'handoff-first-unknown', view: 'basket', output: b.structuredContent, meta: meta(null), tools, extra: steps()});
-  preview({page: 'handoff-page-open', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('signin-page')])});
-  preview({page: 'handoff-not-finished', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('signin-page')], [1500, backInChat])});
-  preview({page: 'handoff-stopped', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('signin-page')], [1500, backInChat], [1800, press('page-cancel')])});
+  preview({page: 'handoff-page-open', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('trade')])});
+  preview({page: 'handoff-not-finished', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('trade')], [1500, backInChat])});
+  preview({page: 'handoff-stopped', view: 'basket', output: b.structuredContent, meta: meta(account()), tools, extra: steps([1200, press('trade')], [1500, backInChat], [1800, press('page-cancel')])});
 }
 // The six-slot win-code box on the brand's ground.
 writeFileSync(new URL('win-code.html', out), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Win code</title>

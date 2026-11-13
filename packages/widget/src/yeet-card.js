@@ -81,16 +81,34 @@ const ACCOUNT_KEY='yeet/account';
 let account=null;
 function takeAccount(meta){
  const v=meta?.[ACCOUNT_KEY];if(!v||typeof v!=='object')return;
+ const before=account;
  account={user:typeof v.user==='string'?v.user:null,email:typeof v.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)?v.email:null,
   masked:typeof v.masked==='string'?v.masked.slice(0,80):null,google:v.google===true,apple:v.apple===true,wallets:Array.isArray(v.wallets)?v.wallets.filter(x=>typeof x==='string').map(x=>x.toLowerCase()):[]};
+ emailLinked(before);
 }
 // ---- An account with no emailed code (it connected with Google or Apple): its trades finish on the YEET page. The
-// card remembers, per account on this device, that a trade was finished there once; later holds open the page at once. ----
+// card knows that before the person touches the button (pageMode): the button is then a tap that opens the page, with
+// a lock on it, and the press and hold happens on the page. The card also marks, per account on this device, that a
+// trade was finished there (how a later card notices that the email was confirmed on the page since). ----
 const viaPageAccount=()=>!!account&&!account.email;
-const providerName=()=>account?.google?'Google':account?.apple?'Apple':null;
+const pageMode=()=>viaPageAccount()&&!!signerCfg.page;
+const PAGE_HINT='Opens secure trading on the YEET page.';
 const PAGE_DEVICE='yeet.page-device.';
 function pageDevice(){try{return !!account?.user&&window.localStorage.getItem(PAGE_DEVICE+account.user)==='1'}catch{return false}}
-function markPageDevice(){try{if(account?.user)window.localStorage.setItem(PAGE_DEVICE+account.user,'1')}catch{/* without storage the card asks once more next time */}}
+function markPageDevice(){try{if(account?.user&&!account.email)window.localStorage.setItem(PAGE_DEVICE+account.user,'1')}catch{/* without storage the card asks once more next time */}}
+function clearPageDevice(){try{window.localStorage.removeItem(PAGE_DEVICE+account.user)}catch{/* nothing was kept */}}
+// The person confirmed their email on the YEET page (after a trade finished there): the server's account facts now
+// name an email. The card sees it while it follows that trade (the same Google or Apple account had none a moment
+// ago), or a later card sees it on a device that finished a trade on the page (its mark, which is dropped: this
+// account has no use for the page any more). The model is told once, in one sentence; nothing is shown or asked.
+const LINKED_TOLD='They confirmed their email on the YEET page, so future trades on this YEET account finish inside ChatGPT.';
+function emailLinked(before){
+ if(!account?.user||!account.email)return;
+ const gained=!!before&&before.user===account.user&&!before.email&&(before.google||before.apple);
+ const marked=pageDevice();
+ if(marked)clearPageDevice();
+ if(gained||(marked&&(account.google||account.apple)))tell('signin',`email-linked:${account.user}`,LINKED_TOLD);
+}
 /** The device session belongs to the connected account: the same Privy user, and one of its wallets when both sides name wallets. */
 async function sameAccount(s,u){
  if(!account)return true;
@@ -363,11 +381,9 @@ async function tap(){
   },
   signer:loadSigner,
   signIn:s=>new Promise((resolve,reject)=>{
-   // No emailed code for this account: the first time on this device the card says where the trade finishes and
-   // waits for one press; after a trade was finished there once, the hold opens the page at once.
-   if(viaPageAccount()){
-    if(pageDevice()){resolve('page');return}
-    signin={stage:'page',email:'',code:'',error:null,wait:false,s,resolve,reject};render();return}
+   // No emailed code for this account: the button already said where the trade finishes (pageMode), so the tap
+   // goes straight on. The trade is made and the page opens; nothing moves until the press and hold there.
+   if(viaPageAccount()){resolve('page');return}
    signin={stage:'email',email:'',code:'',error:null,wait:false,s,resolve,reject};render()}),
   openPage,
   pageUrl:id=>signerCfg.page?`${signerCfg.page}${signerCfg.page.includes('?')?'&':'?'}trade_id=${encodeURIComponent(id)}`:null,
@@ -443,18 +459,11 @@ function signinBox(){
  const code=g.stage==='code',known=!!account?.email,shown=known?(account.masked??'your email'):g.email;
  if(known)g.email=account.email;
  // An account without an email (Google only): no code can be emailed, and the card cannot open Google here.
- const title=g.fixed?'Unlock your wallet':'First trade on this device';
- if(g.stage==='page'){
-  // The hand-off, first time on this device: the same one-time check, done on the YEET page with the account's own
-  // sign-in. One press; the trade then waits on the page for the press and hold.
-  const who=providerName();
-  b.append(el('strong',null,title),mark(el('p','next','Confirm it’s you on the YEET page.'),'page-lead'));
-  const go=button('ink sm',who?`Continue with ${who}`:'Open the YEET page',signinPage);go.dataset.role='signin-page';const row=el('div','signin-row');row.append(go);b.append(row);
-  const acts=el('div','acts-row'),x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x);b.append(acts);
-  return b}
- if(!code&&account&&!known){b.append(el('strong',null,title),mark(el('p','next','Nothing to do here. Your first trade on this device takes you to the YEET page for a one-time check.'),'no-email'));return b}
+ // One idea for the person, here and on the YEET page: a trusted device. The code is what makes this one trusted.
+ const title=g.fixed?'Unlock your wallet':'Trust this device';
+ if(!code&&account&&!known){b.append(el('strong',null,title),mark(el('p','next','Nothing to do here. Your trades open secure trading on the YEET page, and you can trust this device there.'),'no-email'));return b}
  b.append(el('strong',null,title));
- b.append(mark(el('p','next',code?`We emailed a 6-digit code to ${shown}.`:known?(g.fixed?`We email a 6-digit code to ${shown}.`:`${DEVICE_CHECK} We’ll email a code to ${shown}.`):(g.fixed?'':`${DEVICE_CHECK} `)+'Type the email of your YEET account and we email you a 6-digit code.'),'unlock-lead'));
+ b.append(mark(el('p','next',code?(g.fixed?`We emailed a 6-digit code to ${shown}.`:`Enter the code we emailed to ${shown}.`):known?(g.fixed?`We email a 6-digit code to ${shown}.`:`${DEVICE_CHECK} We’ll email a code to ${shown}.`):(g.fixed?'':`${DEVICE_CHECK} `)+'Type the email of your YEET account and we email you a 6-digit code.'),'unlock-lead'));
  if(!code&&known){const go=button('ink sm',g.wait?'Sending…':'Email me a code',signinSend);go.disabled=g.wait;go.dataset.role='signin-send';const row=el('div','signin-row');row.append(go);b.append(row);
   if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}
   if(!g.fixed){const acts=el('div','acts-row'),x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x);b.append(acts)}
@@ -820,7 +829,17 @@ function tradeButton(p,live){
  const b=button(`${skeet?'skeet':'yeet'} lg wide run cta${look}`,label,null,ph==='done'?'i-check':MARK_OF[skeet?'skeet':'yeet']);
  if(look===' charging')b.prepend(el('span','chgbar'));
  b.disabled=ph==='idle'?!live:true;b.dataset.role='trade';b.dataset.phase=ph;
- if(ph==='idle')holdable(b,()=>tap(),skeet?'SKEET':'YEET');
+ if(ph!=='idle')return b;
+ // Two modes, decided before the person touches it. The card can finish the trade itself (the wallet is unlocked
+ // here, or unlocks with the emailed code): press and hold. The trade finishes on the YEET page (pageMode): the
+ // same button with a lock, a plain tap that only makes the trade and opens the page; the press and hold is there.
+ if(pageMode()){
+  b.dataset.mode='page';b.querySelector('.bl').append(use('i-lock','ic lock'));
+  b.setAttribute('aria-label',`${skeet?'SKEET':'YEET'}. ${PAGE_HINT}`);
+  const hint=el('p','hold-hint',PAGE_HINT);hint.dataset.role='page-hint';b.hint=hint;
+  b.onclick=e=>{e.preventDefault();if(!b.disabled)tap()};
+  return b}
+ b.dataset.mode='hold';holdable(b,()=>tap(),skeet?'SKEET':'YEET');
  return b;
 }
 

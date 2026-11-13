@@ -87,7 +87,7 @@ for (const bridge of ['apps', 'openai']) {
   test(`${bridge}: an account without an email gets no code step, and the card says where its trades finish`, async () => {
     const card = await mount('overview', {bridge, initial: withMeta('overview', {...ACCOUNT, email: null, masked: null, google: true}), signer: fakeSigner(null)});
     try {
-      assert.equal(card.$('[data-k=no-email]').textContent, 'Nothing to do here. Your first trade on this device takes you to the YEET page for a one-time check.');
+      assert.equal(card.$('[data-k=no-email]').textContent, 'Nothing to do here. Your trades open secure trading on the YEET page, and you can trust this device there.');
       assert.equal(card.$('[data-role=signin-send]'), null); assert.equal(card.$$('input').length, 0);
     } finally { await card.close(); }
   });
@@ -102,13 +102,14 @@ for (const bridge of ['apps', 'openai']) {
       await card.hold(card.$('button[data-role=trade]')); await flush();
       const box = card.$('[data-role=signin]');
       assert.ok(box, 'the step is in the trade card');
-      assert.equal(box.querySelector('strong').textContent, 'First trade on this device');
+      assert.equal(box.querySelector('strong').textContent, 'Trust this device');
       assert.equal(box.querySelector('[data-k=unlock-lead]').textContent, 'For your security, confirm this device once. We’ll email a code to l•••@c•••.example.');
       assert.equal(box.querySelectorAll('input').length, 0); assert.doesNotMatch(box.textContent, /sign|log in/i);
       assert.equal(card.$('[data-role=signin-send]').textContent, 'Email me a code');
       assert.equal(card.calls.filter((c) => c.name === 'execute_trade').length, 0, 'no trade before the unlock');
       await card.click(card.$('[data-role=signin-send]'));
       assert.deepEqual(signer.log, [['sendCode', 'liam@chaintail.example']]);
+      assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'Enter the code we emailed to l•••@c•••.example.');
       {const f = card.$('[data-role=signin-code]'); assert.equal(card.$(`label[for=${f.id}]`).textContent, 'Enter the 6-digit code'); assert.equal(f.getAttribute('autocomplete'), 'one-time-code');}
       type(card, '[data-role=signin-code]', '123456'); await card.click(card.$('[data-role=signin-go]')); await flush();
       assert.equal(card.calls.filter((c) => c.name === 'execute_trade').length, 1, 'the same trade goes on by itself');

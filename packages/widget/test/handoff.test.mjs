@@ -1,7 +1,8 @@
 // The hand-off to the YEET page for an account with no emailed code (it connected with Google or Apple): the machine
 // (src/trade-signing.js) on a virtual clock, then the trade card against a fake host. The page itself is the
 // connector's (yeet-ai connector/as/sign-page.mjs and its tests); here the card only opens it and follows trade_status.
-//   open                      the one press ("Continue with Google"), execute_trade, the page opens
+//   open                      one tap on the YEET button (it carries a lock and says where the trade finishes),
+//                             execute_trade, the page opens; the press and hold is on the page
 //   polling                   trade_status every 3 s while the trade is `signing`
 //   approved                  the status leaves `signing`: progress, then the result, by itself
 //   closed without approving  the person is back and the trade is still open: open again, or cancel (nothing moved)
@@ -147,24 +148,24 @@ const executes = (card) => card.calls.filter((c) => c.name === 'execute_trade').
 const back = async (card) => { card.doc.dispatchEvent(new card.win.Event('visibilitychange')); await flush(12); };
 const WORDS = /\bsign(?!-in| in\b)\w*|signature/i;   // sign, signing, signed, signature: never in front of the person
 
-test('card, first trade on a device (Google): one press, the page opens, the card follows and finishes by itself', async () => {
+test('card, a Google account (no emailed code): the YEET button carries a lock and is a tap; one tap opens the page, the card follows and finishes by itself', async () => {
   const state = {now: 'signing'};
   const signer = lockedSigner();
   const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer});
   try {
-    await card.hold(card.$('button[data-role=trade]'));
-    const box = card.$('[data-role=signin]');
-    assert.equal(box.querySelector('strong').textContent, 'First trade on this device');
-    assert.equal(box.querySelector('[data-k=page-lead]').textContent, 'Confirm it’s you on the YEET page.');
-    assert.deepEqual([...box.querySelectorAll('button')].map((b) => b.textContent), ['Continue with Google', 'Cancel']);
-    assert.equal(box.querySelectorAll('input').length, 0, 'no email is asked of an account that has no emailed code');
-    assert.doesNotMatch(box.textContent, WORDS);
-    assert.equal(executes(card), 0, 'no trade before the press'); assert.deepEqual(opened(card), []);
-    // Cancel keeps the quote: the YEET button is back, nothing was made.
-    await card.click(card.$('[data-role=signin-cancel]'));
-    assert.ok(card.$('button[data-role=trade]')); assert.equal(executes(card), 0);
-    await card.hold(card.$('button[data-role=trade]'));
-    await card.click(card.$('[data-role=signin-page]')); await flush(12);
+    // Decided before the person touches it: the same YEET button with its bolt, plus a lock, and one line under it.
+    const b = card.$('button[data-role=trade]');
+    assert.equal(b.dataset.mode, 'page'); assert.equal(b.textContent, 'YEET');
+    assert.deepEqual([...b.querySelectorAll('svg use')].map((u) => u.getAttribute('href')), ['#i-bolt', '#i-lock']);
+    assert.ok(!b.classList.contains('hold'), 'not a press and hold'); assert.equal(b.querySelector('.hold-fill'), null);
+    assert.equal(b.getAttribute('aria-label'), 'YEET. Opens secure trading on the YEET page.');
+    assert.equal(card.$('[data-role=page-hint]').textContent, 'Opens secure trading on the YEET page.');
+    assert.equal(card.$('[data-role=hold-hint]'), null);
+    assert.doesNotMatch(card.text(), WORDS);
+    assert.equal(executes(card), 0, 'nothing before the tap'); assert.deepEqual(opened(card), []);
+    // One tap: no step in between, no email asked, straight to the page. Nothing moves until the hold there.
+    await card.click(b); await flush(12);
+    assert.equal(card.$('[data-role=signin]'), null, 'no step in between');
     assert.equal(executes(card), 1);
     assert.deepEqual(opened(card), [`${PAGE}?trade_id=${TRADE}`]);
     assert.match(card.$('.receipt .yc-h').textContent, /^Finish on the YEET page/);
@@ -196,12 +197,15 @@ test('card, first trade on a device (Google): one press, the page opens, the car
   } finally { await card.close(); }
 });
 
-test('card, later trades on that device: the hold opens the page at once, no question in the card', async () => {
+test('card, later trades on that device: the same tap, the page at once', async () => {
   const state = {now: 'signing'};
   const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
   try {
     card.win.localStorage.setItem('yeet.page-device.did:privy:gina', '1');
+    // A press and hold does nothing on this button (the tap is its action), a tap opens the page.
     await card.hold(card.$('button[data-role=trade]')); await flush(12);
+    assert.equal(executes(card), 0);
+    await card.click(card.$('button[data-role=trade]')); await flush(12);
     assert.equal(card.$('[data-role=signin]'), null, 'nothing is asked');
     assert.equal(executes(card), 1); assert.deepEqual(opened(card), [`${PAGE}?trade_id=${TRADE}`]);
     assert.equal(card.$('[data-k=page] strong').textContent, 'The YEET page is open');
@@ -212,8 +216,7 @@ test('card, closed without approving: back in the chat the card offers the page 
   const state = {now: 'signing'};
   const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
   try {
-    await card.hold(card.$('button[data-role=trade]'));
-    await card.click(card.$('[data-role=signin-page]')); await flush(12);
+    await card.click(card.$('button[data-role=trade]')); await flush(12);
     await back(card);
     const again = card.$('[data-k=page-back]');
     assert.equal(again.querySelector('strong').textContent, 'Not finished yet');
@@ -240,8 +243,7 @@ test('card, mismatch on the page: nobody approved, the server closes the trade, 
   const state = {now: 'signing'};
   const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
   try {
-    await card.hold(card.$('button[data-role=trade]'));
-    await card.click(card.$('[data-role=signin-page]')); await flush(12);
+    await card.click(card.$('button[data-role=trade]')); await flush(12);
     await back(card);
     assert.ok(card.$('[data-k=page-back]'), 'back from the page with the trade still open');
     state.now = 'failed';
@@ -254,19 +256,19 @@ test('card, mismatch on the page: nobody approved, the server closes the trade, 
   } finally { await card.close(); }
 });
 
-test('card: Apple is named for an Apple account; an account the server could not describe keeps the email step and gets a way to the page', async () => {
+test('card: an Apple account gets the same tap; an account the server could not describe keeps the hold and the email step, with a way to the page', async () => {
   const apple = await mount('basket', {bridge: 'openai', initial: basket({...GOOGLE, google: false, apple: true}), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
-    await apple.hold(apple.$('button[data-role=trade]'));
-    assert.equal(apple.$('[data-role=signin-page]').textContent, 'Continue with Apple');
+    assert.equal(apple.$('button[data-role=trade]').dataset.mode, 'page');
+    assert.equal(apple.$('[data-role=page-hint]').textContent, 'Opens secure trading on the YEET page.');
   } finally { await apple.close(); }
   const other = await mount('basket', {bridge: 'openai', initial: basket({...GOOGLE, google: false}), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
-    await other.hold(other.$('button[data-role=trade]'));
-    assert.equal(other.$('[data-role=signin-page]').textContent, 'Open the YEET page');
+    assert.equal(other.$('button[data-role=trade]').dataset.mode, 'page', 'no email and no provider named: still the page');
   } finally { await other.close(); }
   const unknown = await mount('basket', {bridge: 'openai', initial: basket(null), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
+    assert.equal(unknown.$('button[data-role=trade]').dataset.mode, 'hold', 'the card cannot know: press and hold, as before');
     await unknown.hold(unknown.$('button[data-role=trade]'));
     assert.ok(unknown.$('[data-role=signin-email]'), 'the email step, as before');
     assert.equal(unknown.$('[data-role=signin-other]').textContent, 'I use Google or Apple');
@@ -275,15 +277,100 @@ test('card: Apple is named for an Apple account; an account the server could not
   } finally { await unknown.close(); }
 });
 
-test('card: an account with an email login keeps the emailed code, with no page and no new button', async () => {
+test('card: an account with an email login keeps the press and hold and the emailed code, worded as trusting this device; no page, no lock', async () => {
   const email = {user: 'did:privy:owner', email: 'liam@chaintail.example', masked: 'l•••@c•••.example', google: true, apple: false, wallets: []};
   const card = await mount('basket', {bridge: 'openai', initial: basket(email), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     card.win.localStorage.setItem('yeet.page-device.did:privy:owner', '1');
+    const b = card.$('button[data-role=trade]');
+    assert.equal(b.dataset.mode, 'hold'); assert.ok(b.classList.contains('hold')); assert.equal(b.querySelector('use[href="#i-lock"]'), null);
+    assert.equal(card.$('[data-role=hold-hint]').textContent, 'Press and hold to YEET'); assert.equal(card.$('[data-role=page-hint]'), null);
+    await card.click(b); await flush(12);
+    assert.equal(executes(card), 0, 'a tap never trades on the hold button');
     await card.hold(card.$('button[data-role=trade]'));
+    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trust this device');
     assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'For your security, confirm this device once. We’ll email a code to l•••@c•••.example.');
     assert.deepEqual(card.$$('[data-role=signin] button').map((b) => b.textContent), ['Email me a code', 'Cancel']);
     assert.equal(card.$('[data-role=signin-page]'), null); assert.equal(card.$('[data-role=signin-other]'), null);
     assert.equal(executes(card), 0); assert.deepEqual(opened(card), []);
+    assert.ok(!card.reports().context.some((t) => t.includes(LINKED_SAID)), 'nothing is said about an email that was always there');
   } finally { await card.close(); }
+});
+
+// ---- The email confirmed on the YEET page (the connector's page links it after the trade; the server's account
+// facts then name it, on trade_status while the card follows the trade and on every later basket) -----------------
+const LINKED_SAID = 'They confirmed their email on the YEET page, so future trades on this YEET account finish inside ChatGPT.';
+const GINA_LINKED = {...GOOGLE, email: 'gina@gmail.example', masked: 'g•••@g•••.example'};
+const times = (card, text) => (card.reports().context.at(-1) ?? '').split(text).length - 1;
+
+test('card, the email was confirmed on the page while the card follows the trade: the model is told once, in one sentence; the device mark is dropped', async () => {
+  const state = {now: 'signing', account: null};
+  const base = tools(state);
+  const server = {...base, trade_status: () => ({...base.trade_status(), ...(state.account ? {_meta: {'yeet/account': state.account}} : {})})};
+  const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: server, signer: lockedSigner()});
+  try {
+    await card.click(card.$('button[data-role=trade]')); await flush(12);
+    // The status answers repeat "no email" while the person is on the page: nothing is said.
+    state.account = GOOGLE;
+    await card.fire(3000); await flush(12);
+    state.now = 'submitted';
+    await card.fire(3000); await flush(12);
+    assert.equal(card.win.localStorage.getItem('yeet.page-device.did:privy:gina'), '1');
+    assert.equal(times(card, LINKED_SAID), 0);
+    // They confirm the email on the page; the next status answer names it.
+    state.account = GINA_LINKED;
+    await card.fire(5000); await flush(12);
+    assert.equal(times(card, LINKED_SAID), 1);
+    assert.match(card.reports().context.at(-1), new RegExp(`^(.*\\n)*YEET card: ${LINKED_SAID.replace(/\./g, '\\.')}$`, 'm'));
+    assert.equal(LINKED_SAID.split('. ').length, 1, 'one sentence');
+    assert.equal(card.win.localStorage.getItem('yeet.page-device.did:privy:gina'), null, 'this account has no use for the page any more');
+    assert.ok(!card.reports().said.some((t) => t.includes('confirmed their email')), 'context only: no chat message of its own');
+    // More status answers, then the result: said once, and the mark does not come back.
+    await card.fire(5000); await flush(12);
+    state.now = 'success';
+    await card.fire(5000); await flush(12);
+    assert.match(card.text(), /YEETED\./);
+    assert.equal(times(card, LINKED_SAID), 1, 'once');
+    assert.equal(card.win.localStorage.getItem('yeet.page-device.did:privy:gina'), null);
+    assert.equal(card.reports().said.filter((t) => /The YEET landed/.test(t)).length, 1);
+    assert.doesNotMatch(card.text(), WORDS);
+  } finally { await card.close(); }
+});
+
+test('card, a later basket on a device that finished a trade on the page: the account now has an email, the model is told once and the card emails the code', async () => {
+  const card = await mount('basket', {bridge: 'openai', initial: basket(null), tools: tools({now: 'signing'}), signer: lockedSigner()});
+  try {
+    card.win.localStorage.setItem('yeet.page-device.did:privy:gina', '1');
+    await card.deliver(basket(GINA_LINKED));
+    assert.equal(times(card, LINKED_SAID), 1);
+    assert.equal(card.win.localStorage.getItem('yeet.page-device.did:privy:gina'), null);
+    await card.deliver(basket(GINA_LINKED));
+    assert.equal(times(card, LINKED_SAID), 1, 'once');
+    // The same idea as on the page, "trust this device": the button is a press and hold again, and the one code
+    // this card's own wallet needs is asked under that name.
+    assert.equal(card.$('button[data-role=trade]').dataset.mode, 'hold'); assert.equal(card.$('[data-role=page-hint]'), null);
+    await card.hold(card.$('button[data-role=trade]'));
+    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trust this device');
+    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'For your security, confirm this device once. We’ll email a code to g•••@g•••.example.');
+    assert.deepEqual(opened(card), [], 'no page any more');
+  } finally { await card.close(); }
+});
+
+test('card: nothing is said when no email was confirmed on the page (still none, always had one, another account, an email account with a stray mark)', async () => {
+  const quiet = async (first, mark, then) => {
+    const card = await mount('basket', {bridge: 'openai', initial: basket(first), tools: tools({now: 'signing'}), signer: lockedSigner()});
+    try {
+      if (mark) card.win.localStorage.setItem(`yeet.page-device.${mark}`, '1');
+      await card.deliver(basket(then));
+      assert.equal(times(card, LINKED_SAID), 0, JSON.stringify([first, mark, then]));
+      return card.win.localStorage.getItem(`yeet.page-device.${mark}`);
+    } finally { await card.close(); }
+  };
+  const owner = {user: 'did:privy:owner', email: 'liam@chaintail.example', masked: 'l•••@c•••.example', google: false, apple: false, wallets: []};
+  assert.equal(await quiet(GOOGLE, 'did:privy:gina', GOOGLE), '1', 'still no email: the mark stays, later holds open the page');
+  await quiet(GINA_LINKED, null, GINA_LINKED);
+  await quiet(GOOGLE, null, owner);
+  // The server could not describe the account a moment ago (no provider named), now it has an email: not a confirmation.
+  await quiet({...owner, email: null, masked: null}, null, owner);
+  assert.equal(await quiet(null, 'did:privy:owner', owner), null, 'an email account with a mark: the mark goes, nothing is said');
 });
