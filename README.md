@@ -4,7 +4,7 @@ Meme-coin trading inside ChatGPT, at [yeet.win](https://yeet.win). Say "@yeet me
 YEET buys, SKEET sells. Your own wallet signs each transfer in the card, and NEAR Intents swaps and delivers the coins.
 Built by the Folio team. Powered by Folio's execution layer.
 
-You ask for a basket ("20 USDC into WIF and BOME, 6 to 4"). The card shows one row per coin, a stepper on each row, an amount slider, and a live NEAR Intents 1Click quote. Tap **YEET** to buy; **SKEET** sells a coin back to USDC the same way. The trade tool is hidden from the model and runs only with a one-time code that the card alone receives.
+You ask for a basket ("20 USDC into WIF and BOME, 6 to 4"). The card shows one row per coin, a stepper on each row, an amount slider, and a live NEAR Intents 1Click quote. **YEET** buys; **SKEET** sells a coin back to USDC the same way. The trade tool is hidden from the model and runs only with a one-time code that the card alone receives.
 
 ![The four cards: basket, swapping, done, your coins](docs/screens/cards.png)
 
@@ -29,7 +29,7 @@ you          card (in ChatGPT)         YEET connector          NEAR Intents 1Cli
  |  "@yeet me a win"  |                       |                         |
  |------------------->| yeet_propose -------->| quote per coin -------->|
  |                    |<-- basket + code -----|<-- deposit address -----|
- |  tap YEET          |                       |                         |
+ |  YEET ready         |                       |                         |
  |------------------->| execute_trade ------->| sign requests           |
  |  wallet signs      |<----------------------|                         |
  |<-- sign each leg --|                       |                         |

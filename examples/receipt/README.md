@@ -2,7 +2,7 @@
 
 `receipt.json` is a receipt in the format `trackPlan` writes for every trade (`ReceiptSchema`, `packages/router/src/receipt.ts`): a two-coin YEET where WIF reached `SUCCESS` and BOME was `REFUNDED`.
 
-It is not a settled trade. It was produced by the real `trackPlan` code from the `/status` payloads in `packages/router/test/fixtures` (`status-success.json`, `status-refunded.json`). Those payloads follow the 1Click `/status` schema, but their deposit addresses, tx hashes and correlation ids are made up, so the explorer links in the output do not resolve. The first receipt from a real trade will be added under `docs/receipts/` and replayed against 1Click itself.
+It is not a settled trade. It was produced by the real `trackPlan` code from the `/status` payloads in `packages/router/test/fixtures` (`status-success.json`, `status-refunded.json`). Those payloads follow the 1Click `/status` schema, but their deposit addresses, tx hashes and correlation ids are made up, so the explorer links in the output do not resolve. The first receipt from a real trade is `docs/receipts/first-settled-trade-20261113.json`.
 
 ## Run it
 

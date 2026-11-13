@@ -18,7 +18,7 @@
 assistant ──yeet_propose──> connector ──buildYeetPlan (dry)──> 1Click POST /quote (one per leg, parallel)
                                │
           card <── structuredContent (proposal) + _meta["yeet/confirm"] (code, expires_at)
-                               │ person taps
+                               │ person confirms
 card ──execute_trade {proposal_id, revision, confirm}──> connector
 connector ──live quote──> deposit address per leg, one sign request per leg ──> card
 card ──wallet signs each leg──> submit_trade_signature ──> connector ──transfer──> 1Click deposit address
@@ -44,6 +44,9 @@ The router in this repo is the planning and tracking half. The person's wallet s
 | `yeet_portfolio` | yes | yes | `yeet:read` | `solana`, `base`, `total_usd`, `priced_at` |
 | `yeet_leaderboard` | yes | yes | `yeet:read` | `rows`, `me` |
 | `daily_spin` | no | yes | `yeet:write` | `xp_won`, `streak_days`, `next_spin_at` |
+| `submit_trade_signature` | no | yes | `yeet:trade` | takes the transfer the wallet signed for one coin of a trade; YEET checks it, adds the network fee and sends it |
+| `lucky_wheel` | yes | yes | `yeet:read` | today's lucky wheel: five hot coins; a YEET into the coin it lands on earns a bonus daily spin |
+| `lucky_spin` | no | yes | `yeet:write` | spins today's lucky wheel; one spin per wheel, a repeat returns the same coin |
 
 Errors (`x-yeet-errors`, each with `title`, `message`, `retryable`): `INVALID_ARGUMENT`, `COIN_NOT_SUPPORTED`, `PARTS_EMPTY`, `AMOUNT_TOO_SMALL`, `COST_TOO_HIGH`, `LIMIT_EXCEEDED`, `BALANCE_LOW`, `WALLET_NOT_READY`, `CONFIRMATION_REQUIRED`, `REQUOTE_REQUIRED`, `TRADING_PAUSED`, `REAUTH_REQUIRED`, `TEMPORARILY_UNAVAILABLE`. The card renders an error card for every code (`card.test.mjs`).
 
