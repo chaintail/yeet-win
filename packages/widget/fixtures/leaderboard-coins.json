@@ -1,0 +1,38 @@
+{
+  "tool": "yeet_leaderboard",
+  "result": {
+    "structuredContent": {
+      "rows": [
+        {
+          "rank": 1,
+          "name": "WIF",
+          "symbol": "WIF",
+          "usd": "1840.00",
+          "people": 31
+        },
+        {
+          "rank": 2,
+          "name": "PENGU",
+          "symbol": "PENGU",
+          "usd": "920.50",
+          "people": 12
+        },
+        {
+          "rank": 3,
+          "name": "BOME",
+          "symbol": "BOME",
+          "usd": "75.00",
+          "people": 1
+        }
+      ],
+      "me": {
+        "rank": null,
+        "xp": 1290
+      },
+      "board": "coins",
+      "window": "today",
+      "unit": "usd",
+      "measure": "USDC yeeted into each coin today (UTC), from YEETs that landed."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "tool": "yeet_leaderboard",
+  "result": {
+    "structuredContent": {
+      "rows": [
+        {
+          "rank": 1,
+          "name": "moonmaxi",
+          "usd": "412.50"
+        },
+        {
+          "rank": 2,
+          "name": "pengu_pat",
+          "usd": "96.10"
+        },
+        {
+          "rank": 3,
+          "name": "Lucky Otter 42",
+          "usd": "18.40"
+        },
+        {
+          "rank": 4,
+          "name": "bome_bro",
+          "usd": "3.05"
+        }
+      ],
+      "me": {
+        "rank": 3,
+        "xp": 1290,
+        "usd": "18.40"
+      },
+      "board": "winners",
+      "window": "today",
+      "unit": "usd",
+      "measure": "USDC made on SKEETs today (UTC): USDC received minus the average YEET cost of the coins sold. Coins still held are not counted."
+    }
+  }
+}

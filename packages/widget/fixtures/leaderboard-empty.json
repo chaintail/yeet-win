@@ -1,0 +1,16 @@
+{
+  "tool": "yeet_leaderboard",
+  "result": {
+    "structuredContent": {
+      "rows": [],
+      "me": {
+        "rank": null,
+        "xp": 5
+      },
+      "board": "winners",
+      "window": "today",
+      "unit": "usd",
+      "measure": "USDC made on SKEETs today (UTC): USDC received minus the average YEET cost of the coins sold. Coins still held are not counted."
+    }
+  }
+}
