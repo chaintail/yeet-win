@@ -423,8 +423,9 @@ function createWheelCard(deps,cb){
   if(!d.offer){offer.hidden=true;offer.replaceChildren();return}
   offer.hidden=false;
   const b=button('yeet md wide run cta',d.offer.label,null,'i-bolt');b.dataset.role='lucky-yeet';b.disabled=!cb.canCall();
-  b.onclick=()=>cb.yeet(d.offer,b);
-  offer.replaceChildren(el('p','wx-offer-l',d.offer.line),b,el('p','fine','Meme coins can go to zero.'));
+  // The lucky YEET is press and hold, like every button that leads to a trade (cb.holdable: yeet-card.js).
+  if(typeof cb.holdable==='function')cb.holdable(b,()=>cb.yeet(d.offer,b),'YEET');else b.onclick=()=>cb.yeet(d.offer,b);
+  offer.replaceChildren(el('p','wx-offer-l',d.offer.line),b,...(b.hint?[b.hint]:[]),el('p','fine','Meme coins can go to zero.'));
  }
  function paintFoot(){
   if(model.mode==='lucky'){foot.hidden=true;return}

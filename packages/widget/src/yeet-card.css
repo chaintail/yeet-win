@@ -336,6 +336,14 @@ h1{margin:0}
 .ov dd{margin:4px 0 0;font:800 19px/1.15 var(--mono);letter-spacing:-.02em;display:flex;flex-direction:column;gap:2px;overflow:hidden}
 .ov dd small{font:600 11.5px var(--mono);color:var(--yc-mute);letter-spacing:0}
 .yc.overview .chips:last-child,.yc.overview .ov:last-child{margin-bottom:0}/*#end*/
+.btn.hold{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.btn .hold-fill{position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.6);mix-blend-mode:overlay;transform-origin:0 50%;transform:scaleX(0);z-index:2;pointer-events:none;transition:transform .2s ease-out}
+.btn.holding .hold-fill{transform:scaleX(1);transition:transform var(--hold,800ms) linear}
+.btn.holding{animation:none}
+.hold-hint{margin:8px 0 0;text-align:center;font:600 12.5px var(--mono);color:var(--yc-mute)}
+.hold-hint.nudge{color:var(--yc-accent);animation:holdnudge .45s var(--spring,ease-out)}
+.hold-hint.warn{color:var(--rose)}
+@keyframes holdnudge{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
 .signin{display:grid;gap:8px;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
 .signin strong{font:700 15px var(--disp);color:var(--yc-fg)}.signin .next{text-align:left}.signin .reason{color:var(--rose);font:600 12.5px var(--mono)}
 .signin-row{display:flex;gap:8px}.signin-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--yc-bg);color:var(--yc-fg);font:600 15px var(--mono);box-shadow:inset 0 0 0 1px var(--yc-line)}

@@ -278,7 +278,7 @@ test('card: signs in inline, signs each coin, shows one row per coin and "n of N
   }});
   card.win.YeetSigner = {create: ({appId}) => { assert.equal(appId, SIGNER_META.privy_app_id); return wallet; }};
   try {
-    await card.click(card.$('button[data-role=trade]'));
+    await card.hold(card.$('button[data-role=trade]'));
     assert.ok(card.$('[data-role=signin]'), 'the inline sign-in shows');
     assert.equal(card.$('button[data-role=trade]'), null, 'the form stands in for the trade button');
     assert.ok(!card.calls.some((c) => c.name === 'execute_trade'), 'nothing is traded before the sign-in');
@@ -310,7 +310,7 @@ test('card: a coin waiting for its signature, one sending, one swapping, read as
       {symbol: 'BOME', status: 'PROCESSING', amount_in: '6', amount_out: null, origin_tx: '0x' + 'b'.repeat(64), destination_tx: null, refund_reason: null},
       {symbol: 'PENGU', status: 'PENDING_DEPOSIT', amount_in: '6', amount_out: null, origin_tx: null, destination_tx: null, refund_reason: null}]}}});
   try {
-    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Swapping', 'Waiting for signature']);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Swapping', 'Waiting to send']);
     assert.deepEqual(card.$$('.legs .row').map((r) => r.dataset.state), ['done', 'swap', 'sign']);
     assert.match(card.$$('.legs .row')[2].textContent, /Funds still in your Base wallet/);
   } finally { await card.close(); }
@@ -324,7 +324,7 @@ test('card: when nothing was sent, each coin says so and its funds are still in 
   }});
   card.win.YeetSigner = {create: () => fakeWallet()};
   try {
-    await card.click(card.$('button[data-role=trade]'));
+    await card.hold(card.$('button[data-role=trade]'));
     await flush(12);
     assert.equal(card.$('.yc-h .tt').textContent, 'Didn’t go through');
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Not sent', 'Not sent']);
@@ -550,10 +550,10 @@ test('card: a 5-coin basket in one transaction shows every row "Signing…" at o
   }});
   card.win.YeetSigner = {create: () => wallet};
   try {
-    await card.click(card.$('button[data-role=trade]'));
+    await card.hold(card.$('button[data-role=trade]'));
     await flush(12);
     assert.equal(card.$$('.legs .row').length, 5);
-    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Signing…', 'Signing…', 'Signing…', 'Signing…', 'Signing…']);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Sending…', 'Sending…', 'Sending…', 'Sending…', 'Sending…']);
     release();
     await flush(12);
     assert.deepEqual(card.calls.map((c) => c.name), ['execute_trade', 'submit_trade_signature']);
@@ -792,9 +792,9 @@ test('card: a Base basket in one transaction shows every row "Signing…" throug
   }});
   card.win.YeetSigner = {create: () => wallet};
   try {
-    await card.click(card.$('button[data-role=trade]'));
+    await card.hold(card.$('button[data-role=trade]'));
     await flush(12);
-    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Signing…', 'Signing…', 'Signing…']);
+    assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Sending…', 'Sending…', 'Sending…']);
     release();
     await flush(16);
     assert.deepEqual(rpcsOf(wallet).map((c) => c.body.method), ['eth_sign7702Authorization', 'eth_signTypedData_v4']);
@@ -820,7 +820,7 @@ test('card: the wallet refuses 7702, the card answers `unsupported` and signs ea
   }});
   card.win.YeetSigner = {create: () => wallet};
   try {
-    await card.click(card.$('button[data-role=trade]'));
+    await card.hold(card.$('button[data-role=trade]'));
     await flush(16);
     assert.deepEqual(card.calls.map((c) => [c.name, c.args.signed === 'unsupported' ? 'unsupported' : c.args.leg ?? null]),
       [['execute_trade', null], ['submit_trade_signature', 'unsupported'], ['submit_trade_signature', 0], ['submit_trade_signature', 1], ['submit_trade_signature', 2]]);

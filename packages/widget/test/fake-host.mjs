@@ -95,6 +95,13 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
       await flush();
     },
     async click(el) { el.click(); await flush(); },
+    /** Press and hold: pointer down, then the hold time passes (HOLD_MS in src/yeet-card.js). `ms` under 800 lets go early. */
+    async hold(el, ms = 800) {
+      el.dispatchEvent(new win.Event('pointerdown', {bubbles: true}));
+      if (ms >= 800) { for (const [id, t] of [...timers]) if (t.ms === 800) { timers.delete(id); t.fn(); } }
+      else el.dispatchEvent(new win.Event('pointerup', {bubbles: true}));
+      await flush();
+    },
     /** What the card reported to the model: context updates (either bridge) and chat messages, as text, in order. */
     reports() {
       const context = [], said = [];

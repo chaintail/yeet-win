@@ -126,7 +126,7 @@ for (const bridge of BRIDGES) {
       assert.equal(primary(card).textContent, 'YEET');
       assert.equal(primary(card).dataset.phase, 'idle');
       assert.equal(primary(card).disabled, true);
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.ok(!toolCalls(card).includes('execute_trade'));
     } finally { await card.close(); }
 
@@ -170,7 +170,7 @@ for (const bridge of BRIDGES) {
     try {
       assert.ok(!card.html().includes(code), 'not in the page');
       assert.equal(primary(card).disabled, false);
-      await card.click(primary(card));
+      await card.hold(primary(card));
 
       const exec = card.outbound.filter(({via, msg}) => (via === 'postMessage' && msg.method === 'tools/call') || via === 'callTool');
       assert.equal(exec.length, 1);
@@ -211,11 +211,11 @@ for (const bridge of BRIDGES) {
     const requote = withExpiry(fixture('receipt-requote').result, VALID_MS);
     const card = await mount('basket', {bridge, initial: start, tools: {execute_trade: () => requote}});
     try {
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.ok(card.$('.basket'));
       assert.match(card.text(), /price moved/i);
       assert.equal(primary(card).disabled, false);
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.deepEqual(card.calls.at(-1).args, {proposal_id: 'p_k3m9x2q7v4b8n1c5z6wa', revision: 2, confirm: requote._meta['yeet/confirm'].code});
     } finally { await card.close(); }
   });
@@ -283,7 +283,7 @@ test('execute_trade refused: CONFIRMATION_REQUIRED shows its card with Refresh q
   const start = withExpiry(fixture('basket').result, VALID_MS);
   const card = await mount('basket', {bridge: 'apps', initial: start, tools: {execute_trade: () => fixture('error-CONFIRMATION_REQUIRED').result, yeet_quote: quoteHost(start)}});
   try {
-    await card.click(primary(card));
+    await card.hold(primary(card));
     assert.equal(card.$('.problem').dataset.code, 'CONFIRMATION_REQUIRED');
     const refresh = card.$$('button').find((b) => b.textContent === 'Refresh quote');
     await card.click(refresh);
@@ -772,7 +772,7 @@ test('the lucky wheel: five hot coins, a spin picks one, the offer opens a 5 USD
     assert.equal(offer.textContent, 'YEET $5 into PENGU');
     assert.match(card.text(), /YEET \$5 into PENGU and get a bonus spin: more XP and another stamp\./);
     assert.match(card.text(), /Meme coins can go to zero\./);
-    await card.click(offer);
+    await card.hold(offer);
     const call = card.calls.at(-1);
     assert.equal(call.name, 'yeet_propose');
     assert.deepEqual({...call.args, request_id: undefined}, {request_id: undefined, amount_usdc: '5', legs: [{symbol: 'PENGU', parts: 1}], lucky_id: 'l_7k2m9q4x8v1b'});
@@ -949,7 +949,7 @@ for (const bridge of BRIDGES) {
     const card = await mount('basket', {bridge, initial: start, tools: {execute_trade: () => answered}});
     try {
       assert.equal(primary(card).dataset.phase, 'idle');
-      await card.click(primary(card));
+      await card.hold(primary(card));
       assert.equal(primary(card).dataset.phase, 'preparing');
       assert.equal(primary(card).textContent, 'Getting it ready…');
       assert.equal(primary(card).disabled, true);
@@ -958,7 +958,7 @@ for (const bridge of BRIDGES) {
     } finally { await card.close(); }
     const lost = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => new Promise(() => {})}});
     try {
-      await lost.click(primary(lost));
+      await lost.hold(primary(lost));
       assert.ok(lost.pendingDelays().includes(30000), 'the trade call carries a 30 s deadline');
       await lost.fire(30000);
       assert.equal(primary(lost).dataset.phase, 'failed');
