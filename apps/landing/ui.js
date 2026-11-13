@@ -103,10 +103,12 @@ window.YeetUI = (function () {
       s.appendChild(mover);
     }
     if (!RM) {
+      // one narrow-and-back run when the button lands and on hover or press (glint starts it); never a loop,
+      // because a morphing path repaints every frame
       var timing = function (el) {
         el.setAttribute("dur", "5.2s");
-        el.setAttribute("begin", (offset || 0) + "s");
-        el.setAttribute("repeatCount", "indefinite");
+        el.setAttribute("begin", "indefinite");
+        el.setAttribute("fill", "remove");
         el.setAttribute("calcMode", "spline");
         el.setAttribute("keyTimes", "0;0.5;1");
         el.setAttribute("keySplines", ".45 0 .2 1;.45 0 .2 1");
@@ -149,13 +151,23 @@ window.YeetUI = (function () {
       fx.setAttribute("aria-hidden", "true");
       fx.innerHTML = '<i class="fx-edge"><b></b></i>';
       b.insertBefore(fx, b.firstChild);
-      b.__next = performance.now() + 1500 + rnd(0, 4000);
-      live.push(b);
+      // the edge light's own CSS loop: start angle, first run and period fixed once per button
+      b.style.setProperty("--sa", Math.round(rnd(0, 360)) + "deg");
+      b.style.setProperty("--gd", rnd(1.5, 5.5).toFixed(2) + "s");
+      b.style.setProperty("--gp", rnd(5.6, 9.6).toFixed(2) + "s");
       b.addEventListener("pointerenter", function () { glint(b); });
     });
   }
+  function morph(el) {
+    var anims = el.querySelectorAll(".lbl animate, .lbl animateTransform");
+    if (!anims.length || el.__morphing) return;
+    el.__morphing = true;
+    for (var i = 0; i < anims.length; i++) try { anims[i].beginElement(); } catch (e) { /* no SMIL */ }
+    setTimeout(function () { el.__morphing = false; }, 5300);
+  }
   function glint(el) {
     if (RM) return;
+    morph(el);
     el.classList.remove("glint");
     el.style.setProperty("--sa", Math.round(rnd(0, 360)) + "deg");
     void el.offsetWidth;
@@ -163,15 +175,6 @@ window.YeetUI = (function () {
     clearTimeout(el.__gt);
     el.__gt = setTimeout(function () { el.classList.remove("glint"); }, 1300);
   }
-  if (!RM) setInterval(function () {
-    if (doc.hidden) return;
-    var now = performance.now();
-    live.forEach(function (b) {
-      if (now < b.__next || !b.offsetParent) return;
-      glint(b);
-      b.__next = now + 3500 + rnd(0, 4000);
-    });
-  }, 250);
 
   // ---------- stars and sparks ----------
   function seedStars(holder, n) {

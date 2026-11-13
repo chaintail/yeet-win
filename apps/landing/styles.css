@@ -6,47 +6,59 @@
 }
 
 /* ---------- the ground: dark on the left, blue on the right; it stays put while the page scrolls over it ---------- */
-.ground { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--ink-950); }
+/* sized to the large viewport so a collapsing browser toolbar never resizes (and repaints) it */
+.ground { position: fixed; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; z-index: 0; overflow: hidden; pointer-events: none; background: var(--ink-950); }
 .aura { position: absolute; inset: -10%; background: radial-gradient(62% 78% at 100% 46%, rgba(36, 48, 255, .98), rgba(36, 48, 255, .5) 42%, rgba(36, 48, 255, 0) 74%); animation: auraDrift var(--dur-drift) ease-in-out infinite alternate; }
 @keyframes auraDrift { 0% { transform: translate3d(0, -2%, 0); opacity: .86; } 100% { transform: translate3d(-4%, 3%, 0); opacity: 1; } }
 .scrim { position: absolute; inset: 0; background: linear-gradient(90deg, var(--ink-950) 0%, rgba(6, 7, 28, .9) 34%, rgba(6, 7, 28, .55) 64%, rgba(6, 7, 28, .12) 90%, rgba(6, 7, 28, 0) 100%); }
 .stars { position: absolute; inset: 0; }
 .below .ground * { animation-play-state: paused !important; }
+/* decoration rests while the reader scrolls and wherever it is off screen (app.js toggles one class each) */
+/* only the looping elements are named, so toggling a class restyles a few dozen nodes, not the whole page */
+:is(.scrolling, .hid) :is(.aura, .shoot, .chev, .lk-b, .tw, .sp.cs, .fx-edge b, .ring i, .caret, .day.hot svg, .day.today svg, .wm .bolt, .wheel-bulb, .wheel-halo, .wheel-wedge),
+:is(.scrolling, .hid) :is(.urlchip.glow, .day, .day.today, .wheel-bulb, .cta)::before,
+:is(.scrolling, .hid) :is(.cta, .day, .wheel-bulb)::after,
+.scrolling .cta::after { animation-play-state: paused !important; }
 
 /* ---------- hero animation: a bolt climbs to the top right and a star lands on its tip ---------- */
 /* the tip and its star sit inside the screen; the glow runs on past the right and top edges, clipped only by .ground */
 .climb { position: absolute; right: 0; top: max(52px, 7%); width: min(112vw, 640px); aspect-ratio: 640 / 520; }
 .climb svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.cl { --cy: 9s; --cd: 0s; --c: var(--yellow); }
-.cl.b { --cd: -4.5s; --c: rgba(255, 255, 255, .34); }
-.cl .ln { fill: none; stroke: var(--c); stroke-width: 9; stroke-linejoin: miter; stroke-miterlimit: 10; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: climbLine var(--cy) linear var(--cd) infinite; }
+/* the climb plays once each time the hero comes into view (app.js re-adds .play) and then holds: the line drawn,
+   the star on its tip. Line drawing and the path are paint work, so they never loop. */
+.cl { --cy: 5s; --cd: 0s; --c: var(--yellow); }
+.cl.b { --cd: .7s; --c: rgba(255, 255, 255, .34); }
+.cl .ln { fill: none; stroke: var(--c); stroke-width: 9; stroke-linejoin: miter; stroke-miterlimit: 10; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
 .cl.b .ln { stroke-width: 5; }
 .cl .ln.gl { stroke: rgba(255, 224, 58, .15); stroke-width: 30; }
-.cl .ar { opacity: 0; animation: climbArea var(--cy) linear var(--cd) infinite; }
-.cl .hd { fill: #fff; opacity: 0; offset-rotate: 0deg; offset-distance: 0%; animation: climbHead var(--cy) linear var(--cd) infinite; }
+.cl .ar { opacity: 0; }
+.cl .hd { fill: #fff; opacity: 0; offset-rotate: 0deg; offset-distance: 0%; }
 .cl.a .hd { offset-path: path("M24 474 150 372 116 342 288 232 250 198 432 106 398 72 604 30"); }
 .cl.b .hd { offset-path: path("M96 500 214 418 186 392 362 300 330 270 486 196 458 168 620 112"); fill: rgba(255, 255, 255, .7); }
-.cl .rg { fill: none; stroke: var(--yellow); stroke-width: 3; vector-effect: non-scaling-stroke; transform-origin: 604px 30px; opacity: 0; animation: climbRing var(--cy) linear var(--cd) infinite; }
-.cl .sp { fill: var(--yellow); opacity: 0; animation: climbSpark var(--cy) linear var(--cd) infinite; }
-.cl .sp.s2 { fill: #fff; --sd: 3%; }
-.cl .sp.s3 { --sd: 6%; }
+.cl .rg { fill: none; stroke: var(--yellow); stroke-width: 3; vector-effect: non-scaling-stroke; transform-origin: 604px 30px; opacity: 0; }
+.cl .sp { fill: var(--yellow); opacity: 0; }
+.cl .sp.s2 { fill: #fff; }
+.play .cl .ln { animation: climbLine var(--cy) linear var(--cd) both; }
+.play .cl .ar { animation: climbArea var(--cy) linear var(--cd) both; }
+.play .cl .hd { animation: climbHead var(--cy) linear var(--cd) both; }
+.play .cl .rg { animation: climbRing var(--cy) linear var(--cd) both; }
+.play .cl .sp { animation: climbSpark var(--cy) linear var(--cd) both; }
+.play .cl .sp.s2 { animation-delay: calc(var(--cd) + .15s); }
+.play .cl .sp.s3 { animation-delay: calc(var(--cd) + .3s); }
 @keyframes climbLine {
-  0% { stroke-dashoffset: 1; opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .3, 1); }
-  32%, 70% { stroke-dashoffset: 0; opacity: 1; }
-  82%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  0% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(.6, 0, .3, 1); }
+  58%, 100% { stroke-dashoffset: 0; }
 }
 @keyframes climbHead {
   0% { offset-distance: 0%; transform: scale(.9); opacity: 0; animation-timing-function: cubic-bezier(.6, 0, .3, 1); }
   3% { opacity: 1; }
-  32% { offset-distance: 100%; transform: scale(1.1); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-  39% { transform: scale(2.3) rotate(45deg); }
-  50% { transform: scale(1.5) rotate(90deg); }
-  70% { offset-distance: 100%; transform: scale(1.5) rotate(135deg); opacity: 1; }
-  82%, 100% { offset-distance: 100%; transform: scale(.3) rotate(180deg); opacity: 0; }
+  58% { offset-distance: 100%; transform: scale(1.1); opacity: 1; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  70% { transform: scale(2.3) rotate(45deg); }
+  88%, 100% { offset-distance: 100%; transform: scale(1.5) rotate(90deg); opacity: 1; }
 }
-@keyframes climbArea { 0%, 24% { opacity: 0; } 44%, 70% { opacity: 1; } 82%, 100% { opacity: 0; } }
-@keyframes climbRing { 0%, 32% { opacity: 0; transform: scale(.3); } 33% { opacity: .9; transform: scale(.3); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 54%, 100% { opacity: 0; transform: scale(4.4); } }
-@keyframes climbSpark { 0%, 34% { opacity: 0; transform: scale(0); } 42% { opacity: 1; transform: scale(1) rotate(45deg); } 56% { opacity: .5; transform: scale(.6) rotate(80deg); } 66%, 100% { opacity: 0; transform: scale(0) rotate(120deg); } }
+@keyframes climbArea { 0%, 43% { opacity: 0; } 80%, 100% { opacity: 1; } }
+@keyframes climbRing { 0%, 58% { opacity: 0; transform: scale(.3); } 59% { opacity: .9; transform: scale(.3); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 96%, 100% { opacity: 0; transform: scale(4.4); } }
+@keyframes climbSpark { 0%, 61% { opacity: 0; transform: scale(0); } 76% { opacity: 1; transform: scale(1) rotate(45deg); } 90% { opacity: .5; transform: scale(.6) rotate(80deg); } 100% { opacity: 0; transform: scale(0) rotate(120deg); } }
 
 /* ---------- header: large yeet, the bolt where the dot was, small win, all on one baseline ---------- */
 .top { position: absolute; z-index: 3; left: var(--edge); top: 16px; }
@@ -72,7 +84,7 @@
 main { position: relative; z-index: 1; }
 
 /* ---------- hero: the question, a one-line tagline, YEET and SKEET. It fills the first screen. ---------- */
-.scene.ask { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(18px, 3.4vh, 34px); padding: 72px var(--edge) calc(var(--peek) + 40px); }
+.scene.ask { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(18px, 3.4vh, 34px); padding: 72px var(--edge) calc(var(--peek) + 40px); }
 .display.hero { white-space: nowrap; font-size: min(calc(var(--text-hero) * .84), 14vh, 23vw); font-size: min(calc(var(--text-hero) * .84), 14svh, 23vw); }
 .tagline { margin: calc(clamp(18px, 3.4vh, 34px) * -.5) 0 0; color: rgba(255, 255, 255, .78); font-size: clamp(15px, 1.6vw, 19px); font-weight: 650; letter-spacing: .005em; }
 .scene.ask .pair { max-width: 480px; }
@@ -147,7 +159,7 @@ main { position: relative; z-index: 1; }
 
 /* ---------- the blue sheet: the three steps; at least one screen tall, the footer on its floor ---------- */
 .scene.go { --cv: rgba(255, 255, 255, .9); z-index: 3; background: radial-gradient(110% 70% at 100% 0%, var(--blue-lift), rgba(74, 85, 255, 0) 70%), var(--blue); color: #fff; }
-.go-in { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: flex-start; gap: 26px; padding: calc(var(--peek) + 22px) var(--edge) calc(18px + env(safe-area-inset-bottom)); }
+.go-in { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: flex-start; gap: 26px; padding: calc(var(--peek) + 22px) var(--edge) calc(18px + env(safe-area-inset-bottom)); }
 .go .display { color: #fff; max-width: 15em; outline: none; }
 .steps-h { font-size: min(var(--text-h2), 9vw); }
 .steps3 { list-style: none; margin: -6px 0 0; padding: 0; display: grid; gap: 14px; align-self: stretch; max-width: 520px; }
@@ -161,15 +173,24 @@ main { position: relative; z-index: 1; }
 .st.off .st-b > :not(b) { pointer-events: none; }
 .st .btn.act { justify-self: start; }
 .st .urlchip { max-width: 340px; padding: 8px 8px 8px 16px; font-size: 16px; }
-.urlchip.glow { overflow: visible; animation: copyGlow 2.4s ease-in-out infinite; }
+/* the copy chip breathes: a fixed ring plus a wide glow layer whose opacity pulses (no animated shadow) */
+.urlchip.glow { overflow: visible; box-shadow: 0 0 0 2px var(--yellow), 0 0 10px 0 rgba(255, 196, 0, .35); }
 .urlchip.glow::after { display: none; }
-.st.done .urlchip.glow, .st.off .urlchip.glow { animation: none; box-shadow: 0 0 0 2px var(--line-light); }
-@keyframes copyGlow { 0%, 100% { box-shadow: 0 0 0 2px var(--yellow), 0 0 10px 0 rgba(255, 196, 0, .35); } 50% { box-shadow: 0 0 0 2px var(--yellow), 0 0 26px 6px rgba(255, 196, 0, .55); } }
+.urlchip.glow::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 26px 6px rgba(255, 196, 0, .55); opacity: 0; animation: copyGlow 2.4s ease-in-out infinite; }
+.st.done .urlchip.glow, .st.off .urlchip.glow { box-shadow: 0 0 0 2px var(--line-light); }
+.st.done .urlchip.glow::before, .st.off .urlchip.glow::before, .st.done .urlchip .tw, .st.off .urlchip .tw { display: none; }
+@keyframes copyGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+/* gold stars twinkle on the chip's edges while it is the thing to press (CSS only, staggered) */
+.urlchip .tw { z-index: 2; pointer-events: none; }
 
 /* the slogan, once */
 .slogan { margin: 8px 0 0; max-width: 13em; font: italic 900 clamp(26px, 6.4vw, 46px)/1.05 var(--font-display); letter-spacing: -.03em; color: #fff; }
 .gt { --c: #fff; --hi: var(--yellow); background-image: linear-gradient(105deg, var(--c) 0 42%, var(--hi) 50%, var(--c) 58% 100%); background-size: 260% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding: .14em .05em; margin: -.14em -.05em; }
 .glint .gt { animation: gt 1.15s cubic-bezier(.4, 0, .2, 1) both; }
+/* steps that are not open yet (or already done) keep still */
+.st.off .fx-edge b, .st.done .fx-edge b { animation: none; opacity: 0; }
+/* the wheel never traps a vertical swipe */
+.xp-wheel .wheel-wrap { touch-action: pan-y; }
 @keyframes gt { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .sl-b { display: inline-block; width: .56em; height: .8em; margin: 0 .02em 0 .04em; vertical-align: -.1em; color: var(--yellow); }
 
@@ -181,9 +202,11 @@ main { position: relative; z-index: 1; }
 .go :focus-visible { outline-color: var(--yellow); }
 
 /* ---------- the sticky call to action: follows the reader past the fold ---------- */
-.cta { position: fixed; z-index: 40; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); height: 54px; opacity: 0; transform: translate3d(0, 24px, 0); pointer-events: none; transition: opacity .3s ease, transform .45s var(--ease-out); animation: ctaGlow 5s ease-in-out infinite; }
+.cta { position: fixed; z-index: 40; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); height: 54px; opacity: 0; transform: translate3d(0, 24px, 0); pointer-events: none; transition: opacity .3s ease, transform .45s var(--ease-out); box-shadow: 0 10px 26px -12px rgba(15, 18, 64, .55); }
 .cta.on { opacity: 1; transform: none; pointer-events: auto; }
-@keyframes ctaGlow { 0%, 70%, 100% { box-shadow: 0 10px 26px -12px rgba(15, 18, 64, .55); } 82% { box-shadow: 0 10px 26px -12px rgba(15, 18, 64, .55), 0 0 0 3px rgba(255, 224, 58, .5), 0 0 24px 4px rgba(255, 224, 58, .45); } }
+.cta::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 3px rgba(255, 224, 58, .5), 0 0 24px 4px rgba(255, 224, 58, .45); opacity: 0; animation: ctaGlow 5s ease-in-out infinite; }
+.cta:not(.on)::after { animation-play-state: paused; }
+@keyframes ctaGlow { 0%, 70%, 100% { opacity: 0; } 82% { opacity: 1; } }
 
 /* ---------- the add-to-ChatGPT modal: one fixed size from the first frame ---------- */
 .modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
@@ -247,13 +270,13 @@ html.gone.soft body { animation: none; }
   .how-in { gap: 34px; padding-top: calc(var(--peek) + 40px); }
   .go-in { gap: 30px; padding-top: calc(var(--peek) + 40px); }
   .callout { padding: 30px 30px; }
-  .cta { left: auto; right: 24px; top: 18px; bottom: auto; height: 50px; transform: translate3d(0, -16px, 0); }
-  .cta.on { transform: none; }
+  /* bottom left, in the text column: the wheel sits on the right and never meets it */
+  .cta { left: var(--edge); right: auto; bottom: 24px; height: 54px; padding: 0 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .js .scene .rv, .js .scene .yw, .js .mr, .js h2.mr .yw, .js .mr-t .wd, .js .scene.ask .tagline, .js .scene.ask .pair { opacity: 1; transform: none; animation: none; }
   .js .st.mr.off, .js .st.mr.done { opacity: .5; }
-  .aura, .top, .lk-b, .chev, .urlchip.glow, .cta, .shoot { animation: none; }
+  .aura, .top, .lk-b, .chev, .urlchip.glow::before, .cta::after, .shoot { animation: none; }
   .shoot { display: none; }
   .cl .ln { animation: none; stroke-dashoffset: 0; }
   .cl .ar { animation: none; opacity: 1; }

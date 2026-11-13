@@ -300,7 +300,7 @@ function buildStage(slices,{hubLabel,ambient}){
  const stage=h('div','wheel-stage st-ready',{'data-state':'ready'});
  if(ambient){const amb=h('div','wheel-ambient',{'aria-hidden':'true'});amb.append(h('div','wheel-rays'));stage.append(amb,h('div','wheel-vignette',{'aria-hidden':'true'}))}
  const wrap=h('div','wheel-wrap',{role:'img','aria-label':'XP wheel'});
- const bulbs=h('div','wheel-bulbs');for(let i=0;i<BULBS;i+=1)bulbs.append(h('span','wheel-bulb'));
+ const bulbs=h('div','wheel-bulbs');for(let i=0;i<BULBS;i+=1)bulbs.append(h('span','wheel-bulb',{style:`--bi:${i}`}));
  const rotor=h('div','wheel-rotor');rotor.append(h('canvas','wheel-sharp'),h('canvas','wheel-blur'));
  const wedge=s('svg',{class:'wheel-wedge',viewBox:'-1 -1 2 2','aria-hidden':'true'},[s('path',{d:wedgePath(0.16,0.911,180/slices.length)})]);
  const stop=(offset,color)=>s('stop',{offset,'stop-color':color});
@@ -346,6 +346,7 @@ function finishWin(tier,effects){
  *  labels   'across': each label runs across its slice, number then unit in one line, and stays upright as the wheel turns.
  *           'level': larger labels kept within 45 degrees of level: across the slice at the top and bottom, along it at the sides.
  *  idle     ms between decorative spins to random slices (landing page background); 0: none.
+ *  cssBulbs true: the rim bulbs chase by CSS (opacity only, keyed on the stage state) and the frame loop sleeps while nothing moves.
  *  canSpin() / onSpin(v0, windup) / onStopped(slice)   the hub and a swipe call onSpin; the caller then calls start.
  * Returns {stage, start(v0, windup), land(slice), abort(), setHub(main, sub), setEnabled(on), sound, state(), destroy()}.
  */
@@ -357,7 +358,7 @@ function createWheel(container,opts){
  const callbacks={canSpin:opts.canSpin||(()=>false),onSpin:opts.onSpin||(()=>{}),onStopped:opts.onStopped||(()=>{})};
  const perf=window.performance;const raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window);
  const built=buildStage(slices,{hubLabel:opts.hubLabel??'SPIN',ambient});
- const stage=built.stage;container.append(stage);
+ const stage=built.stage;container.append(stage);if(opts.cssBulbs)stage.classList.add('css-bulbs');
  if(opts.idle>0){built.hub.tabIndex=-1;built.hub.setAttribute('aria-hidden','true')}
  stage.style.setProperty('--slice-deg',`${SLICE_DEG}deg`);
  const q=sel=>stage.querySelector(sel);
@@ -436,6 +437,7 @@ function createWheel(container,opts){
  // ---- bulbs ----
  let bulbPhase=0;const lastLit=[];
  function stepBulbs(dt,now){
+  if(opts.cssBulbs)return;
   const moving=state==='spin'||state==='free'||state==='windup'||state==='drag'||state==='coast';
   bulbPhase+=moving?dt*Math.min(28,3+Math.abs(speed)/28):dt*5;
   bulbs.forEach((bulb,i)=>{
@@ -527,10 +529,16 @@ function createWheel(container,opts){
   if(blur!==lastBlur){blurred.style.opacity=blur.toFixed(3);lastBlur=blur}
   stepBulbs(dt,now);stepFx(dt);
   if(opts.idle>0&&state==='won'&&now-wonAt>2500)setState('ready');
-  if(opts.idle>0&&state==='ready'&&now-idleAt>opts.idle){idleAt=now;handle.start(DEFAULT_V0*(0.85+Math.random()*0.3),true);handle.land(Math.floor(Math.random()*slices.length))}
+  if(opts.idle>0&&idleOn&&state==='ready'&&now-idleAt>opts.idle){idleAt=now;handle.start(DEFAULT_V0*(0.85+Math.random()*0.3),true);handle.land(Math.floor(Math.random()*slices.length))}
+  if(opts.cssBulbs&&state==='ready'&&!drag&&!parts.length&&!fxDirty&&Math.abs(FL.a)<0.05&&Math.abs(FL.v)<0.05){sleep();return}
   frameId=raf(frame);
  }
  let idleAt=perf.now()-(opts.idle||0)+1200;
+ // ---- sleep while nothing moves (cssBulbs): no frame work at rest; the next idle spin wakes it by timer ----
+ let idleOn=true,idleTimer=0;
+ function sleep(){frameId=0;window.clearTimeout(idleTimer);idleTimer=0;
+  if(opts.idle>0&&idleOn)idleTimer=window.setTimeout(()=>{idleTimer=0;wake()},Math.max(0,idleAt+opts.idle-perf.now()+20))}
+ function wake(){if(destroyed||frameId)return;window.clearTimeout(idleTimer);idleTimer=0;last=perf.now();frameId=raf(frame)}
 
  // ---- swipe to spin ----
  let drag=null;
@@ -539,7 +547,7 @@ function createWheel(container,opts){
   if(state!=='ready'||!enabled||!callbacks.canSpin()||e.target?.closest?.('.wheel-hub'))return;
   S.ensure();drag={id:e.pointerId,a:angleAt(e),trail:[{t:perf.now(),R}]};
   try{wrap.setPointerCapture(e.pointerId)}catch{/* synthetic pointer */}
-  wrap.classList.add('grabbing');setState('drag');
+  wrap.classList.add('grabbing');setState('drag');wake();
  };
  const onMove=e=>{
   if(!drag||e.pointerId!==drag.id)return;const a=angleAt(e);let d=a-drag.a;if(d>180)d-=360;if(d<-180)d+=360;drag.a=a;R+=d;
@@ -573,18 +581,20 @@ function createWheel(container,opts){
    S.ensure();stage.classList.remove('st-won');
    v0=Math.max(700,Math.min(1500,speedAtLaunch));pending=null;plan=null;
    if(windup){windFrom=R;launchFrom=R-WINDUP_DEG;t0=perf.now();setState('windup');S.windup()}else launch(perf.now());
-   return true;
+   wake();return true;
   },
   land(slice){if(!(Number.isInteger(slice)&&slice>=0&&slice<slices.length))return;if(state==='windup')pending=slice;else if(state==='free')beginPlan(slice,perf.now())},
   /** The draw failed: coast to a stop on the nearest centre, no prize. */
   abort(){if(state!=='windup'&&state!=='free')return;pending=null;speed=state==='free'?v0:0;setState('coast')},
   setHub(main,sub){built.hubMain.textContent=main??'';built.hubSub.textContent=sub??''},
   setEnabled(on){enabled=!!on;syncHub()},
+  /** Decorative idle spins on or off (off while the wheel is off screen). */
+  setIdle(on){idleOn=!!on;if(!idleOn){window.clearTimeout(idleTimer);idleTimer=0}else if(!frameId)sleep()},
   sound:S,
   state:()=>state,
   rotation:()=>R,
   relayout(){layout()},
-  destroy(){destroyed=true;caf(frameId);window.clearTimeout(coinTimer);observer?.disconnect();window.removeEventListener('resize',onResize);
+  destroy(){destroyed=true;caf(frameId);window.clearTimeout(coinTimer);window.clearTimeout(idleTimer);observer?.disconnect();window.removeEventListener('resize',onResize);
    wrap.removeEventListener('pointerdown',onDown);wrap.removeEventListener('pointermove',onMove);wrap.removeEventListener('pointerup',onUp);wrap.removeEventListener('pointercancel',onUp);stage.remove()},
  };
  return handle;

@@ -31,6 +31,7 @@
         }),
         sound: false,
         ambient: false,
+        cssBulbs: true,
         // a longer gap than before: each stop holds about 2.5 s more for the coin rain and the XP count
         idle: RM || freezeAt !== null ? 0 : 16500,
         labels: "level",
@@ -81,16 +82,21 @@
   }
 
   // ---------- scenes ----------
-  var ask = $("#ask"), how = $("#how"), scroller = $("#scroller");
+  var ask = $("#ask"), how = $("#how");
   function enter(scene) {
     $$(".yw, .rv", scene).forEach(function (el, i) { el.style.setProperty("--i", i); });
     void scene.offsetWidth;
     scene.classList.add("in");
   }
+  // the document scrolls: positions are page coordinates
+  function pageTop(el) { return el.getBoundingClientRect().top + (window.pageYOffset || root.scrollTop || 0); }
+  function scrollToEl(el, instant) {
+    var top = pageTop(el);
+    try { window.scrollTo({ top: top, behavior: instant || RM ? "auto" : "smooth" }); } catch (e) { window.scrollTo(0, top); }
+  }
   function toHow(instant) {
-    if (!how || !scroller) return;
-    var top = how.offsetTop;
-    try { scroller.scrollTo({ top: top, behavior: instant || RM ? "auto" : "smooth" }); } catch (e) { scroller.scrollTop = top; }
+    if (!how) return;
+    scrollToEl(how, instant);
     var h = $("#how-h");
     if (h && !instant) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { /* older engines */ } }, RM ? 0 : 700);
   }
@@ -115,6 +121,16 @@
   // ---------- chat input: types a prompt, "@yeet" turns into a chip, sends, the text drops away ----------
   var PROMPTS = ["@yeet me a win", "@yeet 20 USDC into WIF", "@yeet spin the wheel", "@yeet show my coins"];
   var typed = $("#typed"), send = $("#send"), composing = false;
+  // the typing only runs while its sheet is on screen, and waits while the reader scrolls
+  var compVis = !window.IntersectionObserver, compWait = null;
+  function composerVisible(v) { compVis = v; if (v && compWait) { var f = compWait; compWait = null; f(); } }
+  function later(fn, ms) {
+    setTimeout(function run() {
+      if (!compVis) { compWait = fn; return; }
+      if (root.classList.contains("scrolling")) { setTimeout(run, 200); return; }
+      fn();
+    }, ms);
+  }
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function render(s, caret) {
     var chip = s.length > 5;
@@ -134,13 +150,13 @@
       (function step() {
         i++;
         render(s.slice(0, i), true);
-        if (i < s.length) { setTimeout(step, i === 6 ? 420 : UI.rnd(55, 120)); return; }
-        setTimeout(function () {
+        if (i < s.length) { later(step, i === 6 ? 420 : UI.rnd(55, 120)); return; }
+        later(function () {
           send.classList.add("go");
           setTimeout(function () {
             send.classList.remove("go");
             typed.classList.add("out");
-            setTimeout(type, 520);
+            later(type, 520);
           }, 420);
         }, 1700);
       })();
@@ -346,7 +362,7 @@
   if (sideYeet) sideYeet.addEventListener("click", function (e) {
     UI.pressBurst(e, sideYeet);
     var go = $("#go");
-    if (go && scroller) try { scroller.scrollTo({ top: go.offsetTop, behavior: RM ? "auto" : "smooth" }); } catch (err) { scroller.scrollTop = go.offsetTop; }
+    if (go) scrollToEl(go, false);
   });
   if (sideSkeet) sideSkeet.addEventListener("click", function (e) {
     var r = sideSkeet.getBoundingClientRect();
@@ -413,14 +429,14 @@
     setTimeout(function () { try { li.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "center" }); } catch (e) { li.scrollIntoView(); } }, RM ? 0 : 350);
   }
 
-  // the copy button sparkles now and then while it is the thing to press
-  if (!RM && copyBtn) setInterval(function () {
-    if (doc.hidden || done > 0 || !copyBtn.offsetParent) return;
-    var r = copyBtn.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > window.innerHeight) return;
-    var side = Math.random(), x = r.left + Math.random() * r.width, y = side < .5 ? r.top : r.bottom;
-    UI.burst(x, y, UI.GOLD, 3, 16);
-  }, 1800);
+  // the copy button sparkles while it is the thing to press: gold stars on its top and bottom edges, CSS only
+  if (!RM && copyBtn) [[14, -8, 9, 5.4, .2], [62, -10, 7, 6.2, 2.1], [36, 92, 8, 5.8, 3.4], [88, 88, 10, 6.6, 1.2]].forEach(function (t, i) {
+    var s = doc.createElement("i");
+    s.className = "tw";
+    s.setAttribute("aria-hidden", "true");
+    s.style.cssText = "--x:" + t[0] + "%;--y:" + t[1] + "%;--s:" + t[2] + "px;--t:" + t[3] + "s;--dl:" + t[4] + "s;--c:" + (i % 2 ? "#FFFFFF" : "#FFE03A");
+    copyBtn.appendChild(s);
+  });
 
   // ---------- add-to-ChatGPT modal ----------
   var modal = $("#add-modal"), card = modal && $(".modal-card", modal), openGpt = $("#open-gpt"), addBtn = $("#add-btn"), lastFocus = null, opened = false;
@@ -492,22 +508,54 @@
     if (done < 2) { e.preventDefault(); openModal(); return; }
     setDone(3);
   });
+  // ---------- decoration rests off screen and while the reader scrolls ----------
+  var glintDefs = doc.querySelector("body > svg"), climb = $("#climb"), smilOn = true;
+  function syncSmil() {
+    // the "win?" shimmer is an SVG gradient animation: CSS cannot pause it, so it pauses with the hero
+    var on = !pastFold && !root.classList.contains("scrolling");
+    if (!glintDefs || !glintDefs.pauseAnimations || on === smilOn) return;
+    smilOn = on;
+    try { if (on) glintDefs.unpauseAnimations(); else glintDefs.pauseAnimations(); } catch (e) { /* no SMIL */ }
+  }
+  function replayClimb() {
+    if (!climb || RM) return;
+    climb.classList.remove("play"); void climb.offsetWidth; climb.classList.add("play");
+  }
+  if (climb) climb.classList.add("play");
+  var scrollT = 0;
+  window.addEventListener("scroll", function () {
+    if (!scrollT) { root.classList.add("scrolling"); syncSmil(); } else clearTimeout(scrollT);
+    scrollT = setTimeout(function () { scrollT = 0; root.classList.remove("scrolling"); syncSmil(); }, 160);
+  }, { passive: true });
+  var wheelOn = true;
   if (IO) {
-    new IO(function (es) { pastFold = !es[0].isIntersecting; root.classList.toggle("below", pastFold); paintCta(); }, { root: scroller, threshold: 0, rootMargin: "0px 0px -40% 0px" }).observe(ask);
+    // each block pauses its loops while it is off screen; the chat row also gates the typing and the wheel's idle spins
+    var chatRow = $(".chat-row");
+    var hIO = new IO(function (es) {
+      es.forEach(function (e) {
+        e.target.classList.toggle("hid", !e.isIntersecting);
+        if (e.target === chatRow) {
+          if (wheel && wheel.setIdle) { wheelOn = e.isIntersecting; wheel.setIdle(wheelOn); }
+          composerVisible(e.isIntersecting);
+        }
+      });
+    }, { threshold: 0, rootMargin: "40px 0px" });
+    [chatRow, $(".spin-card"), $(".callout"), $("#go")].forEach(function (el) { if (el) hIO.observe(el); });
+    new IO(function (es) {
+      var was = pastFold;
+      pastFold = !es[0].isIntersecting; root.classList.toggle("below", pastFold); paintCta(); syncSmil();
+      if (was && !pastFold) replayClimb();
+    }, { threshold: 0, rootMargin: "0px 0px -40% 0px" }).observe(ask);
     var stepsBox = $("#steps"), foot = $(".foot");
     var seenSet = new Set();
     var sIO = new IO(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) seenSet.add(e.target); else seenSet.delete(e.target); });
       stepsSeen = seenSet.size > 0; paintCta();
-    }, { root: scroller, threshold: 0, rootMargin: "0px 0px 140px 0px" });
+    }, { threshold: 0, rootMargin: "0px 0px 140px 0px" });
     [$("#steps-h"), stepsBox, $(".slogan")].forEach(function (el) { if (el) sIO.observe(el); });
-    if (foot) new IO(function (es) { footSeen = es[0].isIntersecting; paintCta(); }, { root: scroller, threshold: 0, rootMargin: "0px 0px 80px 0px" }).observe(foot);
+    if (foot) new IO(function (es) { footSeen = es[0].isIntersecting; paintCta(); }, { threshold: 0, rootMargin: "0px 0px 80px 0px" }).observe(foot);
   }
   paintSteps();
-
-  // ---------- the slogan: a shimmer crosses it now and then ----------
-  var slogan = $(".slogan");
-  if (slogan && !RM) setInterval(function () { if (doc.hidden) return; slogan.classList.remove("glint"); void slogan.offsetWidth; slogan.classList.add("glint"); }, 5200);
 
   // ---------- first paint ----------
   enter(ask);

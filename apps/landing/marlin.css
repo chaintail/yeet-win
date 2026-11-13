@@ -1,6 +1,8 @@
 /* Below the fold: Marlin's colours, cards, streak and entrance system, ported from the bake-off entry
    yeet-brand-marlin/index.html (values and keyframes copied as written; tokens prefixed --m- so they never
    collide with the hero's Kestrel tokens). Marlin's slanted buttons, header and icon are not used. */
+/* Tilt Warp, only the letters of "yeet" (SIL Open Font License), served from this site */
+@font-face { font-family: "Tilt Warp"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/tilt-warp-yeet.woff2?v=8") format("woff2"); unicode-range: U+65, U+74, U+79; }
 :root {
   --m-ultra: #3D2BFF; --m-ultra-deep: #2A18D9; --m-bolt: #FFE23D; --m-skeet: #FF6BB5; --m-fizz: #3EF0B8; --m-ember: #FF8A3D;
   --m-ink: #140B47; --m-ink-2: #2B2266; --m-cloud: #F3F1FF; --m-mist: #DCD8FA; --m-white: #FFFFFF;
@@ -84,9 +86,12 @@
   animation: dayShine 4.6s ease-in-out infinite; animation-delay: calc(var(--di, 0) * 120ms); }
 @keyframes dayShine { 0%, 62%, 100% { opacity: 0; } 70% { opacity: 1; } }
 .day.hot svg { transform-origin: 50% 90%; animation: flicker 1.5s ease-in-out infinite; animation-delay: calc(var(--di, 0) * -.4s); }
-.day.today { animation: todayGlow 2.4s ease-in-out infinite; }
+.day::after { border-radius: inherit; }
+/* today: a fixed white ring, and a glow layer outside it whose opacity breathes */
+.day.today { overflow: visible; }
+.day.today::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 24px 6px rgba(255, 226, 61, .55); opacity: 0; animation: todayGlow 2.4s ease-in-out infinite; }
 .day.today svg { animation: charge 3s infinite; }
-@keyframes todayGlow { 0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 0 0 rgba(255, 226, 61, 0); } 50% { box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255, 226, 61, .55); } }
+@keyframes todayGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes flicker { 0%, 100% { transform: var(--bt, translateZ(0)) scaleY(1); } 25% { transform: var(--bt, translateZ(0)) scaleY(1.14) skewX(-5deg); } 50% { transform: var(--bt, translateZ(0)) scaleY(.94) skewX(3deg); } 75% { transform: var(--bt, translateZ(0)) scaleY(1.08) skewX(-2deg); } }
 .result { min-height: 64px; font-family: var(--font-display); font-style: italic; font-weight: 900; font-size: clamp(30px, 4vw, 44px); color: var(--m-fizz); line-height: 1; }
 .result small { display: block; font-family: var(--font-body); font-style: normal; font-weight: 600; font-size: 16px; color: #BDB6EA; margin-top: 8px; }
@@ -99,6 +104,9 @@
 
 /* ---------- sparkles (Marlin) ---------- */
 .sp { position: absolute !important; pointer-events: none; z-index: 6; width: 14px; height: 14px; filter: drop-shadow(0 0 5px currentColor); }
+/* the standing sparkles: placed once by marlin.js, each on its own CSS clock (transform and opacity only) */
+.sp.cs { transform: scale(0); opacity: 0; animation: spTw var(--t, 7s) ease-in-out var(--d, 0s) infinite; }
+@keyframes spTw { 0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 5% { transform: scale(1) rotate(calc(var(--r, 90deg) / 2)); opacity: 1; } 14% { transform: scale(0) rotate(var(--r, 90deg)); opacity: 0; } }
 
 @media (min-width: 700px) {
   .spin-card { margin-top: 0; }
@@ -109,4 +117,6 @@
 @media (prefers-reduced-motion: reduce) {
   .js [data-r], .js h2.split .wd, .js h2.split .yw, .js .split-p .wd { opacity: 1 !important; transform: none !important; }
   .js .st[data-r].off, .js .st[data-r].done { opacity: .5 !important; }
+  .sp.cs { display: none; }
+  .day.today::before { animation: none; opacity: .6; }
 }

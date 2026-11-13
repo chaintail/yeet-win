@@ -38,11 +38,11 @@
   });
   if (window.IntersectionObserver) {
     var rIO = new IntersectionObserver(function (es) {
+      // each block enters once and then stays put: no exit move and no replay, so scrolling back does no restyle work
       es.forEach(function (e) {
         var t = e.target;
-        if (e.isIntersecting && e.intersectionRatio >= .12) { t.classList.add("in"); t.classList.remove("up"); }
-        else if (e.boundingClientRect.top < 0) { t.classList.add("up"); t.classList.remove("in"); }
-        else { t.classList.remove("in", "up"); }
+        if (e.isIntersecting && e.intersectionRatio >= .12) { t.classList.add("in"); rIO.unobserve(t); }
+        else if (e.boundingClientRect.bottom < 0) { t.classList.add("in"); rIO.unobserve(t); }
       });
     }, { threshold: [0, .12, .3, .6] });
     $$("[data-r]").forEach(function (e) { rIO.observe(e); });
@@ -73,23 +73,33 @@
   }
   window.__yeetSparkle = sparkle;
 
-  /* visibility bookkeeping (one observer per job) */
-  if (!window.IntersectionObserver) return;
-  var spVis = new Set(), glVis = new Set();
-  var spIO = new IntersectionObserver(function (es) { es.forEach(function (e) { e.isIntersecting ? spVis.add(e.target) : spVis.delete(e.target); }); });
-  $$("[data-sp]").forEach(function (h) { spIO.observe(h); });
-  var glIO = new IntersectionObserver(function (es) { es.forEach(function (e) { e.isIntersecting ? glVis.add(e.target) : glVis.delete(e.target); }); }, { threshold: .4 });
-  $$("[data-gg],[data-gl]").forEach(function (h) { glIO.observe(h); });
+  /* standing sparkles: placed once per card, each twinkles on its own CSS clock (no timers; paused off screen and
+     while scrolling by the page's classes). About as many per card as the old random rate gave. */
+  if (!reduce) $$("[data-sp]").forEach(function (host) {
+    var rate = +host.getAttribute("data-rate") || 0, n = Math.round(rate * 10);
+    if (!n) return;
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    var cols = (host.getAttribute("data-sp") || "#FFE23D,#FFFFFF").split(",");
+    for (var i = 0; i < n; i++) {
+      var size = rnd(7, 20), sv = doc.createElementNS(NS, "svg");
+      sv.setAttribute("class", "sp cs"); sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("aria-hidden", "true");
+      var u = doc.createElementNS(NS, "use"); u.setAttribute("href", "#i-spark"); sv.appendChild(u);
+      var t = rnd(6, 10);
+      sv.style.cssText = "left:calc(" + rnd(4, 96).toFixed(1) + "% - " + (size / 2).toFixed(1) + "px);top:calc(" + rnd(4, 92).toFixed(1) + "% - " + (size / 2).toFixed(1) + "px);width:" + size.toFixed(1) + "px;height:" + size.toFixed(1) + "px;color:" + cols[i % cols.length] +
+        ";--t:" + t.toFixed(2) + "s;--d:" + (-rnd(0, t)).toFixed(2) + "s;--r:" + Math.round(rnd(50, 140) * (Math.random() < .5 ? -1 : 1)) + "deg";
+      host.appendChild(sv);
+    }
+  });
 
-  if (!reduce) {
-    setInterval(function () {
-      spVis.forEach(function (h) { var rate = +h.getAttribute("data-rate") || 0; if (Math.random() < rate * .26) sparkle(h); });
-    }, 260);
-    setInterval(function () {
-      if (doc.hidden) return; var now = Date.now();
-      var c = []; glVis.forEach(function (e) { if (!e.classList.contains("glint") && now - (e._lg || 0) > 3200) c.push(e); });
-      if (!c.length) return; var e = c[Math.random() * c.length | 0]; e._lg = now; e.classList.add("glint");
-      setTimeout(function () { e.classList.remove("glint"); }, 1900);
-    }, 850);
-  }
+  /* the slogan's shimmer crosses once each time it comes into view */
+  if (!window.IntersectionObserver || reduce) return;
+  var glIO = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var el = e.target;
+      if (!e.isIntersecting) { el._armed = true; return; }
+      if (!el._armed) return;
+      el._armed = false; el.classList.remove("glint"); void el.offsetWidth; el.classList.add("glint");
+    });
+  }, { threshold: .4 });
+  $$("[data-gg],[data-gl]").forEach(function (h) { h._armed = true; glIO.observe(h); });
 })();

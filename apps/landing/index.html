@@ -22,26 +22,25 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tilt+Warp&amp;text=yeet&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tokens.css?v=7">
-<link rel="stylesheet" href="ui.css?v=7">
-<link rel="stylesheet" href="wheel.css?v=7">
-<link rel="stylesheet" href="styles.css?v=7">
-<link rel="stylesheet" href="marlin.css?v=7">
+<link rel="preload" href="fonts/tilt-warp-yeet.woff2?v=8" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css?v=8">
+<link rel="stylesheet" href="ui.css?v=8">
+<link rel="stylesheet" href="wheel.css?v=8">
+<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="marlin.css?v=8">
 <script>document.documentElement.className = "js";</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="glint-y" x1="0" y1="0" x2="1" y2="0">
+    <!-- the shimmer: rests off to the left, then one 1.68 s sweep every 6 s; between sweeps nothing animates -->
+    <linearGradient id="glint-y" x1="0" y1="0" x2="1" y2="0" gradientTransform="translate(-1 0)">
       <stop offset="0" stop-color="#FFE03A"/><stop offset=".42" stop-color="#FFE03A"/><stop offset=".5" stop-color="#FFFBE0"/><stop offset=".58" stop-color="#FFE03A"/><stop offset="1" stop-color="#FFE03A"/>
-      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/>
+      <animateTransform id="gy" attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="1.68s" begin="4.32s;gy.end+4.32s" fill="remove"/>
     </linearGradient>
-    <linearGradient id="glint-b" x1="0" y1="0" x2="1" y2="0">
+    <linearGradient id="glint-b" x1="0" y1="0" x2="1" y2="0" gradientTransform="translate(-1 0)">
       <stop offset="0" stop-color="#2430FF"/><stop offset=".42" stop-color="#2430FF"/><stop offset=".5" stop-color="#8E96FF"/><stop offset=".58" stop-color="#2430FF"/><stop offset="1" stop-color="#2430FF"/>
-      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;-1 0;1 0" keyTimes="0;.72;1" dur="6s" repeatCount="indefinite"/>
+      <animateTransform id="gb" attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="1.68s" begin="4.32s;gb.end+4.32s" fill="remove"/>
     </linearGradient>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14.2 1.5 4.5 13.6h6.1L9 22.5l10.5-12.7h-6.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
     <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></g></symbol>
@@ -86,7 +85,7 @@
   </div>
 </div>
 
-<div class="scroller" id="scroller" tabindex="-1" autofocus>
+<div class="scroller" id="scroller">
 <header class="top">
   <a class="lockup" href="/" aria-label="yeet.win"><span class="lk-y" data-type>yeet</span><svg class="lk-b" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg><span class="lk-w" data-type>win</span></a>
 </header>
@@ -108,6 +107,7 @@
 
     <div class="chat-row">
       <div class="composer mr" aria-label="Things to type in ChatGPT">
+        <span class="ring" aria-hidden="true"><i></i></span>
         <span class="plus" aria-hidden="true">+</span>
         <span class="typed" id="typed" aria-live="off">@yeet me a win</span>
         <span class="send" id="send" aria-hidden="true"><svg><use href="#i-send"/></svg></span>
@@ -215,11 +215,11 @@
   </div>
 </div>
 
-<script src="type-data.js?v=7"></script>
-<script src="ui.js?v=7"></script>
-<script src="wheel.js?v=7"></script>
-<script src="coins.js?v=7"></script>
-<script src="app.js?v=7"></script>
-<script src="marlin.js?v=7"></script>
+<script src="type-data.js?v=8"></script>
+<script src="ui.js?v=8"></script>
+<script src="wheel.js?v=8"></script>
+<script src="coins.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<script src="marlin.js?v=8"></script>
 </body>
 </html>

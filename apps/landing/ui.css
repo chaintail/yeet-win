@@ -1,8 +1,7 @@
 /* YEET shared parts. Colours, type and motion come from tokens.css. */
 *, *::before, *::after { box-sizing: border-box; }
-/* The viewport never scrolls (pinch zoom still works). The ground stays fixed behind and
-   the page scrolls inside .scroller, so the background never moves with the page. */
-html, body { height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+/* The document scrolls (native toolbar collapse, tap-to-top, pinch zoom). The ground is a fixed layer behind it
+   that moves by transform only, so it never repaints with the page. */
 html { -webkit-text-size-adjust: 100%; background: var(--ink-950); }
 body {
   margin: 0;
@@ -12,7 +11,7 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-.scroller { position: fixed; inset: 0; z-index: 1; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; outline: none; }
+.scroller { position: relative; z-index: 1; overflow-x: clip; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
@@ -80,6 +79,15 @@ a { color: inherit; }
 .btn.glint > .fx { filter: drop-shadow(0 0 5px var(--shim)) drop-shadow(0 0 2px var(--shim)); }
 .fx-edge { position: absolute; inset: 0; border-radius: inherit; padding: 3px; overflow: hidden; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .fx-edge b { position: absolute; left: 50%; top: 50%; width: max(300%, 260px); aspect-ratio: 1; background: conic-gradient(from 0deg, transparent 0 74%, var(--shim) 86%, var(--shim) 89%, transparent 97%); transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); opacity: 0; }
+/* the light runs by itself every few seconds: one CSS loop per button (start angle, delay and period set once by ui.js) */
+.btn.zap > .fx { filter: drop-shadow(0 0 5px var(--shim)) drop-shadow(0 0 2px var(--shim)); }
+.btn.zap .fx-edge b { animation: edgeLoop var(--gp, 7s) linear var(--gd, 2s) infinite; }
+@keyframes edgeLoop {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+  4.5% { opacity: 1; }
+  23% { opacity: 1; }
+  30%, 100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--sa, 0deg) + 150deg)); }
+}
 .btn.glint .fx-edge b { animation: edgeRun 2.1s var(--ease-glint) both; }
 @keyframes edgeRun { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--sa, 0deg)); } 15%, 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--sa, 0deg) + 150deg)); } }
 .btn.act { height: 52px; padding: 0 22px; font-size: 1.05rem; }
@@ -124,8 +132,10 @@ a { color: inherit; }
   box-shadow: var(--shadow-card);
   animation: composerGlow var(--dur-breathe) ease-in-out infinite;
 }
-.composer::before { content: ""; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; background: linear-gradient(90deg, rgba(255, 255, 255, .16), var(--yellow), rgba(74, 85, 255, .9), rgba(255, 255, 255, .16), var(--yellow), rgba(74, 85, 255, .9), rgba(255, 255, 255, .16)); background-size: 300% 100%; animation: bgflow 12s linear infinite; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
-@keyframes bgflow { to { background-position: -300% 0; } }
+/* the flowing border: a masked ring; the colour band inside it slides by transform (one period = half its width) */
+.composer .ring { position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; overflow: hidden; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.composer .ring i { position: absolute; left: 0; top: 0; bottom: 0; width: 300%; background: linear-gradient(90deg, rgba(255, 255, 255, .16), var(--yellow), rgba(74, 85, 255, .9), rgba(255, 255, 255, .16), var(--yellow), rgba(74, 85, 255, .9), rgba(255, 255, 255, .16)); animation: ringflow 3s linear infinite; }
+@keyframes ringflow { from { transform: translate3d(-50%, 0, 0); } to { transform: none; } }
 @keyframes composerGlow { 0%, 100% { box-shadow: var(--shadow-card), 0 0 0 0 rgba(255, 224, 58, 0); } 50% { box-shadow: var(--shadow-card), 0 0 34px -8px rgba(255, 224, 58, .3); } }
 .composer .plus { color: var(--muted); font-size: 24px; font-weight: 300; line-height: 1; flex: none; }
 .composer .typed { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 17px; line-height: 28px; transition: opacity .28s ease-in, transform .28s var(--ease-out); }
