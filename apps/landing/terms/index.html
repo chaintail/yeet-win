@@ -32,22 +32,27 @@
 
 <main class="doc">
   <h1>YEET Terms and Conditions</h1>
-  <p class="updated" data-terms-version="2026-11-14">Last updated: November 14, 2026</p>
+  <p class="updated" data-terms-version="2026-11-15">Last updated: November 15, 2026</p>
   <p class="risk-top" id="risk-first"><strong>Meme coin trading is extremely risky. Never trade more than you are willing to lose.</strong></p>
 
   <h2 id="the-short-version">The short version</h2>
   <ol>
     <li>You must be 18 or older, in a place where using YEET is allowed, and you must follow the law.</li>
-    <li>YEET is software. We are not a broker, exchange, adviser or bank, and nothing here is advice.</li>
+    <li>YEET is an interface: software that lets you interact with decentralized protocols, smart contracts and tokens on Base, Solana and NEAR. We are not a broker, exchange, adviser or bank, and nothing here is advice.</li>
     <li>Your wallet is yours. You confirm every trade, and we cannot recover keys, reverse trades or refund losses.</li>
     <li>Meme coins are extremely risky and can go to zero. AI answers can be wrong.</li>
     <li>Rewards have no cash value. XP has no monetary value: it tracks your experience, and your limits rise with it. We can change or end any part of YEET at any time, and our liability is limited.</li>
     <li>YEET is in beta, its code is not audited, and there are zero guarantees. YEET does not control your funds.</li>
+    <li>The protocols and services your trades use are run by others, and YEET does not control them. You must be legally allowed to use them where you live.</li>
   </ol>
   <p class="fine">*winning is not guaranteed.</p>
 
   <h2 id="section-1">1. Who we are and what these terms cover</h2>
   <p>These terms (the “Terms”) are an agreement between you and Chaintail Labs Inc. (“YEET”, “we”, “us”). They cover yeet.win, the YEET app and tools inside ChatGPT, and any related or future features and services (the “Service”). By using the Service, you accept these Terms and our Privacy Policy. If you do not accept them, do not use the Service. Extra terms we show for a feature also apply to it.</p>
+
+  <h2 id="section-1a">1A. YEET is an interface</h2>
+  <p>YEET provides a user interface for interacting with decentralized protocols, smart contracts and tokens. YEET is non-custodial: it does not hold your wallet’s private key.</p>
+  <p>What YEET provides is the interface, the routing of your trade, the submission of transactions you approve (or that an agent you authorize signs), and access limits. We may pay network fees for you, and we operate one solver (section 6A). Everything else your trade depends on, including the NEAR Intents verifier contract, the 1Click API, the NEAR Intents PoA bridge, the Solana, Base and NEAR networks and the tokens themselves, is operated separately by others, and YEET does not control it. Section 9 lists these services.</p>
 
   <h2 id="section-2">2. Eligibility</h2>
   <p>You may use the Service only if:</p>
@@ -58,6 +63,9 @@
     <li>your use is lawful where you are.</li>
   </ul>
   <p>Do not use location masking or intermediaries to get around these rules. We may block any location, person or wallet, and ask for information to check eligibility. The Service being available to you does not mean it is legal for you.</p>
+
+  <h2 id="section-2a">2A. Your responsibility and eligibility</h2>
+  <p>You are responsible for making sure that you are legally allowed to interact with the protocols, smart contracts and tokens you reach through YEET, where you live and wherever you use YEET from. YEET is not available to persons or regions under sanctions. You must not use YEET if sanctions law prohibits us from serving you, including through an agent or intermediary. We may refuse access from some countries or regions. Taxes on your trades and holdings are yours to work out and pay.</p>
 
   <h2 id="section-3">3. What the Service is</h2>
   <p>The Service is a software interface. It may help you find digital assets, request quotes and send transactions you approve from your own wallet. Features may vary.</p>
@@ -72,12 +80,19 @@
   <p>We do not hold your private keys. We cannot access, freeze, recover or move your funds, or recover lost keys or accounts. We cannot reverse, cancel or refund a transaction once sent. Any recovery options depend on your wallet provider, so understand your backup options before you deposit. Losing access can mean losing your assets for good.</p>
 
   <h2 id="section-5a">5A. Who controls your funds and your private key</h2>
-  <p>YEET does not control your funds. Your wallet is a Privy embedded wallet, and it is non-custodial: YEET never holds your private key, and our server holds no key to your wallet and has no way into it. Every trade is approved by you, from your own wallet. Even so, do not deposit large sums.</p>
+  <p>YEET does not control your funds. Your wallet is a Privy embedded wallet, and it is non-custodial. YEET does not hold your wallet’s private key; signing authority depends on your wallet and the agents you authorize (section 5B). Even so, do not deposit large sums.</p>
+  <p>Funds you deposit into the NEAR Intents verifier contract (intents.near), or move through the NEAR Intents PoA bridge, are held by those contracts, not in your embedded wallet. They carry contract, operator and withdrawal risk, and YEET cannot recover them if those contracts or their operators fail.</p>
   <p>You can export your private key at <a href="https://home.privy.io/" target="_blank" rel="noopener">home.privy.io</a>, signed in with the same login you use for YEET. Exporting is an advanced feature: anyone who has your private key controls your funds. Never share it, and keep it somewhere only you can reach.</p>
+
+  <h2 id="section-5b">5B. AI agents</h2>
+  <p>An agent you authorize can sign without asking you again. Approval for your own wallet is not limited to a budget; YEET’s limits apply only to trades sent through YEET; after you revoke, access can last up to 15 minutes. You are responsible for the agents you authorize.</p>
 
   <h2 id="section-6">6. Trades and your responsibility</h2>
   <p>You are solely responsible for every transaction you confirm, including the asset, network, address, amount, permissions and fees. Always review the actual wallet confirmation. A chat request does not guarantee that a trade will happen or any result.</p>
-  <p>Swaps may be routed through NEAR Intents (1Click) and filled by independent third-party solvers. Quotes, prices and timings are estimates, may expire and can move after you confirm. A trade may fail, be delayed, fill in part, fill at a worse price, or be refunded by a solver under its own rules, possibly in a different asset or network. We do not guarantee refund timing or amounts. Network costs may be payable even if a trade fails. Status shown may lag the blockchain. We do not control solvers, blockchains or assets.</p>
+  <p>Swaps may be routed through NEAR Intents (1Click) and filled by solvers. External solvers are independent third parties; one solver is operated by Chaintail Labs Inc. (section 6A). Quotes, prices and timings are estimates, may expire and can move after you confirm. A trade may fail, be delayed, fill in part, fill at a worse price, or be refunded by a solver under its own rules, possibly in a different asset or network. We do not guarantee refund timing or amounts. Network costs may be payable even if a trade fails. Status shown may lag the blockchain. We do not control external solvers, blockchains or assets.</p>
+
+  <h2 id="section-6a">6A. Our own solver</h2>
+  <p>Chaintail Labs Inc. operates a solver that is your counterparty for trades made from a NEAR ledger balance. It takes no margin today. This is a potential conflict of interest.</p>
 
   <h2 id="section-7">7. Risks</h2>
   <p>Meme coins and other digital assets are highly volatile and speculative. They can lose all their value quickly, and you may be unable to sell. Tokens may be illiquid, manipulated, fraudulent or carry harmful permissions. Smart contracts, bridges and networks can fail or be attacked. Digital assets are not bank deposits and have no deposit insurance. Only use money you can afford to lose. You are responsible for your own taxes.</p>
@@ -89,15 +104,32 @@
   <p>YEET charges no fee of its own. Third parties, such as NEAR Intents, blockchain networks and card on-ramp providers, may charge fees or spreads, which may be included in a quote. We may pay some network fees for you, but we do not have to and may stop at any time. If we ever introduce a fee of our own, we will update these terms first, and it will not apply to a transaction you already confirmed.</p>
   <p>Card funding, where offered, is provided by card on-ramp providers under their own terms. They may run identity checks and refuse you. A card payment dispute does not reverse a blockchain transfer.</p>
 
-  <h2 id="section-9">9. Third-party services</h2>
-  <p>The Service relies on independent third parties, including OpenAI (ChatGPT), Privy, a Stripe company, NEAR Intents (1Click) and its solvers, blockchain networks and RPC providers, Cloudflare and card on-ramp providers. Their own terms govern your use of them. We do not control them and are not responsible for their acts or failures. An integration does not make a third party our agent or mean it endorses YEET.</p>
+  <h2 id="section-9">9. Third-party services and protocols</h2>
+  <p>The Service relies on the services and protocols below. Each is operated by someone other than YEET. YEET does not operate or control any of them, their own terms govern your use of them, and we are not responsible for their acts or failures. An integration does not make a third party our agent or mean it endorses YEET.</p>
+  <ul>
+    <li><strong>OpenAI ChatGPT.</strong> The app YEET runs inside. OpenAI runs the chat and the AI answers.</li>
+    <li><strong>Privy, a Stripe company.</strong> Sign-in (Google, Apple or an emailed code), your embedded wallets on Base and Solana, and sending the wallet transactions you approve.</li>
+    <li><strong>NEAR Intents verifier contract (intents.near).</strong> A smart contract on NEAR that holds ledger balances and settles trades made from a NEAR ledger balance.</li>
+    <li><strong>The 1Click API.</strong> Quotes, swaps between chains and tokens, and deposit addresses for adding funds, through the NEAR Intents solver network.</li>
+    <li><strong>The NEAR Intents PoA bridge.</strong> Moves funds between the Solana and Base networks and the NEAR Intents ledger, for deposits and withdrawals.</li>
+    <li><strong>The Omni Bridge (omni.bridge.near).</strong> The bridge some Solana tokens use to move between Solana and the NEAR Intents ledger.</li>
+    <li><strong>Solvers.</strong> Market makers that fill quotes on NEAR Intents. External solvers are independent; the one solver YEET operates is described in section 6A.</li>
+    <li><strong>The Solana, Base and NEAR networks and their RPC providers.</strong> The blockchains your trades settle on, and the providers YEET uses to read them and send transactions, such as the public Solana, Base and NEAR endpoints, FastNEAR and other RPC providers we choose.</li>
+    <li><strong>Market data: Jupiter and GeckoTerminal.</strong> Coin details, prices and market figures shown in YEET.</li>
+    <li><strong>Card funding: Stripe and Coinbase Onramp.</strong> Where offered, paying by card through Privy’s funding flow is provided by Stripe’s crypto onramp or by Coinbase Onramp under their own terms (section 8).</li>
+    <li><strong>Cloudflare.</strong> Our domain names, the network in front of our servers, and the bot check on sign-in pages.</li>
+  </ul>
+  <p>Links to block explorers such as Solscan, Basescan and NearBlocks open third-party sites that YEET does not control.</p>
+
+  <h2 id="section-9a">9A. No affiliation</h2>
+  <p>Integration or listing does not imply sponsorship, endorsement or approval by any protocol or token team. Chaintail Labs Inc. is independent of the companies and foundations that publish these protocols and tokens, and it is not connected to the company or foundation that published the smart contracts behind any protocol you reach through YEET. A coin being listed in YEET is not an endorsement of that coin.</p>
 
   <h2 id="section-10">10. Rewards, leaderboards and referrals</h2>
   <p>XP, daily streaks, the daily wheel, collectible stamps, levels, leaderboard positions and similar features (“Rewards”) are entertainment features only. They have no monetary value, are not property, and carry no redemption right or promise of tokens, allocations or future rewards. They cannot be sold, transferred or exchanged for money or assets unless we expressly say so in writing. We may change, reset, expire or remove any Reward, or its rules, at any time without notice.</p>
   <p>Referral codes, referrals and share images give you no right to any payment, access, allocation or reward unless we expressly confirm it in writing. Any separate promotion has its own rules, and you get no rights beyond them. We may cancel referrals or Rewards we think were gained unfairly.</p>
 
   <h2 id="section-10a">10A. XP has no monetary value</h2>
-  <p>XP has no current value. It only tracks your experience with YEET over the long term. XP is not money, a token or property, and it cannot be sold, redeemed, transferred or exchanged for anything. Your trading limits rise as you earn XP: this protects new users by keeping their first trades small.</p>
+  <p>XP has no current value. It only tracks your experience with YEET over the long term. XP is not money, a token or property, and it cannot be sold, redeemed, transferred or exchanged for anything. Your trading limits rise as you earn XP: this protects new users by keeping their first trades small. Wheel prizes are XP only; XP cannot be redeemed for money or tokens; XP can raise trading limits.</p>
   <p class="fine">*winning is not guaranteed.</p>
 
   <h2 id="section-11">11. Acceptable use</h2>
