@@ -1,7 +1,7 @@
 // The user-signed trade (src/trade-signing.js over the vendored src/vendor/wallet-request.mjs): the machine against a
 // fake server and a fake Privy wallet on a virtual clock, then the card against a fake window.openai and window.YeetSigner.
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, generateKeyPairSync, sign as edSign, verify as edVerify} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {tradeSigningSource, walletRequestSource} from '../index.mjs';
@@ -46,7 +46,7 @@ const statusAnswer = (status, legs) => ({trade_id: TRADE, direction: 'yeet', sta
 // evm_7702: eth_sign7702Authorization answers data.authorization (the request echoed, r, s, y_parity; `echo` overrides
 // fields), eth_signTypedData_v4 answers data.signature; `refuse7702` is thrown by the authorization call only.
 const BATCH_SIG = '0x' + 'ab'.repeat(64) + '1b', AUTH_R = '0x' + '11'.repeat(32), AUTH_S = '0x' + '22'.repeat(32);
-function fakeWallet({session = true, wallets, fail = null, refuse7702 = null, echo = {}} = {}) {
+function fakeWallet({session = true, wallets, fail = null, refuse7702 = null, echo = {}, keys = null} = {}) {
   const calls = [];
   return {
     calls, signedIn: session,
@@ -62,6 +62,8 @@ function fakeWallet({session = true, wallets, fail = null, refuse7702 = null, ec
         return {method: body.method, data: {authorization: {...body.params, r: AUTH_R, s: AUTH_S, y_parity: 1, ...echo}}};
       }
       if (body.method === 'eth_signTypedData_v4') return {method: body.method, data: {signature: BATCH_SIG}};
+      // The wallet's message approval: an ed25519 signature over exactly the bytes it was handed, no prefix.
+      if (body.method === 'signMessage') { const k = keys?.[walletId]; if (!k) throw Error('no key for this wallet'); return {method: 'signMessage', data: {signature: edSign(null, Buffer.from(body.params.message, 'base64'), k).toString('base64'), encoding: 'base64'}}; }
       if (body.method === 'signTransaction') return {method: 'signTransaction', data: {signed_transaction: Buffer.from(`signed by ${walletId} #${calls.length}`).toString('base64'), encoding: 'base64'}};
       return {method: 'eth_signTransaction', data: {signed_transaction: `0x02f8${String(calls.length).padStart(4, '0')}ab`}};
     },
@@ -826,6 +828,108 @@ test('card: the wallet refuses 7702, the card answers `unsupported` and signs ea
       [['execute_trade', null], ['submit_trade_signature', 'unsupported'], ['submit_trade_signature', 0], ['submit_trade_signature', 1], ['submit_trade_signature', 2]]);
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Network fee on its way', 'Network fee on its way', 'Network fee on its way']);
   } finally { await card.close(); }
+});
+
+// ---- The ledger route: kind near_intent, one message for the whole basket, approved with the Solana key ----
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const base58 = (bytes) => { let n = BigInt('0x' + Buffer.from(bytes).toString('hex')), out = ''; while (n > 0n) { out = B58[Number(n % 58n)] + out; n /= 58n; } for (const b of bytes) { if (b !== 0) break; out = '1' + out; } return out; };
+const LEDGER_KEY = generateKeyPairSync('ed25519');
+const LEDGER_PUB = LEDGER_KEY.publicKey.export({format: 'der', type: 'spki'}).subarray(-32);
+const LEDGER_WALLET = base58(LEDGER_PUB), LEDGER_ACCOUNT = LEDGER_PUB.toString('hex');
+const L_USDC = 'nep141:usdc.example.near', L_WIF = 'nep141:wif.example.near', L_BOME = 'nep141:bome.example.near';
+/** A ledger buy of two coins for 6 USDC, as the server states it: the message is exactly gives and receives. */
+function intentRequest(n, expiresAt, change = (x) => x) {
+  const deadline = iso(expiresAt + 60_000);
+  const gives = [{token_id: L_USDC, amount_raw: '6000000'}], receives = [{token_id: L_WIF, min_raw: '6607065'}, {token_id: L_BOME, min_raw: '1721210595'}];
+  const said = change({signer_id: LEDGER_ACCOUNT, verifying_contract: 'intents.near', deadline, nonce: 'bm9uY2U=',
+    intents: [{intent: 'token_diff', diff: {[L_BOME]: '1721210595', [L_USDC]: '-6000000', [L_WIF]: '6607065'}}]});
+  const message = JSON.stringify(said);
+  const sums = [0, 1].map((leg) => ({leg, side: 'buy', asset: 'USDC', amount_raw: '3000000', decimals: 6, to: LEDGER_ACCOUNT}));
+  const {leg: _l, ...summary} = sums[0];
+  return {trade_id: TRADE, leg: 0, attempt_id: attempt(n), kind: 'near_intent', chain: 'sol', wallet: LEDGER_WALLET,
+    payload: {standard: 'raw_ed25519', message, message_base64: Buffer.from(message).toString('base64'), signer_id: LEDGER_ACCOUNT, verifying_contract: 'intents.near', deadline, gives, receives},
+    payload_sha256: attempt(`p${n}`), expires_at: iso(expiresAt), summary, legs: [0, 1], leg_summaries: sums};
+}
+const ledgerWallet = (o = {}) => fakeWallet({wallets: [{address: SOL_WALLET, id: 'w-sol', chain_type: 'solana'}, {address: LEDGER_WALLET, id: 'w-ledger', chain_type: 'solana'}], keys: {'w-ledger': LEDGER_KEY.privateKey}, ...o});
+
+test('near_intent: the request matches the contract, the card accepts the kind, and the message check refuses every misstatement', () => {
+  const now = T0 + 60_000, req = intentRequest(1, now);
+  assert.deepEqual(validate({$ref: '#/$defs/sign_request'}, req), []);
+  assert.deepEqual(validate(contract.tools.execute_trade.outputSchema, executeAnswer(['WIF', 'BOME'], [req])), []);
+  assert.deepEqual(contract.$defs.sign_request.properties.kind.enum, ['solana_tx', 'evm_tx', 'evm_7702', 'near_intent']);
+  assert.match(contract.tools.submit_trade_signature.inputSchema.properties.signed.description, /base64 of the 64-byte signature \(near_intent\)/);
+  for (const [name, bad] of [['extra field', {...req.payload, more: 1}], ['another contract', {...req.payload, verifying_contract: 'other.near'}], ['no gives', {...req.payload, gives: []}],
+    ['six receives', {...req.payload, receives: Array(6).fill(req.payload.receives[0])}], ['short account', {...req.payload, signer_id: 'ab'}], ['another standard', {...req.payload, standard: 'nep413'}]])
+    assert.notDeepEqual(validate({$ref: '#/$defs/near_intent_payload'}, bad), [], name);
+  assert.deepEqual(SIGNING.requestsOf([req], TRADE).map((r) => r.kind), ['near_intent']);
+  assert.deepEqual(SIGNING.requestsOf([{...req, kind: 'near_other'}], TRADE), [], 'an unknown kind is still dropped');
+  assert.equal(wr.checkIntent(req), true);
+  // One wallet call: the message approval over the request's own bytes, on the Solana wallet. Never a transaction.
+  assert.deepEqual(wr.privyRpcBodies(req), [{method: 'signMessage', chain_type: 'solana', params: {message: req.payload.message_base64, encoding: 'base64'}}]);
+  const refused = (r, name) => assert.throws(() => wr.privyRpcBodies(r), (e) => e.code === 'BATCH_REFUSED', name);
+  refused(intentRequest(1, now, (m) => ({...m, intents: [{intent: 'token_diff', diff: {...m.intents[0].diff, [L_USDC]: '-7000000'}}]})), 'gives more than stated');
+  refused(intentRequest(1, now, (m) => ({...m, intents: [{intent: 'token_diff', diff: {...m.intents[0].diff, [L_WIF]: '1'}}]})), 'receives less than stated');
+  refused(intentRequest(1, now, (m) => ({...m, intents: [...m.intents, {intent: 'transfer', receiver_id: 'thief.near', tokens: {[L_USDC]: '1'}}]})), 'a second intent');
+  refused(intentRequest(1, now, (m) => ({...m, signer_id: 'ab'.repeat(32)})), 'another account');
+  refused(intentRequest(1, now, (m) => ({...m, verifying_contract: 'other.near'})), 'another contract');
+  refused({...req, payload: {...req.payload, message_base64: Buffer.from(req.payload.message + ' ').toString('base64')}}, 'bytes that are not the message');
+  refused({...req, wallet: SOL_WALLET}, 'a wallet that does not own the account');
+  refused({...req, leg_summaries: req.leg_summaries.map((s) => ({...s, amount_raw: '1'}))}, 'leg amounts that do not add up');
+});
+
+test('near_intent: one message approval for the whole basket, the bytes unchanged, the 64-byte signature submitted once, settles to done', async () => {
+  const wallet = ledgerWallet(), submits = []; let req = null;
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [req = intentRequest(1, T0 + t + 60_000)]),
+    submit_trade_signature: (a) => { submits.push(a); return submitAnswer('signing', [['WIF', 'signing'], ['BOME', 'signing']]); },
+    trade_status: (() => { const seq = ['submitted', 'settling', 'success']; return () => statusAnswer(seq.length > 1 ? seq.shift() : seq[0], [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]); })(),
+  }, {signer: wallet});
+  const out = await h.run.run(ARGS);
+  assert.equal(out.kind, 'done');
+  assert.deepEqual(h.phases(), ['preparing', 'signing', 'sending', 'done']);
+  const rpcs = wallet.calls.filter((c) => c.body);
+  assert.equal(rpcs.length, 1, 'one approval for both coins');
+  assert.equal(rpcs[0].walletId, 'w-ledger', 'the wallet whose address equals `wallet`');
+  assert.deepEqual(rpcs[0].body, {method: 'signMessage', chain_type: 'solana', params: {message: req.payload.message_base64, encoding: 'base64'}});
+  assert.equal(Buffer.from(rpcs[0].body.params.message, 'base64').toString('utf8'), req.payload.message, 'the wallet is handed the message bytes, unchanged');
+  assert.ok(!wallet.calls.some((c) => c.body && /transaction|send/i.test(c.body.method)), 'a message approval only: no transaction, nothing sent by the wallet');
+  // Result shape: one submit for the request's anchor leg, `signed` the base64 of 64 bytes, valid for the contract.
+  assert.equal(submits.length, 1);
+  assert.deepEqual(Object.keys(submits[0]).sort(), ['attempt_id', 'leg', 'signed', 'trade_id']);
+  assert.deepEqual([submits[0].trade_id, submits[0].leg, submits[0].attempt_id], [TRADE, 0, attempt(1)]);
+  assert.match(submits[0].signed, /^[A-Za-z0-9+/]{86}==$/);
+  assert.deepEqual(validate(contract.tools.submit_trade_signature.inputSchema, submits[0]), []);
+  const sig = Buffer.from(submits[0].signed, 'base64');
+  assert.equal(sig.length, 64);
+  assert.ok(edVerify(null, Buffer.from(req.payload.message, 'utf8'), LEDGER_KEY.publicKey, sig), 'a raw ed25519 signature of the wallet key over exactly the message bytes');
+  assert.deepEqual(h.updates.find((u) => u.step === 'wallet').legs, [0, 1], 'both rows move together');
+  assert.deepEqual(h.names().filter((n) => n !== 'trade_status'), ['execute_trade', 'submit_trade_signature']);
+});
+
+test('near_intent: a message that is not the stated exchange is never shown to the wallet; a wrong wallet approves nothing', async () => {
+  const wallet = ledgerWallet(), submits = [];
+  const h = harness({
+    execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [intentRequest(1, T0 + t + 60_000, (m) => ({...m, intents: [{intent: 'token_diff', diff: {...m.intents[0].diff, [L_USDC]: '-60000000'}}]}))]),
+    submit_trade_signature: (a) => { submits.push(a); return submitAnswer('signing', []); }, trade_status: () => null,
+  }, {signer: wallet});
+  const out = await h.run.run(ARGS);
+  assert.deepEqual([out.kind, out.reason], ['failed', 'not_sent']);
+  assert.deepEqual(wallet.calls.filter((c) => c.body), [], 'no wallet call');
+  assert.deepEqual(submits, []); assert.deepEqual(h.opened, [], 'and no hand-off to the page');
+  assert.deepEqual(h.run.state().send, {0: 'not_sent', 1: 'not_sent'}); assert.equal(h.run.state().error, 'BATCH_REFUSED');
+  const other = fakeWallet(), h2 = harness({execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [intentRequest(1, T0 + t + 60_000)]), submit_trade_signature: () => { throw Error('never'); }, trade_status: () => null}, {signer: other});
+  const out2 = await h2.run.run(ARGS);
+  assert.deepEqual([out2.kind, out2.reason], ['failed', 'wallet']); assert.deepEqual(other.calls.filter((c) => c.body), []);
+});
+
+test('near_intent: an answer that is not a 64-byte signature is never submitted', async () => {
+  const wallet = ledgerWallet(); const rpc = wallet.rpc.bind(wallet);
+  wallet.rpc = async (id, body) => { await rpc(id, body); return {method: 'signMessage', data: {signature: Buffer.alloc(40).toString('base64')}}; };
+  const submits = [];
+  const h = harness({execute_trade: (_a, t) => executeAnswer(['WIF', 'BOME'], [intentRequest(1, T0 + t + 60_000)]), submit_trade_signature: (a) => { submits.push(a); return submitAnswer('signing', []); },
+    trade_status: () => statusAnswer('failed', [['WIF', 'FAILED'], ['BOME', 'FAILED']])}, {signer: wallet});
+  await h.run.run(ARGS);
+  assert.deepEqual(submits, []);
 });
 
 test('card copy: no stress on tapping, the risk line stays', () => {

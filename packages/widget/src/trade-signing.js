@@ -20,6 +20,10 @@
 // A Base basket (kind evm_7702) is one request too: the wallet signs the 7702 authorization when asked (`part`
 // authorize), then the Calibur batch (`part` batch), and the card submits both as one `signed`. When the wallet refuses
 // the 7702 method the card submits `unsupported` once and signs the per-leg evm_tx requests the answer carries.
+// A ledger trade (kind near_intent) is one request for the whole basket and no transaction: the wallet approves the
+// request's exact message bytes (privyRpcBodies answers the one `signMessage` body, after checkIntent found the message
+// to be exactly the stated exchange), and `signed` is the base64 of the 64-byte signature. A message that is not the
+// stated exchange is refused before any wallet call (BATCH_REFUSED): its legs read not sent.
 const POLL_MS=5000,PAGE_POLL_MS=3000,POLL_FOR_MS=1800000,PAGE_FOR_MS=900000,SKEW_MS=1500;
 const END={success:'done',partial:'done',refunded:'failed',failed:'failed'};
 const OUT=new Set(['failed','not_sent']);
@@ -27,7 +31,7 @@ const OUT=new Set(['failed','not_sent']);
 const SENT=new Set(['signing','awaiting_gas','sent']);
 const HEX64=/^[0-9a-f]{64}$/;
 const sameAddress=(req,a)=>typeof a==='string'&&typeof req.wallet==='string'&&(req.chain==='base'||req.kind==='evm_tx'?a.toLowerCase()===req.wallet.toLowerCase():a===req.wallet);
-const KINDS=new Set(['solana_tx','evm_tx','evm_7702']);
+const KINDS=new Set(['solana_tx','evm_tx','evm_7702','near_intent']);
 // Refusals the card answers with one re-sign: the request ran out, or the 7702 authorization nonce went stale.
 const RESIGN=new Set(['SIGN_EXPIRED','AUTH_NONCE_STALE']);
 /** Every leg one request pays: `legs` (one Solana transaction for several coins), else just its own leg. */
