@@ -271,6 +271,7 @@ npm install
 | router tests (94) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
 | widget tests (262) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | SDK tests (93) | The generated schemas match `contracts/yeet-tools.json`, every card fixture validates against them, the error model, the MCP client against a local stand-in server |
+| tx-guard tests (32) | The checks that run before anything is signed: a Solana leg or basket with an extra instruction, another program, another recipient, amount, mint or signer, or a fee over the cap is refused; signatures cover the unchanged message; a Base batch must equal the one rebuilt from the stored legs; a deposit set must pay and refund to the person's own account; slippage stays in 50..300 bps. See `packages/tx-guard/README.md` |
 | typecheck | The router and the SDK compile under `tsc`; the card sources parse |
 | `npm run replay:example` | Prints `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | contract counts | `contracts/yeet-tools.json` has 23 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
@@ -442,6 +443,7 @@ yeet-win/
 │   ├── ledger/          yeet-ledger: the client side of the NEAR Intents ledger route, its CLI
 │   ├── router/          NEAR Intents trade router, the yeet-router CLI, the coin catalogue
 │   ├── sdk/             yeet-sdk: typed schemas, error model and MCP client for the server (MIT)
+│   ├── tx-guard/        the checks a prepared transaction passes before it is signed
 │   └── widget/          the in-chat cards, the Privy signer source, fixtures, previews, tests
 └── scripts/verify.mjs   npm run verify
 ```
@@ -457,6 +459,7 @@ yeet-win/
 | `packages/ledger` | `yeet-ledger`: balances inside `intents.near`, permanent deposit addresses, signed `token_diff` buys and sells, quote, status, withdraw to Solana, and its CLI. See `packages/ledger/README.md` |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
 | `packages/sdk` | `yeet-sdk` (MIT): Zod schemas and types generated from the tool contract (`src/generated.ts`), the typed error model (`src/errors.ts`), the MCP client `createYeetClient`, tests against a local stand-in server. See `packages/sdk/README.md` |
+| `packages/tx-guard` | The pre-signing checks (`folio-tx-guard`): a strict Solana wire reader (`src/solana-wire.mjs`), the sponsored leg and basket guard (`src/solana-guard.mjs`), Ed25519 signature checks (`src/solana-signatures.mjs`), the Base 7702 batch check (`src/evm-batch.mjs`), the 1Click deposit request and slippage checks (`src/intent-request.mjs`), tests and a runnable example. Its own LICENSE |
 | `contracts` | `yeet-tools.json`, the tool contract (23 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
