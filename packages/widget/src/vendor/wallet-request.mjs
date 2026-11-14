@@ -2,8 +2,8 @@
 // the Privy browser SDK (fallback: the first-party sign page). This module is the card-builder contract: a pure,
 // dependency-free mapping from one `sign_request` (execute_trade / submit_trade_signature output) to the exact Privy
 // wallet call, and from the wallet's answer to the `signed` argument of submit_trade_signature. The card may import
-// it or copy it verbatim. Reference: ~/code/yeet-asset-lab server/signlab/src/main.js (tab B: js-sdk-core wallet
-// RPC `eth_signTransaction`, answer `data.signed_transaction`; tab C: the same call on the first-party page).
+// it or copy it verbatim. The calls are Privy's wallet RPC as the browser SDK sends it (`eth_signTransaction`, answer
+// `data.signed_transaction`), in the card and the same call on the first-party page.
 //
 // Solana (kind "solana_tx"): the wallet signs payload.transaction_base64 as signer 1 and leaves the fee-payer slot
 // (signer 0) zero. Privy wallet RPC body: {method: "signTransaction", chain_type: "solana",
@@ -31,7 +31,7 @@
 // leg_summaries list, so a server that misstates the batch is refused here. The literal `unsupported` is the card's
 // answer when the wallet refuses the 7702 method; the server then answers per-leg evm_tx requests.
 //
-// Ledger route (kind "near_intent", docs/LEDGER-ROUTE.md): the whole trade is ONE message for the NEAR Intents ledger,
+// Ledger route (kind "near_intent", docs/near-intents.md, "The ledger route"): the whole trade is ONE message for the NEAR Intents ledger,
 // approved with the person's Solana key and never a transaction: nothing is sent by the wallet and no network fee
 // exists. payload.message is the exact text (a `token_diff`: what the person gives, the least they receive);
 // payload.gives and payload.receives restate it. checkIntent(req) runs before the wallet is asked: the text must be
