@@ -273,8 +273,8 @@ npm install
 | Command | What you should see |
 |---|---|
 | `npm install` | `audited 70 packages`, `found 0 vulnerabilities` |
-| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  45 passed, 0 warned, 0 failed, 0 skipped` |
-| `npm run verify -- --offline` | The 23 checks that need no network, the other 22 skipped: `verify: PASS  23 passed, 0 warned, 0 failed, 22 skipped` |
+| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  48 passed, 0 warned, 0 failed, 0 skipped` |
+| `npm run verify -- --offline` | The 26 checks that need no network, the other 22 skipped: `verify: PASS  26 passed, 0 warned, 0 failed, 22 skipped` |
 | `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 589 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
@@ -299,6 +299,8 @@ npm install
 | `npm run replay:example` | Prints `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | contract counts | `contracts/yeet-tools.json` has 23 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
 | licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
+| licences, ledger and tx-guard | `packages/ledger/package.json` is `yeet-ledger` (CLI `yeet-ledger`) under the repo licence; `packages/tx-guard` is `folio-tx-guard` under its own all-rights-reserved `LICENSE` |
+| docs links | Every relative link in the tracked `.md` files points at a file or folder that exists |
 | build, card sizes (11 lines) | The router, the SDK, the ledger and the cards build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
 | `npm run cards` | It renders 73 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
@@ -321,6 +323,7 @@ npm install
 | 1Click quote (live) | A dry 1Click quote for 5 USDC (Solana) into WIF |
 | `npm run quote` (live) | The CLI's dry quote returns plan `yeet_6d597398985d0c7e72d0a06c` and creates no deposit address |
 | catalogue (live) | Every coin in `packages/router/src/catalog.json` is still listed by 1Click `/tokens` with the same asset id and decimals; WARN on drift |
+| README and judging totals | The test badge, both `npm test` rows, the test count in each row of this table, the two `npm run verify` result lines and the counts in `docs/judging.md` equal the suite counts and the number of checks in `scripts/verify.mjs` |
 
 Live checks read public endpoints only, with no key: `chatgpt.yeet.win`, `yeet.win`, `1click.chaindefuser.com`, `api.mainnet-beta.solana.com`, `mainnet.base.org`, and for NEAR the archival nodes `archival-rpc.mainnet.fastnear.com` then `archival-rpc.mainnet.near.org` (15 s timeout, one retry each). The transaction hashes, wallets, amounts and deposit addresses are read from the files in `docs/receipts`, not written into the script.
 

@@ -27,6 +27,16 @@ const README_TIERS = [['Noob', 0, 25, 100], ['Winner', 69, 100, 420], ['VIP', 10
 const README_PLAN_ID = 'yeet_6d597398985d0c7e72d0a06c';
 const README_CARDS = 11;
 const README_PREVIEWS = 73;
+// The test suites `npm test` runs, in its order, with the counts README.md and docs/judging.md give for them.
+// [README name, verify label, npm args, passed, live tests skipped, README check-table row]
+const SUITES = [
+  ['contract', 'contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract'], 12, 0, 'contract tests'],
+  ['ledger', 'ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95, 0, 'ledger tests'],
+  ['router', 'router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95, 3, 'router tests'],
+  ['server SDK', 'SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93, 2, 'SDK tests'],
+  ['tx-guard', 'tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32, 0, 'tx-guard tests'],
+  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262, 0, 'widget tests'],
+];
 let serverPin;
 
 function report(status, name, detail = '') {
@@ -215,12 +225,7 @@ function randomSolanaAddress() {
 console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, node ${process.version}`);
 
 // (a) tests and typecheck
-npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract'], 12);
-npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95);
-npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
-npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
-npmCheck('ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95);
-npmCheck('tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32);
+for (const [, label, args, passed] of SUITES) npmCheck(label, args, passed);
 npmCheck('typecheck: router, SDK, ledger (tsc) and widget sources', ['run', 'typecheck']);
 
 // Offline commands whose output the README quotes
@@ -254,6 +259,33 @@ function npmOutput(args) {
   const ok = pkg.name === 'yeet-sdk' && pkg.license === 'MIT' && licence.startsWith('MIT License') && licence.includes('Chaintail Labs Inc.') && rootLicence.includes('All rights reserved');
   report(ok ? 'PASS' : 'FAIL', 'licences: packages/sdk is yeet-sdk under MIT, the rest of the repo all rights reserved', `${pkg.name}, ${pkg.license}`);
 }
+{
+  const ledger = readJson('packages/ledger/package.json');
+  const guard = readJson('packages/tx-guard/package.json');
+  let guardLicence = '';
+  try { guardLicence = readFileSync(new URL('packages/tx-guard/LICENSE', root), 'utf8'); } catch {}
+  const ok = ledger.name === 'yeet-ledger' && ledger.bin?.['yeet-ledger'] && ledger.license === 'SEE LICENSE IN LICENSE' && !ledger.license.includes('MIT')
+    && guard.name === 'folio-tx-guard' && guardLicence.includes('All rights reserved') && !/^MIT License/.test(guardLicence);
+  report(ok ? 'PASS' : 'FAIL', 'licences: packages/ledger is yeet-ledger under the repo licence, packages/tx-guard is folio-tx-guard under its own all-rights-reserved LICENSE', `${ledger.name}, ${guard.name}`);
+}
+{
+  // Every relative link in a tracked .md file points at a file or folder that exists (code and HTML comments skipped).
+  const files = spawnSync('git', ['ls-files', '*.md'], {cwd: root, encoding: 'utf8'}).stdout.split('\n').filter(Boolean);
+  const broken = [];
+  let links = 0;
+  for (const f of files) {
+    const text = readFileSync(new URL(f, root), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+    const targets = [...text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g), ...text.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+    for (const t of targets) {
+      if (/^(?:[a-z][a-z0-9+.-]*:|#|\/\/)/i.test(t)) continue;
+      const path = decodeURIComponent(t.split('#')[0].split('?')[0]);
+      if (!path) continue;
+      links++;
+      try { statSync(new URL(path, new URL(f, root))); } catch { broken.push(`${f}: ${t}`); }
+    }
+  }
+  report(broken.length ? 'FAIL' : 'PASS', 'docs: every relative link in the tracked .md files resolves', broken.length ? broken.slice(0, 5).join(', ') : `${links} links in ${files.length} files`);
+}
 
 // (b) build, then every card template under 300 KB
 if (npmCheck('build: router, SDK, ledger and cards', ['run', 'build'])) {
@@ -278,6 +310,8 @@ if (npmCheck('build: router, SDK, ledger and cards', ['run', 'build'])) {
 } else {
   report('SKIP', 'card template sizes', 'build failed');
 }
+
+const offlineChecks = Object.values(results).reduce((a, b) => a + b, 0) + 1; // + the README totals check below
 
 // (c) live, read only
 const live = [
@@ -557,6 +591,28 @@ live.push(['catalogue: every coin still listed by 1Click /tokens with the same a
 for (const [name, fn] of live) {
   if (offline) report('SKIP', name, '--offline');
   else await check(name, fn);
+}
+
+{
+  // The totals README.md and docs/judging.md give: tests per suite, all tests, and the checks of this script.
+  const readme = readFileSync(new URL('README.md', root), 'utf8');
+  const judging = readFileSync(new URL('docs/judging.md', root), 'utf8');
+  const total = SUITES.reduce((a, x) => a + x[3], 0);
+  const checks = offlineChecks + live.length;
+  const phrase = SUITES.map(([n, , , p, sk]) => `the ${n} suite (${sk ? `${p} passed, ${sk} live tests skipped` : `${p} tests`})`);
+  const npmTest = `${phrase.slice(0, -1).join(', ')} and ${phrase.at(-1)}: ${total} passed`.replace(/^the/, 'The');
+  const want = [
+    [readme, `${total} tests passing`],
+    [readme, `| \`npm test\` | ${npmTest} |`],
+    [readme, `verify: PASS  ${checks} passed, 0 warned, 0 failed, 0 skipped`],
+    [readme, `The ${offlineChecks} checks that need no network, the other ${live.length} skipped: \`verify: PASS  ${offlineChecks} passed, 0 warned, 0 failed, ${live.length} skipped\``],
+    ...SUITES.map((x) => [readme, `| ${x[5]} (${x[3]}) |`]),
+    [judging, `\`npm run verify\` (${checks} checks), \`npm test\` (${SUITES.length} suites: ${SUITES.slice(0, -1).map((x) => x[3]).join(', ')} and ${SUITES.at(-1)[3]} tests, ${total} passed)`],
+  ];
+  const missing = want.filter(([text, w]) => !text.includes(w)).map(([text, w]) => `${text === readme ? 'README' : 'judging'} lacks "${w.slice(0, 90)}"`);
+  const twice = readme.split(`| \`npm test\` | ${npmTest} |`).length - 1;
+  if (twice !== 2) missing.push(`README has the npm test row ${twice} times, expected 2`);
+  report(missing.length ? 'FAIL' : 'PASS', `README and judging totals: ${total} tests in ${SUITES.length} suites, ${checks} verify checks (${offlineChecks} offline)`, missing.length ? missing.slice(0, 3).join('; ') : 'badge, npm test rows, check table, verify lines');
 }
 
 const ok = results.FAIL === 0;
