@@ -32,7 +32,7 @@ test('contract: the daily wheel and the lucky wheel are separate cards and tools
   assert.equal(t.lucky_wheel.card, 'lucky'); assert.equal(t.lucky_spin.card, 'lucky');
   assert.notEqual(cards.wheel.uri, cards.lucky.uri);
   assert.match(t.yeet_checkin.description, /daily check-in/); assert.doesNotMatch(t.yeet_checkin.description + t.daily_spin.description + cards.wheel.description, /lucky/i);
-  assert.match(t.lucky_wheel.description, /a trading offer on its own card/);
+  assert.match(t.lucky_wheel.description, /lucky wheel card/);
   assert.doesNotMatch(cards.lucky.description + t.lucky_spin.description, /daily|check-in|streak|stamp/i);
   assert.equal(t.yeet_checkin.visible, true); assert.equal(t.daily_spin.visible, false); assert.equal(t.lucky_spin.visible, false);
 });

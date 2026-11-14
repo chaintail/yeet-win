@@ -4,7 +4,7 @@ import { z } from "zod";
 import { unique } from "./runtime.js";
 
 /** sha256 of the contracts/yeet-tools.json this file was generated from. */
-export const CONTRACT_SHA256 = "c30be33ca6b5ba0b40490c47ca218cdd00f1e304a3052e8ae779ffff39a97cc9";
+export const CONTRACT_SHA256 = "7b5be2dde17479bee61b3ebfb74119a246b352093411420ddc19a021ff8ad405";
 export const CONTRACT_VERSION = "1.0.0";
 /** The tool list the server advertises (`x-yeet-app.tools_version`) and the hash of its shape. */
 export const TOOLS_VERSION = "tools-7";

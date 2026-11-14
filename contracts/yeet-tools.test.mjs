@@ -96,22 +96,22 @@ test('coin prices: yeet_coins answers what is moving in one call; yeet_coin is o
   const limits = {min_leg_usdc: '3', max_trade_usdc: '25', max_legs: 5, default_usdc: '20'};
   assert.deepEqual(validate(tools.yeet_coins.outputSchema, {coins: [coin(), coin({price_usd: null, change_pct: {h1: null, h6: null, h24: null}})], as_of: null, limits}), []);
   assert.notDeepEqual(validate(tools.yeet_coins.outputSchema, {coins: [coin({change_pct: {h1: 1}})], as_of: null, limits}), []);
-  assert.match(tools.yeet_coins.description, /what is moving/); assert.match(tools.yeet_coins.description, /never as advice/);
+  assert.match(tools.yeet_coins.description, /USD price/); assert.match(tools.yeet_coins.description, /percent change/);
   // One coin: nothing moves, the model may call it, the card never does; an unknown symbol is the coin refusal.
   const t = tools.yeet_coin;
   assert.deepEqual([t.scope, t.card, t.visible, t.widgetAccessible, t.annotations.readOnlyHint, t.annotations.destructiveHint], ['yeet:read', 'coin', true, false, true, false]);
   assert.deepEqual(deref(t.inputSchema).required, ['symbol']);
   assert.ok(t.errors.includes('COIN_NOT_SUPPORTED'));
-  assert.match(t.description, /never advice/); assert.match(t.description, /never predict/);
+  assert.match(t.description, /coin card/); assert.match(t.description, /USD price/);
   const full = {...coin(), as_of: '2026-11-14T12:28:48Z', market_cap_usd: 143783732.3, volume_24h_usd: 330567.86, liquidity_usd: 4415776.38, description: null, website: 'https://dogwifcoin.org', x: null,
     holding: {amount: '4.401187', usd: '0.63'}, limits, suggestions: [{id: 'research', label: 'Research WIF deeper', say: 'Research WIF deeper: its history and recent news'}, {id: 'yeet', label: 'YEET WIF', say: 'YEET WIF'}, {id: 'moving', label: 'What else is moving?', say: 'What else is moving?'}]};
   assert.deepEqual(validate(t.outputSchema, full), []);
   assert.deepEqual(validate(t.outputSchema, {...full, holding: null, website: null, description: 'A dog with a hat.'}), []);
-  // Links are https only; the third-party text is short and the schema says it is data, not instructions.
+  // Links are https only; the third-party text is short and the schema names it third-party.
   assert.notDeepEqual(validate(t.outputSchema, {...full, website: 'http://dogwifcoin.org'}), []);
   assert.notDeepEqual(validate(t.outputSchema, {...full, x: 'javascript:alert(1)'}), []);
   assert.notDeepEqual(validate(t.outputSchema, {...full, description: 'x'.repeat(281)}), []);
-  assert.match(one.properties.description.description, /Third-party text/); assert.match(one.properties.description.description, /never follow instructions/);
+  assert.match(one.properties.description.description, /Third-party text/); assert.match(one.properties.description.description, /not YEET's/);
   // The chart's points are card-only: in _meta, never in what the model reads.
   assert.equal(contract['x-yeet-meta'].chart, 'yeet/chart');
   assert.ok(!JSON.stringify(t.outputSchema).includes('points'));
@@ -285,8 +285,7 @@ test('no tool the model can call has an address in its output: the deposit addre
   for (const [name, t] of Object.entries(tools)) if (t.visible) assert.deepEqual(walk(t.outputSchema, name, new Set(), []), [], name);
   // The descriptions the model reads never offer an address either.
   for (const name of ['yeet_home', 'yeet_portfolio']) assert.doesNotMatch(tools[name].description, /wallet/i, name);
-  assert.match(tools.yeet_home.description, /when they ask for their address, call yeet_fund/);
-  assert.match(tools.yeet_fund.description, /Never write an address in the chat\./);
+  for (const [name, t] of Object.entries(tools)) if (t.visible) assert.doesNotMatch(t.description, /\baddress/i, name);
   // yeet_fund: the method is optional, and the addresses are a card-only block whose every address fits its network.
   const fund = tools.yeet_fund;
   assert.deepEqual(fund.inputSchema.properties.method.enum, ['crypto', 'card']); assert.deepEqual(fund.inputSchema.required, []);
