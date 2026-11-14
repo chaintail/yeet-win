@@ -198,8 +198,8 @@ test('the vendored QR module is the connector file, byte for byte, and draws the
 });
 
 // ---- A deposit the server follows (result `watch`): the stages under the address, the ways this account can use. ----
-const TRACK_SOL = '9hT4mQ2xYbV7cK5nJ8sD3gA6eU1oZzKxWnBr4LpRf2Ne', ALL = ['waiting', 'found', 'preparing', 'ready'];
-const tracked = (usdc, watch, more = {}) => { const r = fixture('fund-track').result; Object.assign(r.structuredContent, {usdc, watch}, more); return r; };
+const TRACK_SOL = '9hT4mQ2xYbV7cK5nJ8sD3gA6eU1oZzKxWnBr4LpRf2Ne', ALL = ['waiting', 'found', 'preparing', 'ready'], THREE = ['waiting', 'detected', 'ready'];
+const tracked = (usdc, watch, more = {}) => { const r = fixture('fund-track').result; delete r.structuredContent.min_deposit_usdc; Object.assign(r.structuredContent, {usdc, watch}, more); return r; };
 const steps = (card) => card.$$('[data-k=steps] .row').map((r) => [r.querySelector('.tk').textContent, r.dataset.state]);
 // What a card with a followed deposit never says: the approval of a trade, "wallet", an end date, other networks.
 const NEVER_TRACKED = /\bsign|wallet|expire|Base|Ethereum|NEAR|lost/i;
@@ -213,10 +213,13 @@ test('the followed-deposit fixtures match the contract: stages and ways on the a
     assert.deepEqual(r._meta['yeet/deposit'].networks, [{network: 'solana', address: TRACK_SOL}]);
     assert.deepEqual(r.structuredContent.methods, ['crypto']); assert.equal(r.structuredContent.fund_url, undefined);
   }
-  for (const ok of [{steps: ['waiting', 'ready'], stage: 'waiting'}, {steps: ALL, stage: 'other_coin', coin: 'SOL'}, {steps: ALL, stage: 'ready', arrived_usdc: '1.5'}]) assert.deepEqual(validate(watch, ok), [], JSON.stringify(ok));
+  for (const ok of [{steps: ['waiting', 'ready'], stage: 'waiting'}, {steps: ALL, stage: 'other_coin', coin: 'SOL'}, {steps: ALL, stage: 'ready', arrived_usdc: '1.5'}, {steps: THREE, stage: 'detected'},
+    {steps: THREE, stage: 'detected', detected_usdc: '5', detected_tx: '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW'}, {steps: THREE, stage: 'detected', detected_tx: '0x' + 'ab'.repeat(32)}]) assert.deepEqual(validate(watch, ok), [], JSON.stringify(ok));
   for (const bad of [{steps: ['waiting'], stage: 'waiting'}, {steps: ALL}, {steps: ALL, stage: 'swapping'}, {steps: ALL, stage: 'waiting', address: TRACK_SOL},
-    {steps: ALL, stage: 'other_coin', coin: TRACK_SOL}, {steps: ['waiting', 'waiting'], stage: 'waiting'}]) assert.notDeepEqual(validate(watch, bad), [], JSON.stringify(bad));
+    {steps: ALL, stage: 'other_coin', coin: TRACK_SOL}, {steps: ['waiting', 'waiting'], stage: 'waiting'},
+    {steps: THREE, stage: 'detected', detected_tx: TRACK_SOL}, {steps: THREE, stage: 'detected', detected_tx: '0x' + 'ab'.repeat(20)}]) assert.notDeepEqual(validate(watch, bad), [], JSON.stringify(bad));
   for (const m of [[], ['crypto'], ['card'], ['crypto', 'card']]) assert.deepEqual(validate(out, {usdc: '1', presets: ['10'], methods: m}), []);
+  assert.deepEqual(validate(out, {usdc: '1', presets: ['10'], min_deposit_usdc: '5'}), []); assert.notDeepEqual(validate(out, {usdc: '1', presets: ['10'], min_deposit_usdc: 5}), []);
   for (const m of [['bank'], ['crypto', 'crypto']]) assert.notDeepEqual(validate(out, {usdc: '1', presets: ['10'], methods: m}), []);
 });
 
@@ -265,10 +268,49 @@ test('only the stages the server lists are drawn: two when it can see no more th
   try { assert.equal(odd.$('[data-k=steps]'), null); assert.equal(address(odd), TRACK_SOL); } finally { await odd.close(); }
 });
 
+for (const bridge of ['apps', 'openai']) {
+  test(`${bridge}: three steps when the server sees the deposit on its network: waiting, detected (with the amount), ready`, async () => {
+    let next = tracked('3.2', {steps: THREE, stage: 'waiting'}, {min_deposit_usdc: '5'});
+    const card = await mount('fund', {bridge, initial: fixture('fund-track').result, tools: {yeet_fund: () => next}});
+    try {
+      assert.equal(line(card), 'Send at least 5 USDC on Solana to this address. YEET trades from USDC.');
+      assert.doesNotMatch(card.text(), NEVER_TRACKED);
+      assert.deepEqual(steps(card), [['Waiting for your deposit', 'now'], ['Detected', 'todo'], ['Ready', 'todo']]);
+      next = tracked('3.2', {steps: THREE, stage: 'detected', detected_usdc: '5', detected_tx: '0x' + 'ab'.repeat(32)}, {min_deposit_usdc: '5'}); await card.fire(10000);
+      assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'now', 'todo']);
+      assert.equal(card.$('[data-k=steps] .row[data-step=detected] .stat').textContent, '$5.00 USDC');
+      assert.match(card.text(), /Deposit detected\. It will be ready to trade shortly\./);
+      assert.deepEqual(card.reports().said, [], 'nothing is reported before the USDC is in the account');
+      assert.ok(card.pendingDelays().includes(10000), 'it keeps reading');
+      // the amount is not always known: the row then says Now
+      next = tracked('3.2', {steps: THREE, stage: 'detected'}); await card.fire(10000);
+      assert.equal(card.$('[data-k=steps] .row[data-step=detected] .stat').textContent, 'Now');
+      next = tracked('8.2', {steps: THREE, stage: 'ready', arrived_usdc: '5'}); await card.fire(10000);
+      assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'done', 'done']);
+      assert.equal(card.$('[data-role=arrived]').textContent, '$5.00 arrived. You’re ready to YEET.');
+      assert.doesNotMatch(card.text(), /Deposit detected/);
+      assert.deepEqual(card.reports().said, ['YEET card: $5.00 of USDC arrived in their YEET account. They now have $8.20 to YEET with.']);
+    } finally { await card.close(); }
+  });
+}
+
+test('the minimum line names the chosen network and never warns; without a minimum the line is as before', async () => {
+  const two = fixture('fund-track').result; two._meta['yeet/deposit'].networks.push({network: 'base', address: '0x' + '1a'.repeat(20)});
+  const card = await mount('fund', {bridge: 'openai', initial: two, tools: {yeet_fund: () => two}});
+  try {
+    assert.equal(line(card), 'Send at least 5 USDC on Solana to this address. YEET trades from USDC.');
+    await card.click(card.$('.tabs button[data-network=base]'));
+    assert.equal(line(card), 'Send at least 5 USDC on Base to this address. YEET trades from USDC.');
+    assert.doesNotMatch(card.text(), /lost|refus|too small|won’t|will not/i);
+  } finally { await card.close(); }
+  const none = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: THREE, stage: 'waiting'}, {min_deposit_usdc: '0'})});
+  try { assert.equal(line(none), 'Send USDC on Solana only. YEET trades from USDC.'); } finally { await none.close(); }
+});
+
 test('a card opened on a deposit that is already ready says so, reads no more and reports nothing by itself', async () => {
   const card = await mount('fund', {bridge: 'openai', initial: fixture('fund-track-ready').result, tools: {yeet_fund: () => fixture('fund-track-ready').result}});
   try {
-    assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'done', 'done', 'done']);
+    assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'done', 'done']);
     assert.equal(card.$('[data-role=arrived]').textContent, 'Your USDC is here. You’re ready to YEET.');
     assert.deepEqual(card.pendingDelays().filter((ms) => ms === 10000), []); assert.deepEqual(card.reports().said, []);
   } finally { await card.close(); }
