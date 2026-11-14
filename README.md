@@ -24,7 +24,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="461 tests passing" src="https://img.shields.io/badge/461_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="588 tests passing" src="https://img.shields.io/badge/588_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -189,6 +189,28 @@ Every response is validated with zod, 5xx and timeouts are retried once, and eve
 
 The hosted server reports at [`/version`](https://chatgpt.yeet.win/version) the commit of this repo its router was built from (`yeet_win_commit`). The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
 
+### Our solver
+
+Trades from a NEAR ledger balance settle against a solver we wrote and run ourselves. Today it is deliberately simple: it holds only USDC, buys each coin just in time through 1Click, and settles with the trader in one atomic step on the NEAR Intents verifier, with 0 margin. It does not take part in the solver network's message bus yet. It is the first version of Folio's own solver, and an active area of our research: held inventory for deeper liquidity, quote competition for better prices, and faster settlement.
+
+```mermaid
+sequenceDiagram
+    actor Trader
+    participant Solver as Our solver
+    participant OC as 1Click
+    participant V as intents.near
+
+    Trader->>Solver: signed token_diff: -USDC, +at least N coin
+    Solver->>OC: buy the coin with its own USDC
+    OC-->>Solver: coin credited inside intents.near
+    Solver->>Solver: sign the mirror token_diff: -N coin, +USDC
+    Solver->>V: one execute_intents with both signed token_diffs
+    Note over V: both diffs settle in one atomic step
+    V-->>Trader: the coin; any surplus over N goes to the trader
+```
+
+The client side of this route (balances, the signed `token_diff`, quotes, status, withdrawals) is [packages/ledger](packages/ledger/README.md); the measured trades are under [Measured results](#measured-results).
+
 </details>
 
 <details>
@@ -250,10 +272,10 @@ npm install
 
 | Command | What you should see |
 |---|---|
-| `npm install` | `audited 66 packages`, `found 0 vulnerabilities` |
-| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  43 passed, 0 warned, 0 failed, 0 skipped` |
-| `npm run verify -- --offline` | The 21 checks that need no network, the other 22 skipped: `verify: PASS  21 passed, 0 warned, 0 failed, 22 skipped` |
-| `npm test` | The contract suite (12 tests), the router suite (94 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped) and the cards suite (262 tests): 461 passed |
+| `npm install` | `audited 70 packages`, `found 0 vulnerabilities` |
+| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  45 passed, 0 warned, 0 failed, 0 skipped` |
+| `npm run verify -- --offline` | The 23 checks that need no network, the other 22 skipped: `verify: PASS  23 passed, 0 warned, 0 failed, 22 skipped` |
+| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (94 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 588 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -271,12 +293,13 @@ npm install
 | router tests (94) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
 | widget tests (262) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | SDK tests (93) | The generated schemas match `contracts/yeet-tools.json`, every card fixture validates against them, the error model, the MCP client against a local stand-in server |
+| ledger tests (95) | `yeet-ledger`: the `token_diff` and withdraw payloads byte for byte against recorded mainnet transactions, quotes, status, the CLI in dry mode. See `packages/ledger/README.md` |
 | tx-guard tests (32) | The checks that run before anything is signed: a Solana leg or basket with an extra instruction, another program, another recipient, amount, mint or signer, or a fee over the cap is refused; signatures cover the unchanged message; a Base batch must equal the one rebuilt from the stored legs; a deposit set must pay and refund to the person's own account; slippage stays in 50..300 bps. See `packages/tx-guard/README.md` |
-| typecheck | The router and the SDK compile under `tsc`; the card sources parse |
+| typecheck | The router, the SDK and the ledger compile under `tsc`; the card and tx-guard sources parse |
 | `npm run replay:example` | Prints `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | contract counts | `contracts/yeet-tools.json` has 23 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
 | licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
-| build, card sizes (11 lines) | The router and the cards build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
+| build, card sizes (11 lines) | The router, the SDK, the ledger and the cards build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
 | `npm run cards` | It renders 73 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
 | server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it) |
@@ -314,12 +337,12 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (12 tests), the router suite (94 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped) and the cards suite (262 tests): 461 passed |
+| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (94 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 588 passed |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses in the command are random and well formed. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
-| `npm run build` | Builds the router, the SDK and the cards |
-| `npm run typecheck` | The router and the SDK under `tsc`, and the card sources |
+| `npm run build` | Builds the router, the SDK, the ledger and the cards |
+| `npm run typecheck` | The router, the SDK and the ledger under `tsc`, and the card and tx-guard sources |
 | `npm run test:contract` | The contract suite alone |
 | `npm run test:live -w @yeet/router` | 3 tests against the real 1Click API: catalogue still listed, a YEET plan, a SKEET plan (dry quotes; needs network) |
 | `npm run yeet-router -- help` | The CLI: `quote`, `skeet`, `catalog`, `status`, `track`, `replay` |
@@ -437,7 +460,7 @@ yeet-win/
 ├── apps/landing/        the yeet.win pages: home, /docs/, /privacy/, /terms/
 ├── brand/               design tokens, logo, mark, app icon, parts sheet (kit.html)
 ├── contracts/           yeet-tools.json, the tool contract (23 tools, 11 cards), its validator and test
-├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, receipts/
+├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, timeline, receipts/
 ├── examples/receipt/    a replayable receipt and its /status answers
 ├── packages/
 │   ├── ledger/          yeet-ledger: the client side of the NEAR Intents ledger route, its CLI
@@ -464,7 +487,7 @@ yeet-win/
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |
-| `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, `judging.md`, `receipts/`, `screens/`, `readme/` |
+| `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, `judging.md`, [`TIMELINE.md`](docs/TIMELINE.md), `receipts/`, `screens/`, `readme/` |
 | `scripts/verify.mjs` | `npm run verify` |
 
 </details>
@@ -511,6 +534,10 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 ## Licence
 
-All rights reserved by Chaintail Labs Inc., except `packages/sdk`. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE). It may be released under the MIT License after the NEAR Hackathon judging period ends.
+All rights reserved by Chaintail Labs Inc., except `packages/sdk`; `packages/tx-guard` is all rights reserved under its own notice. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE). It may be released under the MIT License after the NEAR Hackathon judging period ends.
 
-`packages/sdk` (`yeet-sdk`) is under the MIT License now: see [packages/sdk/LICENSE](packages/sdk/LICENSE).
+| Path | Licence |
+|---|---|
+| The repository, including `packages/ledger` (`yeet-ledger`) | All rights reserved, Chaintail Labs Inc.: [LICENSE](LICENSE) |
+| `packages/sdk` (`yeet-sdk`) | MIT License, now: [packages/sdk/LICENSE](packages/sdk/LICENSE) |
+| `packages/tx-guard` (`folio-tx-guard`) | All rights reserved, Chaintail Labs Inc., under its own notice: [packages/tx-guard/LICENSE](packages/tx-guard/LICENSE) |
