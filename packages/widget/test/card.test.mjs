@@ -398,7 +398,8 @@ test('the amount chips and the maximum follow the tier from the server, and neve
 
 test('a basket says the numbers are an estimate and shows the minimum received; nothing says a price holds', async () => {
   const src = readFileSync(new URL('../src/yeet-card.js', import.meta.url), 'utf8');
-  assert.ok(!/price holds|holds for|holdsFor|locked for|guaranteed/i.test(src), 'no held-price wording in the card source');
+  // The one footnote about winning is not price wording.
+  assert.ok(!/price holds|holds for|holdsFor|locked for|guaranteed/i.test(src.replace("'*winning is not guaranteed.'", '')), 'no held-price wording in the card source');
   assert.ok(!/~\$\{[^}]*\} sec|\bsec\b`/.test(src), 'no estimate in seconds');
   let card = await mount('basket', {bridge: 'apps', initial: withExpiry(fixture('basket').result, VALID_MS)});
   try {
@@ -572,7 +573,10 @@ test('the share picture carries the logo, the coins and yeet.win, and never an a
       assert.deepEqual([canvas.width, canvas.height], [1200, 630]);
       assert.ok(paths.length >= 4, 'logo, mark, headline and yeet.win are drawn as outlines');
       const coins = view === 'portfolio' ? ['WIF', 'BOM', 'PEN', 'NEA'] : ['WIF', 'BOM', 'PEN'];
-      assert.deepEqual(texts.slice().sort(), coins.slice().sort(), 'the only words drawn are the coin tickers');
+      // A picture that says "win" (a finished YEET) carries the footnote in small type; the portfolio picture does not.
+      const fine = '*winning is not guaranteed.';
+      assert.equal(texts.includes(fine), view !== 'portfolio', 'the footnote is drawn on a win picture');
+      assert.deepEqual(texts.filter((t) => t !== fine).sort(), coins.slice().sort(), 'the only other words drawn are the coin tickers');
       assert.doesNotMatch(canvas.getAttribute('aria-label'), /\$|0x|7Xq3/);
       await card.click(card.$('button[data-role=share-send]'));
       assert.equal(shared.length, 1);

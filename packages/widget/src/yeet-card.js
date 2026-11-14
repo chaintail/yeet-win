@@ -784,6 +784,9 @@ function refreshLine(){
  p.append(document.createTextNode('YEET was updated. '),a);return p;
 }
 function noteLine(text){const n=el('p','next note',text);n.setAttribute('role','status');return mark(n,'note',true)}
+/** The footnote on every card that talks about winning (the wheel, XP, the boards, the win code, a win). Small type. */
+const NO_GUARANTEE='*winning is not guaranteed.';
+function noGuarantee(){const p=mark(el('p','fine no-guarantee',NO_GUARANTEE),'no-guarantee',true);p.dataset.role='no-guarantee';return p}
 function alertBox(title,text,key){const b=mark(el('div','yc-alert'),key);b.setAttribute('role','alert');b.append(el('strong',null,title),el('span',null,text));return b}
 /** A number that pulses when it changes (Marlin's .num). */
 const num=(cls,text,k)=>{const n=el('span',`num${cls?` ${cls}`:''}`,text);if(k)mark(n,k,true);return n};
@@ -872,7 +875,7 @@ function shareScene(){
   const t=c.data,skeet=t.direction==='skeet';
   const coins=skeet?(Array.isArray(t.legs)?t.legs:[]).filter(l=>l?.status==='SUCCESS').map(l=>safeSymbol(l.symbol)).filter(Boolean)
    :(Array.isArray(t.received)?t.received:[]).map(r=>safeSymbol(r?.symbol)).filter(Boolean);
-  return coins.length?{lines:skeet?['Cashed','out.']:['I got a','win.'],coins}:null;
+  return coins.length?{lines:skeet?['Cashed','out.']:['I got a','win.'],coins,fine:!skeet}:null;
  }
  if(c.kind==='portfolio'){
   const coins=(Array.isArray(c.data.solana?.holdings)?c.data.solana.holdings:[]).map(h=>safeSymbol(h?.symbol)).filter(Boolean);
@@ -909,6 +912,8 @@ function paintShare(cv,scene){
  const U=setLine(TYPE.wide,'yeet.win',-34,true),uk=.034,pw=U.w*uk+52,px=W-72-pw,py=488,ph=64;
  const pill=(x,y,w,h,fill)=>{const q=h/2;ctx.beginPath();ctx.moveTo(x+q,y);ctx.lineTo(x+w-q,y);ctx.arc(x+w-q,y+q,q,-Math.PI/2,Math.PI/2);ctx.lineTo(x+q,y+h);ctx.arc(x+q,y+q,q,Math.PI/2,Math.PI*1.5);ctx.closePath();ctx.fillStyle=fill;ctx.fill()};
  pill(px-5,py-5,pw+10,ph+10,'#0F1240');pill(px,py,pw,ph,'#FFE03A');outline(U.d,px+26,py+ph/2-TYPE.em*uk*.56,uk,'#0F1240');
+ // A picture that says "win" carries the footnote, in small type.
+ if(scene.fine){ctx.fillStyle='rgba(244,245,255,.72)';ctx.font='600 20px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText(NO_GUARANTEE,72,606)}
  return true;
 }
 async function sendPicture(mode,cv){
@@ -1208,6 +1213,7 @@ function renderOverview(d){
  if(w&&safeSymbol(w.symbol)&&typeof w.pct==='number'&&w.pct>0){const x=el('span','chip up');x.append(cv(w.symbol),document.createTextNode(`${w.symbol} +${pct(w.pct)}`));x.setAttribute('aria-label',`${w.symbol} is up ${pct(w.pct)} on your average YEET price`);chips.append(x)}
  if(chips.childElementCount)c.append(chips);
  if(note)c.append(noteLine(note));
+ c.append(noGuarantee());
  return c;
 }
 //#end
@@ -1409,7 +1415,7 @@ async function referralSend(args,key){
 }
 function renderReferral(d){
  const c=card('referral','Got a win code?',null);
- if(d.status==='applied'){c.append(mark(el('p','msg',`Win code ${d.code} is on your account.`),'ref-done'));return c}
+ if(d.status==='applied'){c.append(mark(el('p','msg',`Win code ${d.code} is on your account.`),'ref-done'),noGuarantee());return c}
  const start=typeof d.default_code==='string'?d.default_code:'WIN';
  if(refDraft===null)refDraft=start;
  c.append(el('p','msg',d.status==='skipped'?'No win code yet. Type one any time.':'Type a friend’s code, or keep WIN.'));
@@ -1419,6 +1425,7 @@ function renderReferral(d){
  row.append(inp,apply);c.append(row);
  if(d.status==='open'){const skip=button('ghost sm','Skip',()=>referralSend({skip:true},'skipped'));skip.dataset.role='ref-skip';skip.disabled=refBusy||!canCall();const box=el('div','acts-row');box.append(skip);c.append(box)}
  if(note)c.append(noteLine(note));
+ c.append(noGuarantee());
  return c;
 }
 //#end
@@ -1442,7 +1449,7 @@ function renderHome(h){
  if(fund)c.append(fundButton(fund));
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
  if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const x=el('span',`chip ${w.pct>=0?'up':'dn'}`);x.append(cv(w.symbol),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(x)}c.append(box)}
- const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));c.append(say);
+ const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));c.append(say,noGuarantee());
  // XP, streak, stamps and the daily spin live on the wheel card under the home card.
  const xp=h.xp&&Number.isInteger(h.xp.total)?h.xp:null;
  if(!xp){if(note)c.append(noteLine(note));return c}
@@ -1591,6 +1598,7 @@ function renderLeaderboard(d){
  c.append(list);
  if(typeof d.measure==='string'&&d.measure){const m=mark(el('p','fine',d.measure.slice(0,240)),'measure',true);m.dataset.role='measure';c.append(m)}
  if(note)c.append(noteLine(note));
+ c.append(noGuarantee());
  return c;
 }
 //#end

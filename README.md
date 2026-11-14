@@ -191,7 +191,7 @@ The hosted server runs this router, compiled from the pinned commit. The CLI in 
 </details>
 
 <details>
-<summary><b>The 23 tools in <code>contracts/yeet-tools.json</code></b></summary>
+<summary><b>The 24 tools in <code>contracts/yeet-tools.json</code></b></summary>
 
 <br>
 
@@ -202,6 +202,7 @@ The hosted server runs this router, compiled from the pinned commit. The CLI in 
 | `yeet_overview` | yes | yes | `yeet:read` | overview | YEET overview |
 | `yeet_terms` | yes | no | `yeet:read` | none | YEET terms |
 | `yeet_accept_terms` | yes | no | `yeet:write` | none | Accept the YEET terms |
+| `yeet_how_it_works` | yes | no | `yeet:read` | none | How YEET works |
 | `yeet_referral` | yes | yes | `yeet:read` | referral | Win code |
 | `apply_referral` | no | yes | `yeet:write` | referral | Apply win code |
 | `yeet_home` | yes | yes | `yeet:read` | home | YEET home |
@@ -409,7 +410,7 @@ The server draws; the card lands on the slice the server names. The draw table i
 yeet-win/
 ├── apps/landing/        the yeet.win pages: home, /docs/, /privacy/, /terms/
 ├── brand/               design tokens, logo, mark, app icon, parts sheet (kit.html)
-├── contracts/           yeet-tools.json, the tool contract (23 tools, 11 cards), its validator and test
+├── contracts/           yeet-tools.json, the tool contract (24 tools, 11 cards), its validator and test
 ├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, receipts/
 ├── examples/receipt/    a replayable receipt and its /status answers
 ├── packages/
@@ -427,7 +428,7 @@ yeet-win/
 |---|---|
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
-| `contracts` | `yeet-tools.json`, the tool contract (23 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
+| `contracts` | `yeet-tools.json`, the tool contract (24 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |

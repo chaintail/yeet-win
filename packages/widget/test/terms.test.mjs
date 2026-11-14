@@ -23,7 +23,7 @@ const opened = (card) => card.outbound.filter((o) => o.via === 'openExternal' ||
 test('contract: TERMS_REQUIRED is a failure that carries the terms; every tool but the overview and the terms tools can answer it', () => {
   assert.deepEqual(validate(contract.$defs.failure, JSON.parse(refused('chat').content[0].text)), []);
   assert.deepEqual(validate(contract.$defs.failure, JSON.parse(refused('page').content[0].text)), []);
-  for (const [name, t] of Object.entries(contract.tools)) assert.equal(t.errors.includes('TERMS_REQUIRED'), !['yeet_overview', 'yeet_terms'].includes(name), name);
+  for (const [name, t] of Object.entries(contract.tools)) assert.equal(t.errors.includes('TERMS_REQUIRED'), !['yeet_overview', 'yeet_terms', 'yeet_how_it_works'].includes(name), name);
   const accept = contract.tools.yeet_accept_terms;
   assert.equal(accept.visible, true); assert.equal(accept.widgetAccessible, false, 'a card can never accept for the person'); assert.equal(accept.card, null);
   // It only adds a record, and a first acceptance stands: a write, not a destructive one.
