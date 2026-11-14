@@ -60,7 +60,7 @@
     <ol>
       <li><strong>Ask.</strong> In ChatGPT, type <code>@yeet me a win</code>, or name a basket: “20 USDC into WIF and BOME, 6 to 4”.</li>
       <li><strong>Look.</strong> A card shows up in the chat. One row per coin, a stepper on each row, and a live quote. It shows each coin, its cost, the least you will get, and the total cost. Move a stepper and the card quotes again.</li>
-      <li><strong>Tap YEET.</strong> Your USDC on Base goes out, one transfer per coin. The coins are delivered to your own Solana wallet. A coin that cannot fill is refunded to your Base wallet.</li>
+      <li><strong>Press and hold YEET.</strong> Your USDC, on Solana or on Base, goes out, one transfer per coin. The coins are delivered to your own Solana wallet. A coin that cannot fill is refunded to your own wallet.</li>
       <li><strong>Read the receipt.</strong> The card checks the trade every 5 seconds and ends on a receipt: the status of each coin, where the funds are, and explorer links.</li>
     </ol>
     <p>SKEET sells a coin back to USDC the same way.</p>
@@ -70,11 +70,11 @@
   <section class="card edge rise" id="button" style="--ed:-3s">
     <h2 data-type>Who presses the button</h2>
     <p><strong>You do. ChatGPT never does.</strong></p>
-    <p>ChatGPT can price a trade and propose it. It cannot run it. The trade tool is hidden from the model, and it only runs with a one-time code that the card alone receives. Only your tap on YEET or SKEET sends that code.</p>
+    <p>ChatGPT can price a trade and propose it. It cannot run it. The trade tool is hidden from the model, and it only runs with a one-time code that the card alone receives. Only your press and hold on YEET or SKEET sends that code.</p>
     <ul>
       <li>The code works once and lives 120 seconds. It is tied to your account and to that exact basket and quote.</li>
       <li>When the code expires, the button turns off and the card offers <strong>Refresh quote</strong>.</li>
-      <li>The server checks every tap: the code, the limits, and a fresh live quote. The coins must go to your own wallet, and any refund must go to your own wallet.</li>
+      <li>The server checks every trade: the code, the limits, and a fresh live quote. The coins must go to your own wallet, and any refund must go to your own wallet.</li>
       <li>If the price moved against you past the allowed margin, nothing is sent. The card shows the new basket and you decide again.</li>
     </ul>
   </section>
@@ -104,16 +104,16 @@
   <section class="card edge rise" id="near" style="--ed:-1.5s">
     <h2 data-type>What NEAR Intents does</h2>
     <div class="route" aria-hidden="true">
-      <div class="nd"><span class="ic" style="background:#2775CA;color:#fff">$</span><b>USDC</b>Base</div>
+      <div class="nd"><span class="ic" style="background:#2775CA;color:#fff">$</span><b>USDC</b>Solana or Base</div>
       <div class="wire"></div>
       <div class="nd"><span class="ic" style="background:var(--yeet);color:var(--ink)"><svg><use href="#i-bolt"/></svg></span><b>NEAR</b>Intents</div>
       <div class="wire"></div>
       <div class="nd"><span class="ic" style="background:var(--yellow);color:var(--ink)">W</span><b>Coins</b>Solana</div>
     </div>
-    <p>NEAR Intents does the swap. YEET asks its 1Click API for one quote per coin. When you tap, your USDC on Base goes to that coin's deposit address. NEAR Intents solvers swap it and deliver the coin to your Solana wallet, or refund the USDC to your Base wallet.</p>
-    <p>The coins in a basket swap in parallel. The receipt keeps the Base, NEAR and Solana transaction hashes of every coin.</p>
+    <p>NEAR Intents does the swap. YEET asks its 1Click API for one quote per coin. When you press and hold, your USDC goes to that coin's deposit address. NEAR Intents solvers swap it and deliver the coin to your Solana wallet, or refund the USDC to your own wallet.</p>
+    <p>The coins in a basket swap in parallel. The receipt keeps the origin, NEAR and destination transaction hashes of every coin.</p>
     <h3>What you can trade</h3>
-    <p>You pay in USDC on Base. On Solana you can get USDC, SOL and these meme coins:</p>
+    <p>You pay in USDC on Solana or on Base. On Solana you can get USDC, SOL and these meme coins:</p>
     <div class="coins">
       <span class="c"><span class="coin">WIF</span>WIF</span>
       <span class="c"><span class="coin c2">BOM</span>BOME</span>
@@ -131,7 +131,7 @@
 
   <section class="card edge rise" id="wallets" style="--ed:-6.5s">
     <h2 data-type>Wallets</h2>
-    <p>You get two wallets when you sign in: one on <strong>Base</strong> for USDC and one on <strong>Solana</strong> for your coins. Sign-in is handled by Privy.</p>
+    <p>You get two wallets when you sign in: one on <strong>Solana</strong> for your coins and USDC, and one on <strong>Base</strong> for USDC. Sign-in is handled by Privy.</p>
     <ul>
       <li>Your own wallet signs every trade, inside ChatGPT.</li>
       <li>YEET pays the network gas.</li>

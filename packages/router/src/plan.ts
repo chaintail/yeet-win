@@ -6,6 +6,8 @@ import { formatUnits, parseUnits, sumUsd } from "./units.js";
 
 /** Most parts one coin can have. Parts are a free ratio: a coin's share is parts / sum(parts); 0 leaves it out. */
 export const MAX_PARTS = 99;
+/** The most coins in one YEET or SKEET, as in `maxItems` of the tool contract. */
+export const MAX_LEGS = 5;
 export const DEFAULT_SLIPPAGE_BPS = 100;
 export const MAX_SLIPPAGE_BPS = 1_000;
 export const DEFAULT_DEADLINE_MINUTES = 30;
@@ -339,6 +341,7 @@ export async function buildYeetPlan(input: YeetInput, deps: PlanDeps): Promise<Y
   if (total <= 0n) throw new PlanValidationError("amountUsdc", "must be greater than zero");
 
   if (!Array.isArray(input.legs) || input.legs.length === 0) throw new PlanValidationError("legs", "at least one leg is required");
+  if (input.legs.length > MAX_LEGS) throw new PlanValidationError("legs", `at most ${MAX_LEGS} coins`);
   const seen = new Set<string>();
   const all = input.legs.map((l, i) => {
     if (!Number.isInteger(l.parts) || l.parts < 0 || l.parts > MAX_PARTS)
@@ -403,6 +406,7 @@ export async function buildSkeetPlan(input: SkeetInput, deps: PlanDeps): Promise
   const funding = findToken(FUNDING.symbol, "base", catalog) ?? FUNDING;
 
   if (!Array.isArray(input.legs) || input.legs.length === 0) throw new PlanValidationError("legs", "at least one leg is required");
+  if (input.legs.length > MAX_LEGS) throw new PlanValidationError("legs", `at most ${MAX_LEGS} coins`);
   const seen = new Set<string>();
   const legs: LegRequest[] = input.legs.map((l, i) => {
     const token = resolveSolToken(`legs[${i}].symbol`, l.symbol, catalog);

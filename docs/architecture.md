@@ -60,7 +60,7 @@ The router in this repo is the planning and tracking half. The person's wallet s
 
 The table is generated from the contract (23 tools); inputs, outputs and descriptions are in the file.
 
-Errors (`x-yeet-errors`, each with `title`, `message`, `retryable`): `INVALID_ARGUMENT`, `COIN_NOT_SUPPORTED`, `PARTS_EMPTY`, `AMOUNT_TOO_SMALL`, `COST_TOO_HIGH`, `LIMIT_EXCEEDED`, `BALANCE_LOW`, `WALLET_NOT_READY`, `CONFIRMATION_REQUIRED`, `REQUOTE_REQUIRED`, `TRADING_PAUSED`, `REAUTH_REQUIRED`, `TEMPORARILY_UNAVAILABLE`, `USERNAME_TAKEN`, `USERNAME_NOT_ALLOWED`, `TERMS_REQUIRED`. The card renders an error card for every code (`card.test.mjs`).
+Errors (`x-yeet-errors`, each with `title`, `message`, `retryable`): `INVALID_ARGUMENT`, `COIN_NOT_SUPPORTED`, `PARTS_EMPTY`, `AMOUNT_TOO_SMALL`, `COST_TOO_HIGH`, `LIMIT_EXCEEDED`, `BALANCE_LOW`, `WALLET_NOT_READY`, `CONFIRMATION_REQUIRED`, `REQUOTE_REQUIRED`, `TRADING_PAUSED`, `REAUTH_REQUIRED`, `TEMPORARILY_UNAVAILABLE`, `USERNAME_TAKEN`, `USERNAME_NOT_ALLOWED`, `TERMS_REQUIRED`, `APP_OUTDATED` (17 codes). The card renders an error card for every code (`card.test.mjs`).
 
 ## Leg state machine
 

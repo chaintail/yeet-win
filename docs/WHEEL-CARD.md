@@ -68,7 +68,8 @@ All optional, so an older server still validates:
 1. **Today's wheel before the spin** (small): `yeet_home.xp.wheel`, the same `[{coin, xp}]` the day's next spin will
    return (the draw is keyed per account and day, so the server knows it). Without it the card shows the coins with
    their symbols and fills in the XP values when the draw arrives, during the fast part of the spin.
-2. **Lucky wheel** (nothing exists yet; the card's lucky mode stays dark until the server returns `lucky`):
+2. **Lucky wheel** (done: `lucky_wheel`, `lucky_spin`, the `lucky` output and `yeet_propose.lucky_id` are in
+   `contracts/yeet-tools.json`, with the fixtures `lucky.json` and `lucky-landed.json`; the spec it was built from):
    - Tool `lucky_wheel` (visible to the model, card `home`), input `{}`. Output:
      `{"lucky": {"lucky_id": "l_7k2m9q4x8v1b", "wheel": [{"coin": "WIF"}, {"coin": "BOME"}, {"coin": "PENGU"}, {"coin": "TRUMP"}, {"coin": "NEARKAT"}], "slice": null, "amount_usdc": "5", "claimed": false, "expires_at": "2026-11-14T00:00:00Z"}}`.
      `lucky_id` matches `^l_[a-z0-9]{8,40}$`; `wheel` is the server's five coins of the day (picked at random, not by popularity), 2 to 8 entries.
@@ -81,8 +82,8 @@ All optional, so an older server still validates:
      server calls `grantSpin(account, day, 'trade_bonus', lucky_id)` (one grant per `lucky_id`) and sets `claimed: true`.
    - The bonus spin is an ordinary extra spin through `daily_spin` (`spin_kind: extra`, `spin_reason: trade_bonus`),
      with its own XP and stamp. In `lucky-claimed` the hub spins it.
-   - Contract: add both tools, the `lucky` output object and `yeet_propose.lucky_id` to `yeet-tools.json`; add a
-     `lucky` fixture. Until then the card tests feed the shape above directly.
+   - Contract: both tools, the `lucky` output object and `yeet_propose.lucky_id` are in `yeet-tools.json`, and the
+     card tests read the `lucky` fixtures.
 
 ## Checks
 

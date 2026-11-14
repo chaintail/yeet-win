@@ -99,3 +99,11 @@ Files in `ledger-route/`: `20-timing.txt` (UTC start and end of every step, writ
 | Sell | 21.373328 WIF back to USDC, cost 0.94%, NEAR transaction `9G6jKcj8rohikMfvxgZA3ZthFByALaPiBGXRyW8yxmUV` | 40 s |
 
 The ledger balance went from 3.5 USDC before the buy to 3.456761 USDC after the sell: the round trip cost 0.043239 USDC on 3 USDC. Times are wall-clock for the whole step, from the request to the settled status. Not in these receipts: a trade approved from a Privy account in ChatGPT.
+
+## Notes on fields
+
+The raw logs are kept as written. Three fields read differently from their names:
+
+- `ledger-route/25-sell.jsonl`, line 7: `result.received` is keyed `WIF`, but the value `2916640` is the USDC the sell received, in USDC base units (6 decimals): 2.916640 USDC.
+- `sol-basket5-20261113.json`, `tx.wire_bytes_unsigned`: 899 is the size of the signed transaction (the unsigned message plus 1 byte and two 64-byte signatures, 129 bytes).
+- `sol-basket5-20261113.json`, `tx.rent_lamports_paid_by_fee_payer`: 10,196,400 is computed as 5 x 2,039,280 lamports (the rent of five token accounts), not read from the chain.

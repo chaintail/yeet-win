@@ -24,7 +24,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="588 tests passing" src="https://img.shields.io/badge/588_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="589 tests passing" src="https://img.shields.io/badge/589_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -275,7 +275,7 @@ npm install
 | `npm install` | `audited 70 packages`, `found 0 vulnerabilities` |
 | `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  45 passed, 0 warned, 0 failed, 0 skipped` |
 | `npm run verify -- --offline` | The 23 checks that need no network, the other 22 skipped: `verify: PASS  23 passed, 0 warned, 0 failed, 22 skipped` |
-| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (94 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 588 passed |
+| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 589 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -290,7 +290,7 @@ npm install
 | Check | What it proves |
 |---|---|
 | contract tests (12) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed |
-| router tests (94) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
+| router tests (95) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
 | widget tests (262) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | SDK tests (93) | The generated schemas match `contracts/yeet-tools.json`, every card fixture validates against them, the error model, the MCP client against a local stand-in server |
 | ledger tests (95) | `yeet-ledger`: the `token_diff` and withdraw payloads byte for byte against recorded mainnet transactions, quotes, status, the CLI in dry mode. See `packages/ledger/README.md` |
@@ -302,7 +302,7 @@ npm install
 | build, card sizes (11 lines) | The router, the SDK, the ledger and the cards build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
 | `npm run cards` | It renders 73 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
-| server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it) |
+| server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it), and how many commits this checkout is ahead of it and whether the tool contract changed since. The hosted server runs that pinned commit, so it can trail this branch |
 | server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` answers 401 without sign-in and offers the `yeet:prepare` OAuth scope |
 | landing (live) | [yeet.win](https://yeet.win) answers 200 |
 | receipt origin tx (live) | The [first settled trade](#measured-results)'s transfer is on Solana mainnet with no error, YEET's fee payer paid the fee, the wallet signed it, and the wallet's SOL balance did not change |
@@ -337,8 +337,8 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (94 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 588 passed |
-| `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses in the command are random and well formed. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
+| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (262 tests): 589 passed |
+| `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses are fixed in `package.json` and well formed; a dry quote sends nothing to them. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
 | `npm run build` | Builds the router, the SDK, the ledger and the cards |
@@ -527,7 +527,7 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 - Earlier work: the wheel engine started from the prize wheel in Folio's event app; the server is Folio's ChatGPT connector adapted to YEET. Commit dates: `git log --reverse`; day by day in [docs/TIMELINE.md](docs/TIMELINE.md); see [docs/judging.md](docs/judging.md).
 - Swaps: [NEAR Intents](https://docs.near-intents.org) 1Click. Wallets: Privy embedded wallets.
-- Type: the logo and display headings are outlines of Archivo Italic (SIL Open Font License 1.1), built by `brand/tools/outline.py`; no font file ships.
+- Type: the logo and display headings are outlines of Archivo Italic (SIL Open Font License 1.1), built by `brand/tools/outline.py`, so the logo ships no font file. Font files that do ship, all under the SIL Open Font License 1.1: Tilt Warp, only the letters of "yeet", for the landing page (`apps/landing/fonts/tilt-warp-yeet.woff2`), and subsets of Bricolage Grotesque and Geist Mono embedded in the cards (`packages/widget/src/fonts.css`).
 - Libraries: zod, TypeScript, tsx, vitest, happy-dom, esbuild; versions in `package-lock.json`. The code was written with AI coding agents.
 
 </details>

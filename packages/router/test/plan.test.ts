@@ -135,7 +135,8 @@ describe("buildYeetPlan", () => {
     [{ amountUsdc: 0 }, /greater than zero/],
     [{ amountUsdc: "20.0000001" }, /decimal places/],
     [{ amountUsdc: "-5" }, /amountUsdc/],
-    [{ amountUsdc: "0.000009", legs: Array.from({ length: 10 }, (_, i) => ({ symbol: CATALOG.filter((e) => e.chain === "solana")[i % 10]?.symbol ?? "WIF", parts: 1 })) }, /too small/],
+    [{ amountUsdc: "0.000004", legs: Array.from({ length: 5 }, (_, i) => ({ symbol: CATALOG.filter((e) => e.chain === "solana" && e.symbol !== "USDC")[i]!.symbol, parts: 1 })) }, /too small/],
+    [{ legs: Array.from({ length: 6 }, (_, i) => ({ symbol: CATALOG.filter((e) => e.chain === "solana" && e.symbol !== "USDC")[i]!.symbol, parts: 1 })) }, /at most 5 coins/],
     [{ amountUsdc: "0.000001", legs: [{ symbol: "WIF", parts: 0 }, { symbol: "BOME", parts: 1 }, { symbol: "TRUMP", parts: 1 }] }, /legs\[2\]: amount too small to split/],
     [{ recipientSol: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" }, /token mint, not a wallet/],
     [{ recipientSol: BASE_WALLET }, /not a Solana address/],
@@ -190,6 +191,8 @@ describe("buildSkeetPlan", () => {
     await expect(buildSkeetPlan({ ...base, refundSol: BASE_WALLET }, { client })).rejects.toThrow(/refundSol/);
     await expect(buildSkeetPlan({ ...base, legs: [{ symbol: "WIF", amount: "0.0000001" }] }, { client })).rejects.toThrow(/decimal places/);
     await expect(buildSkeetPlan({ ...base, legs: [{ symbol: "USDC", amount: "1" }] }, { client })).resolves.toBeDefined(); // USDC on Solana is a major
+    const six = CATALOG.filter((e) => e.chain === "solana" && e.symbol !== "USDC").slice(0, 6).map((e) => ({ symbol: e.symbol, amount: "1" }));
+    await expect(buildSkeetPlan({ ...base, legs: six }, { client })).rejects.toThrow(/at most 5 coins/);
     expect(calls).toHaveLength(1);
   });
 });

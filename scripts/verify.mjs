@@ -216,7 +216,7 @@ console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, nod
 
 // (a) tests and typecheck
 npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract'], 12);
-npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 94);
+npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95);
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
 npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
 npmCheck('ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95);
@@ -302,7 +302,14 @@ const live = [
   ['server pin: yeet_win_commit is a commit of this repo', async () => {
     if (!serverPin) return {status: 'WARN', detail: 'no yeet_win_commit from /version'};
     const r = spawnSync('git', ['cat-file', '-e', `${serverPin}^{commit}`], {cwd: root});
-    if (r.status === 0) return {detail: `${serverPin.slice(0, 7)} found in this clone`};
+    if (r.status === 0) {
+      // How far the deployed pin is behind this checkout: commits, and whether the tool contract differs.
+      const behind = spawnSync('git', ['rev-list', '--count', `${serverPin}..HEAD`], {cwd: root, encoding: 'utf8'});
+      const contract = spawnSync('git', ['diff', '--quiet', serverPin, 'HEAD', '--', 'contracts/yeet-tools.json'], {cwd: root});
+      const n = behind.status === 0 ? Number(behind.stdout.trim()) : NaN;
+      const lag = Number.isFinite(n) ? `${n} commits behind HEAD, tool contract ${contract.status === 0 ? 'unchanged' : 'changed'} since` : 'not an ancestor of HEAD';
+      return {detail: `${serverPin.slice(0, 7)} found in this clone, ${lag}`};
+    }
     return {status: 'WARN', detail: `${serverPin.slice(0, 7)} not in this clone (shallow clone, or a newer commit than this checkout)`};
   }],
   ['server: MCP endpoint asks for sign-in (OAuth, the scope that prepares trades)', async () => {
