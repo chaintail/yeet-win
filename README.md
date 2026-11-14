@@ -413,6 +413,7 @@ yeet-win/
 ├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, receipts/
 ├── examples/receipt/    a replayable receipt and its /status answers
 ├── packages/
+│   ├── ledger/          yeet-ledger: the client side of the NEAR Intents ledger route, its CLI
 │   ├── router/          NEAR Intents trade router, the yeet-router CLI, the coin catalogue
 │   └── widget/          the in-chat cards, the Privy signer source, fixtures, previews, tests
 └── scripts/verify.mjs   npm run verify
@@ -426,6 +427,7 @@ yeet-win/
 | Path | What it is |
 |---|---|
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
+| `packages/ledger` | `yeet-ledger`: balances inside `intents.near`, permanent deposit addresses, signed `token_diff` buys and sells, quote, status, withdraw to Solana, and its CLI. See `packages/ledger/README.md` |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
 | `contracts` | `yeet-tools.json`, the tool contract (23 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |

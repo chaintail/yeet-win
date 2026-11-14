@@ -102,10 +102,11 @@ console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, nod
 npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract']);
 npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router']);
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget']);
-npmCheck('typecheck: router (tsc) and widget sources', ['run', 'typecheck']);
+npmCheck('ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', '@yeet/ledger']);
+npmCheck('typecheck: router, ledger (tsc) and widget sources', ['run', 'typecheck']);
 
 // (b) build, then every card template under 300 KB
-if (npmCheck('build: router and cards', ['run', 'build'])) {
+if (npmCheck('build: router, ledger and cards', ['run', 'build'])) {
   let templates;
   try {
     templates = readJson('packages/widget/dist/templates.json');

@@ -1,0 +1,29 @@
+{
+  "name": "@yeet/ledger",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "yeet-ledger: the client side of the YEET ledger route on NEAR Intents: balances in intents.near, permanent deposit addresses, signed token_diff buys and sells, quote, status, withdraw",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "yeet-ledger": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "cli": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "license": "SEE LICENSE IN LICENSE"
+}
