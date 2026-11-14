@@ -4,7 +4,9 @@
 // Read only: no keys, no wallet, nothing that moves funds. Quotes are dry (no deposit address is created).
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {readFileSync, statSync} from 'node:fs';
+import {mkdtempSync, readdirSync, readFileSync, statSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 
 const root = new URL('../', import.meta.url);
 const offline = process.argv.includes('--offline');
@@ -25,6 +27,8 @@ const TIERS = ['Noob', 'Winner', 'VIP'];
 // [name, min XP, per trade USDC, per day USDC], as in the Limits table of README.md
 const README_TIERS = [['Noob', 0, 25, 100], ['Winner', 69, 100, 420], ['VIP', 1001, 500, 6767]];
 const README_PLAN_ID = 'yeet_6d597398985d0c7e72d0a06c';
+const README_CARDS = 11;
+const README_PREVIEWS = 73;
 let serverPin;
 
 function report(status, name, detail = '') {
@@ -46,9 +50,15 @@ function readJsonl(path) {
 class Unreachable extends Error {}
 
 // Runs an npm script quietly; on failure prints the last lines of its output under the FAIL line.
-function npmCheck(name, args) {
+// With `passed`, the number of passing tests the README gives for that suite is checked too.
+function npmCheck(name, args, passed) {
   const r = spawnSync('npm', args, {cwd: root, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024});
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  if (r.status === 0 && passed !== undefined) {
+    const n = Number(out.match(/Tests +(\d+) passed/)?.[1] ?? out.match(/ℹ pass (\d+)/)?.[1]);
+    if (n !== passed) return report('FAIL', name, `${n} tests passed, README says ${passed}`), false;
+    return report('PASS', name, `npm ${args.join(' ')}, ${n} passed`), true;
+  }
   if (r.status === 0) return report('PASS', name, `npm ${args.join(' ')}`), true;
   report('FAIL', name, `npm ${args.join(' ')} exited ${r.status ?? r.error?.message}`);
   console.log(out.trim().split('\n').slice(-25).map((l) => `      | ${l}`).join('\n'));
@@ -207,13 +217,47 @@ function randomSolanaAddress() {
 console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, node ${process.version}`);
 
 // (a) tests and typecheck
-npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract']);
-npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router']);
-npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget']);
-npmCheck('typecheck: router (tsc) and widget sources', ['run', 'typecheck']);
+npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract'], 12);
+npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 104);
+npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
+npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
+npmCheck('agent tests: spending policy, refusals, receipts (stored 1Click answers)', ['run', 'test:agent'], 46);
+npmCheck('typecheck: router, SDK (tsc) and widget sources', ['run', 'typecheck']);
+
+// Offline commands whose output the README quotes
+function npmOutput(args) {
+  const r = spawnSync('npm', args, {cwd: root, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024, timeout: 120_000});
+  return {status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}`};
+}
+{
+  const want = 'plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json';
+  const r = npmOutput(['run', '-s', 'replay:example']);
+  report(r.status === 0 && r.out.includes(want) ? 'PASS' : 'FAIL', 'npm run replay:example: the stored receipt matches its stored 1Click statuses', r.status === 0 ? want.split(':')[0] : `exit ${r.status}`);
+}
+{
+  // The counts the README gives for the contract, the fixtures and the catalogue
+  const c = readJson('contracts/yeet-tools.json');
+  const tools = Array.isArray(c.tools) ? c.tools.length : Object.keys(c.tools).length;
+  const cards = Object.keys(c['x-yeet-cards']).length;
+  const errors = Object.keys(c['x-yeet-errors']).length;
+  const fixtures = readdirSync(new URL('packages/widget/fixtures/', root)).filter((f) => f.endsWith('.json')).length;
+  const memes = readJson('packages/router/src/catalog.json').filter((x) => !['USDC', 'SOL'].includes(x.symbol)).length;
+  const got = {tools, cards, errors, fixtures, memes};
+  const want = {tools: 23, cards: 11, errors: 17, fixtures: 57, memes: 9};
+  const ok = Object.keys(want).every((k) => got[k] === want[k]);
+  report(ok ? 'PASS' : 'FAIL', 'README counts: 23 tools, 11 cards, 17 failure codes, 57 card fixtures, 9 meme coins', JSON.stringify(got));
+}
+{
+  const pkg = readJson('packages/sdk/package.json');
+  let licence = '';
+  try { licence = readFileSync(new URL('packages/sdk/LICENSE', root), 'utf8'); } catch {}
+  const rootLicence = readFileSync(new URL('LICENSE', root), 'utf8');
+  const ok = pkg.name === 'yeet-sdk' && pkg.license === 'MIT' && licence.startsWith('MIT License') && licence.includes('Chaintail Labs Inc.') && rootLicence.includes('All rights reserved');
+  report(ok ? 'PASS' : 'FAIL', 'licences: packages/sdk is yeet-sdk under MIT, the rest of the repo all rights reserved', `${pkg.name}, ${pkg.license}`);
+}
 
 // (b) build, then every card template under 300 KB
-if (npmCheck('build: router and cards', ['run', 'build'])) {
+if (npmCheck('build: router, SDK and cards', ['run', 'build'])) {
   let templates;
   try {
     templates = readJson('packages/widget/dist/templates.json');
@@ -227,7 +271,11 @@ if (npmCheck('build: router and cards', ['run', 'build'])) {
       const bytes = statSync(new URL(`packages/widget/dist/${file}`, root)).size;
       report(bytes < MAX_TEMPLATE_BYTES ? 'PASS' : 'FAIL', `card ${file} under 300 KB`, `${(bytes / 1024).toFixed(1)} KB, ${uri}`);
     }
+    if (files.length !== README_CARDS) report('FAIL', 'card templates', `${files.length} templates, README says ${README_CARDS}`);
   }
+  const r = npmOutput(['run', '-s', 'cards']);
+  const n = Number(r.out.match(/(\d+) previews in /)?.[1]);
+  report(r.status === 0 && n === README_PREVIEWS ? 'PASS' : 'FAIL', `npm run cards: ${README_PREVIEWS} card previews, one per state`, r.status === 0 ? `${n} previews` : `exit ${r.status}`);
 } else {
   report('SKIP', 'card template sizes', 'build failed');
 }
@@ -490,6 +538,17 @@ live.push(['npm run quote: the README dry quote, 20 USDC (Base) into WIF 6 / BOM
   must(plan.id === README_PLAN_ID, `plan id ${plan.id}, README says ${README_PLAN_ID}`);
   must(plan.legs.every((l) => !l.depositAddress), 'a dry plan has a deposit address');
   return {detail: `${plan.id}, dry, ${plan.legs.length} legs, no deposit address`};
+}]);
+
+live.push(['npm run agent:example: four tasks under the committed policy, live dry quotes: 2 approved, 2 refused', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yeet-agent-'));
+  const r = spawnSync('npm', ['run', '-s', 'agent:example', '--', '--receipts', dir], {cwd: root, encoding: 'utf8', shell: process.platform === 'win32', timeout: 120_000});
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  const line = out.split('\n').find((l) => /^\d+ tasks: /.test(l)) ?? '';
+  if (r.status === 1 && /without a quote/.test(line) && !/ 0 without a quote/.test(line)) return {status: 'WARN', detail: `no quote right now: ${line.slice(0, 120)}`};
+  must(r.status === 0, `exit ${r.status}: ${out.trim().split('\n').pop()?.slice(0, 160)}`);
+  must(line.startsWith('4 tasks: 2 approved, 2 refused, 0 without a quote'), `"${line.slice(0, 120)}"`);
+  return {detail: `${line.split('.')[0]}, receipts in a temporary folder`};
 }]);
 
 live.push(['catalogue: every coin still listed by 1Click /tokens with the same asset id and decimals', async () => {

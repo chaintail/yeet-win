@@ -24,7 +24,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="441 tests passing" src="https://img.shields.io/badge/441_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="517 tests passing" src="https://img.shields.io/badge/517_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -250,9 +250,9 @@ npm install
 | Command | What you should see |
 |---|---|
 | `npm install` | `audited 66 packages`, `found 0 vulnerabilities` |
-| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  26 passed, 0 warned, 0 failed, 0 skipped` |
-| `npm run verify -- --offline` | The 16 checks that need no network, the other 10 skipped: `verify: PASS  16 passed, 0 warned, 0 failed, 10 skipped` |
-| `npm test` | The contract suite (12 tests), the router suite (87 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the cards suite (259 tests) and the agent suite (46 tests) |
+| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  45 passed, 0 warned, 0 failed, 0 skipped` |
+| `npm run verify -- --offline` | The 22 checks that need no network, the other 23 skipped: `verify: PASS  22 passed, 0 warned, 0 failed, 23 skipped` |
+| `npm test` | The contract suite (12 tests), the router suite (104 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the cards suite (262 tests) and the agent suite (46 tests): 517 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -267,10 +267,16 @@ npm install
 | Check | What it proves |
 |---|---|
 | contract tests (12) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed |
-| router tests (87) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
-| widget tests (259) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
-| typecheck | The router compiles under `tsc`; the card sources parse |
-| build, card sizes (11 lines) | The router and the cards build; each of the 11 card templates in `packages/widget/dist` is under 300 KB |
+| router tests (104) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
+| widget tests (262) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
+| SDK tests (93) | The generated schemas match `contracts/yeet-tools.json`, every card fixture validates against them, the error model, the MCP client against a local stand-in server |
+| agent tests (46) | The spending policy, each refusal rule, the daily budget and the receipts, against stored 1Click answers |
+| typecheck | The router and the SDK compile under `tsc`; the card sources parse |
+| `npm run replay:example` | Prints `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
+| contract counts | `contracts/yeet-tools.json` has 23 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
+| licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
+| build, card sizes (11 lines) | The router and the cards build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
+| `npm run cards` | It renders 73 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
 | server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it) |
 | server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` answers 401 without sign-in and offers the `yeet:prepare` OAuth scope |
@@ -290,6 +296,7 @@ npm install
 | NEAR ledger route (live) | The same for the three `execute_intents` transactions of `docs/receipts/ledger-route` (`05-buy`, `24-buy`, `25-sell`) |
 | 1Click quote (live) | A dry 1Click quote for 5 USDC (Solana) into WIF |
 | `npm run quote` (live) | The CLI's dry quote returns plan `yeet_6d597398985d0c7e72d0a06c` and creates no deposit address |
+| `npm run agent:example` (live) | The four tasks under the committed policy, on live dry quotes, end `4 tasks: 2 approved, 2 refused, 0 without a quote`; receipts go to a temporary folder. WARN when 1Click has no quote |
 | catalogue (live) | Every coin in `packages/router/src/catalog.json` is still listed by 1Click `/tokens` with the same asset id and decimals; WARN on drift |
 
 Live checks read public endpoints only, with no key: `chatgpt.yeet.win`, `yeet.win`, `1click.chaindefuser.com`, `api.mainnet-beta.solana.com`, `mainnet.base.org`, and for NEAR the archival nodes `archival-rpc.mainnet.fastnear.com` then `archival-rpc.mainnet.near.org` (15 s timeout, one retry each). The transaction hashes, wallets, amounts and deposit addresses are read from the files in `docs/receipts`, not written into the script.
@@ -307,12 +314,12 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (12 tests), the router suite (87 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the cards suite (259 tests) and the agent suite (46 tests) |
+| `npm test` | The contract suite (12 tests), the router suite (104 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the cards suite (262 tests) and the agent suite (46 tests): 517 passed |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses in the command are random and well formed. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
-| `npm run build` | Builds the router and the cards |
-| `npm run typecheck` | The router under `tsc`, and the card sources |
+| `npm run build` | Builds the router, the SDK and the cards |
+| `npm run typecheck` | The router and the SDK under `tsc`, and the card sources |
 | `npm run test:contract` | The contract suite alone |
 | `npm run test:live -w @yeet/router` | 3 tests against the real 1Click API: catalogue still listed, a YEET plan, a SKEET plan (dry quotes; needs network) |
 | `npm run yeet-router -- help` | The CLI: `quote`, `skeet`, `catalog`, `status`, `track`, `replay` |
@@ -328,7 +335,7 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 npm run agent:example
 ```
 
-Four tasks run against the live 1Click quote API. Under the committed policy (10 USDC a task, 25 USDC a day, WIF, TRUMP and BOME), "buy 5 USDC of WIF and 5 of TRUMP" and "buy 10 USDC of BOME" are approved; "buy 12 USDC of PENGU" is refused on `allowedCoins` and `budget.perTaskUsdc`; "buy 10 USDC of WIF" is refused on `budget.perDayUsdc`, because 20 of the day's 25 USDC is already approved. The command ends with `4 tasks: 2 approved, 2 refused`.
+Four tasks run against the live 1Click quote API. Under the committed policy (10 USDC a task, 25 USDC a day, WIF, TRUMP and BOME), "buy 5 USDC of WIF and 5 of TRUMP" and "buy 10 USDC of BOME" are approved; "buy 12 USDC of PENGU" is refused on `allowedCoins` and `budget.perTaskUsdc`; "buy 10 USDC of WIF" is refused on `budget.perDayUsdc`, because 20 of the day's 25 USDC is already approved. The command prints `4 tasks: 2 approved, 2 refused, 0 without a quote`, and `npm run verify` runs it.
 
 The agent holds no key and moves no money: every quote is `dry: true`, so 1Click creates no deposit address, and "approved" means the task is inside the policy. The USDC is quoted from Solana (`fundingChain: "solana"` in `buildYeetPlan`).
 

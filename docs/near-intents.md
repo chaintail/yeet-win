@@ -78,9 +78,10 @@ The person's key was an ed25519 key (`raw_ed25519` intents); the counterparty wa
 People trade on the chain-to-chain route above today. The ledger route is the same idea as the balances inside `intents.near`, built into the production trade code: each account gets its own ledger account in `intents.near`, a buy is one signed intent against that balance, and the coins stay in the ledger account. It is switched on per account. Measured with the test wallet ([receipts/README.md, "NEAR ledger route"](receipts/README.md#near-ledger-route)):
 
 - a buy of WIF for 3 USDC at a quoted cost of 0.69%, settled in NEAR transaction [`6LrZCJMP…Jso3`](https://nearblocks.io/txns/6LrZCJMPhseaWPcEC2jYAJurMrq7Gm2Kv7EkwhmQJso3), 20.643635 WIF received;
-- 1 USDC sent on Solana to the account's permanent deposit address, credited to the ledger account as exactly 1.000000 USDC 83 s after the send's block.
+- 1 USDC sent on Solana to the account's permanent deposit address, credited to the ledger account as exactly 1.000000 USDC 83 s after the send's block;
+- a timed round trip ([receipts/README.md, "timed buy and sell"](receipts/README.md#near-ledger-route-timed-buy-and-sell-14-nov-2026-1542-to-1547-utc)): 2.5 USDC deposited and credited in 83 s, a buy of WIF for 3 USDC in 37 s (NEAR transaction `FqmMUreN2oCDW3nTiiEHfKbKWSxqXWfd5c7Pa5zkZVJu`), and the sell of the 21.373328 WIF back to USDC in 40 s (NEAR transaction `9G6jKcj8rohikMfvxgZA3ZthFByALaPiBGXRyW8yxmUV`). Times are wall-clock for the whole step, from the request to the settled status.
 
-Not measured yet: a sell on this route, and a trade approved by a person from a Privy account.
+Not measured yet: a trade approved by a person from a Privy account on this route.
 
 ## Permanent deposit addresses
 
