@@ -11,7 +11,7 @@ agent                         Privy (auth.privy.io)                 you, in a br
   | login                          |                                      |
   |-- device_authorization ------->|                                      |
   |<-- user code + link -----------|                                      |
-  |   prints the link and code ------------------------------------------>| opens https://chatgpt.yeet.win/agent/approve?user_code=...
+  |   prints the link and code ------------------------------------------>| opens https://mcp.yeet.win/approve?user_code=...
   |                                |<-- device_verify (approve) ----------| signs in to YEET, checks the code, presses Approve
   |-- token (polls every 5 s) ---->|                                      |
   |<-- access token + refresh token|                                      |
@@ -23,7 +23,7 @@ agent                         Privy (auth.privy.io)                 you, in a br
 ```
 
 1. **login** asks Privy for a device code. Privy answers with a short user code and the YEET approval link. The tool prints both and waits.
-2. You open the link. The page (served by YEET at `https://chatgpt.yeet.win/agent/approve`) asks you to sign in with your YEET account and shows the code. Approve only if it is the code your agent printed. The page sends your answer straight to Privy with your own sign-in; YEET's server sees nothing of it.
+2. You open the link. The page (served by YEET at `https://mcp.yeet.win/approve`) asks you to sign in with your YEET account and shows the code. Approve only if it is the code your agent printed. The page sends your answer straight to Privy with your own sign-in; YEET's server sees nothing of it.
 3. The tool polls Privy every 5 seconds (longer if Privy asks it to slow down). Once you approve, Privy issues an access token and a refresh token. The tool writes the refresh token to a file only you can read.
 4. For each command after that, the tool:
    - trades the refresh token for a new access token (Privy rotates the refresh token on every use; the new one is written to disk first);
@@ -60,7 +60,7 @@ npm ci
 export YEET_PRIVY_APP_ID=<the YEET Privy app id>
 
 node src/cli.mjs login
-#   Open this link to approve this agent: https://chatgpt.yeet.win/agent/approve?user_code=BCDF-GHJK
+#   Open this link to approve this agent: https://mcp.yeet.win/approve?user_code=BCDF-GHJK
 #   Code: BCDF-GHJK (approve only if the page shows this same code)
 #   Waiting for approval (the code is valid 10 minutes)…
 #   Approved. This agent's login is stored in /home/you/.config/yeet/agent-access.json (readable by you only).
@@ -82,7 +82,7 @@ Exit codes: 0 done, 1 failed (Privy refused, denied, expired, unreachable), 2 wr
 
 ## Revoke it
 
-- **Everywhere:** open `https://chatgpt.yeet.win/agent/approve`, sign in, and press **Revoke** next to the agent under **Agents with access**. Privy invalidates that agent's refresh tokens at once. An access token or signing key it already holds keeps working until it runs out, at most 15 minutes. The agent's next command then fails with "This agent's access ended … Run login again."
+- **Everywhere:** open `https://mcp.yeet.win/approve`, sign in, and press **Revoke** next to the agent under **Agents with access**. Privy invalidates that agent's refresh tokens at once. An access token or signing key it already holds keeps working until it runs out, at most 15 minutes. The agent's next command then fails with "This agent's access ended … Run login again."
 - **On this computer:** `node src/cli.mjs logout` deletes the token file. That stops this tool from using the access, but the grant itself stays listed on the approval page until you revoke it there (or it expires after 30 days without use).
 
 Only approve a code you started yourself. Someone who sends you an approval link with their code is asking for access to your wallet.

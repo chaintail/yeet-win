@@ -94,8 +94,8 @@ export async function fakePrivy(options = {}) {
       state.device = { device_code: id("dc_"), user_code: "BCDF-GHJK" };
       return send(200, {
         ...state.device,
-        verification_uri: "https://chatgpt.yeet.win/agent/approve",
-        verification_uri_complete: `https://chatgpt.yeet.win/agent/approve?user_code=${state.device.user_code}`,
+        verification_uri: "https://mcp.yeet.win/approve",
+        verification_uri_complete: `https://mcp.yeet.win/approve?user_code=${state.device.user_code}`,
         expires_in: 600,
         interval: 5,
       });

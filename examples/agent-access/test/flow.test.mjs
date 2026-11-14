@@ -38,7 +38,7 @@ test("login: link and code shown, polls at Privy's interval, slow_down adds 5 s,
   t.after(s.privy.close);
   const r = await s.run(["login"]);
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /Open this link to approve this agent: https:\/\/chatgpt\.yeet\.win\/agent\/approve\?user_code=BCDF-GHJK/);
+  assert.match(r.out, /Open this link to approve this agent: https:\/\/mcp\.yeet\.win\/approve\?user_code=BCDF-GHJK/);
   assert.match(r.out, /Code: BCDF-GHJK \(approve only if the page shows this same code\)/);
   assert.match(r.out, /valid 10 minutes/);
   // 5 s, then slow_down (host says interval 10 > 5 + 5), then 10 s for the rest.

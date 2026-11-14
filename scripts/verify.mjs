@@ -60,11 +60,15 @@ function readJsonl(path) {
 // and it is not evidence against the receipt either. A transaction the node answers "not found" for is a FAIL.
 class Unreachable extends Error {}
 
+// Colour codes would split "Tests  273 passed" and break the count, so children run without colour and the output is stripped too.
+const stripAnsi = (s) => s.replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, '');
+
 // Runs an npm script quietly; on failure prints the last lines of its output under the FAIL line.
 // With `passed`, the number of passing tests the README gives for that suite is checked too.
 function npmCheck(name, args, passed) {
-  const r = spawnSync('npm', args, {cwd: root, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024});
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  const env = {...process.env, NO_COLOR: '1', FORCE_COLOR: '0'};
+  const r = spawnSync('npm', args, {cwd: root, env, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024});
+  const out = stripAnsi(`${r.stdout ?? ''}${r.stderr ?? ''}`);
   if (r.status === 0 && passed !== undefined) {
     const n = Number(out.match(/Tests +(\d+) passed/)?.[1] ?? out.match(/ℹ pass (\d+)/)?.[1]);
     if (n !== passed) return report('FAIL', name, `${n} tests passed, README says ${passed}`), false;

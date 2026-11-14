@@ -55,7 +55,7 @@ export YEET_PRIVY_APP_ID=<the YEET Privy app id>
 node src/cli.mjs login
 ```
 
-1. `login` prints a link to `https://chatgpt.yeet.win/agent/approve` and a short code.
+1. `login` prints a link to `https://mcp.yeet.win/approve` and a short code.
 2. The person opens the link, signs in with their YEET account, checks that the page shows the same code, and presses Approve.
 3. `node src/cli.mjs wallets` lists the wallets the agent may use. The Solana wallet signs the trades. Its ledger account is the 64 hex characters of its 32-byte public key.
 
@@ -81,7 +81,7 @@ const {signature} = await wallet.signMessage(Buffer.from(request.message, 'utf8'
 
 ### Revoke it
 
-- **Everywhere:** open `https://chatgpt.yeet.win/agent/approve`, sign in, and press **Revoke** next to the agent under **Agents with access**. The agent can still sign for at most 15 minutes with the access it already holds.
+- **Everywhere:** open `https://mcp.yeet.win/approve`, sign in, and press **Revoke** next to the agent under **Agents with access**. The agent can still sign for at most 15 minutes with the access it already holds.
 - **On this computer:** `node src/cli.mjs logout` forgets this agent's login here. The approval stays listed on the page until it is revoked there.
 
 ## Way 2: its own key and a budget

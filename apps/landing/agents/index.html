@@ -89,7 +89,7 @@ npm ci
 export YEET_PRIVY_APP_ID=&lt;the YEET Privy app id&gt;
 node src/cli.mjs login</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
     <ol>
-      <li><code>login</code> prints a link to <code>https://chatgpt.yeet.win/agent/approve</code> and a short code.</li>
+      <li><code>login</code> prints a link to <code>https://mcp.yeet.win/approve</code> and a short code.</li>
       <li>The person opens the link, signs in with their YEET account, checks that the page shows the same code, and presses Approve.</li>
       <li><code>node src/cli.mjs wallets</code> lists the wallets the agent may use. The Solana wallet signs the trades. Its ledger account is the 64 hex characters of its 32-byte public key.</li>
     </ol>
@@ -109,7 +109,7 @@ const {signature} = await wallet.signMessage(Buffer.from(request.message, 'utf8'
     <p><a href="https://github.com/chaintail/yeet-win/tree/main/examples/agent-mcp"><code>examples/agent-mcp</code></a> does all of this with <code>--account owner</code>. It runs in dry mode by default: it quotes, opens no wallet and signs nothing. <code>--live</code> prepares, checks <code>signer_id</code>, signs and submits.</p>
     <h3>Revoke it</h3>
     <ul>
-      <li><strong>Everywhere:</strong> open <code>https://chatgpt.yeet.win/agent/approve</code>, sign in, and press <strong>Revoke</strong> next to the agent under <strong>Agents with access</strong>. The agent can still sign for at most 15 minutes with the access it already holds.</li>
+      <li><strong>Everywhere:</strong> open <code>https://mcp.yeet.win/approve</code>, sign in, and press <strong>Revoke</strong> next to the agent under <strong>Agents with access</strong>. The agent can still sign for at most 15 minutes with the access it already holds.</li>
       <li><strong>On this computer:</strong> <code>node src/cli.mjs logout</code> forgets this agent's login here. The approval stays listed on the page until it is revoked there.</li>
     </ul>
   </section>

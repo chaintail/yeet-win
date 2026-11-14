@@ -84,6 +84,6 @@ test('account: owner or agent on quote and prepare, agent when left out; the doc
   }
   const h2 = md.split('\n').filter(l => l.startsWith('## ')).map(l => l.slice(3));
   assert.deepEqual(h2, ['Connect', 'Way 1: the same wallet', 'Way 2: its own key and a budget', 'Tools', 'Limits', 'Errors']);
-  assert.ok(md.includes('https://chatgpt.yeet.win/agent/approve'));
+  assert.ok(md.includes('https://mcp.yeet.win/approve'));
   assert.ok(md.includes('`account: "owner"`') && md.includes('`account: "agent"`'));
 });
