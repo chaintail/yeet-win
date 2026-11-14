@@ -1223,7 +1223,7 @@
     },
     "lucky": {
       "type": "object",
-      "description": "The lucky wheel: the server’s hottest coins today; YEET amount_usdc into the landed coin for one bonus daily spin and a stamp of that coin.",
+      "description": "The lucky wheel: the coins the server picked at random for today, not by popularity; YEET amount_usdc into the landed coin for one bonus daily spin and a stamp of that coin.",
       "properties": {
         "lucky_id": {
           "$ref": "#/$defs/lucky_id"
@@ -4332,7 +4332,7 @@
     "lucky": {
       "uri": "ui://yeet/lucky-v1.html",
       "title": "Lucky wheel",
-      "description": "A trading offer: five hot coins, the wheel picks one, and a YEET of the offered amount into it."
+      "description": "A trading offer: five coins picked at random, the wheel picks one, and a YEET of the offered amount into it."
     },
     "fund": {
       "uri": "ui://yeet/fund-v1.html",

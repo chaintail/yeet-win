@@ -790,13 +790,14 @@ test('already spun: a reopened card shows today\'s spin at rest, from widget sta
   try { await left.frames(32); assert.equal(left.calls.length, 0); } finally { await left.close(); }
 });
 
-test('the lucky wheel: five hot coins, a spin picks one, the offer opens a 5 USDC YEET quote for it', async () => {
+test('the lucky wheel: five lucky coins, a spin picks one, the offer opens a 5 USDC YEET quote for it', async () => {
   const lucky = (slice) => ({structuredContent: {lucky: {lucky_id: 'l_7k2m9q4x8v1b', wheel: ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT'].map((coin) => ({coin})), slice, amount_usdc: '5', claimed: false}}});
   const card = await mount('lucky', {bridge: 'openai', initial: lucky(null), tools: {lucky_spin: () => lucky(2), yeet_propose: () => withExpiry(fixture('basket').result, VALID_MS)}});
   try {
     assert.equal(phase(card), 'lucky-ready');
     assert.deepEqual(coins(card), ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT']);
-    assert.match(card.text(), /Today’s 5 hottest coins: WIF, BOME, PENGU, TRUMP, NEARKAT\./);
+    assert.match(card.text(), /Today’s 5 lucky coins: WIF, BOME, PENGU, TRUMP, NEARKAT\./);
+    assert.doesNotMatch(card.text(), /\bhot(test)?\b/i, 'the coins are picked at random: the card never calls them hot');
     assert.equal(card.$('.wx-total').hidden, true, 'the lucky wheel shows coins, not the XP total');
     assert.ok(!card.$('[data-role=lucky-yeet]'), 'no offer before the spin');
     await card.click(hub(card));
@@ -1003,3 +1004,15 @@ for (const bridge of BRIDGES) {
     } finally { await lost.close(); }
   });
 }
+
+// The amount row of the basket card on a narrow card (320 to 390 px, measured in Chrome): four chips share one row,
+// every chip may shrink, and the words of the fourth one ("$ Other") stay inside it. jsdom lays nothing out, so this
+// holds the rules that make it so.
+test('the amount chips fit a narrow card: each may shrink, and the "Other" chip keeps its words inside itself', async () => {
+  const {cardHtml} = await import('../index.mjs');
+  const html = cardHtml('basket');
+  assert.match(html, /\.amts>\*\{min-width:0;flex:1 1 0\}/);
+  assert.match(html, /@media \(max-width:400px\)\{\.amts\{gap:4px\}[^@]*\.amts label\{justify-content:flex-start;padding-left:8px;overflow:hidden\}[^@]*\.amts label \.hint\{left:19px\}\}/);
+  assert.match(html, /@media \(max-width:345px\)\{[^@]*font-size:13px[^@]*\.amts label \.hint\{left:16px\}\}/);
+  assert.doesNotMatch(html, /\.amts\{[^}]*flex-wrap/, 'one row, not two');
+});

@@ -1,7 +1,7 @@
 # Wheel card
 
 The daily wheel card in the chat (the check-in): every slice is a coin, a spin lands on one, pays XP and adds a stamp of
-that coin. The lucky wheel (a trading offer: five hot coins, YEET into the landed coin) is its own card, drawn by the
+that coin. The lucky wheel (a trading offer: five coins picked at random, YEET into the landed coin) is its own card, drawn by the
 same rotor code and never inside the daily wheel: the lucky wheel spins only its own draw, and the bonus spin a lucky
 YEET earns is spun on the daily wheel. Cards, tools and states: [CARDS.md](CARDS.md).
 
@@ -24,7 +24,7 @@ YEET earns is spun on the daily wheel. Cards, tools and states: [CARDS.md](CARDS
 | Tap the centre of the wheel to spin (39243) | Yes. The hub is the button. |
 | The XP flies off the slice into the total XP, top left, which ticks up; particles (39243) | Yes. One chip per award part (slice, streak bonus, set bonus) flies to the total, then the total counts up. |
 | Daily streak with milestones on day 3 and 7, repeating; each milestone gives an extra spin that day (39247) | Yes. The streak row is the 7-day block holding today; days 3 and 7 carry the wheel mark. |
-| Lucky wheel: five hottest coins, spin, YEET $5 into the landed coin for a bonus spin (XP and a stamp) (39247) | Yes. The card is driven by the server's `lucky_wheel` and `lucky_spin` results. |
+| Lucky wheel: five coins picked at random (the card says "Today’s 5 lucky coins"), spin, YEET $5 into the landed coin for a bonus spin (XP and a stamp) (39247) | Yes. The card is driven by the server's `lucky_wheel` and `lucky_spin` results. |
 | Earlier wheel notes: near-miss landing that settles to the slice centre; one size, no zoom; numbers say XP | Yes. Same landing math as `src/wheel.js` (a test keeps them equal); no zoom; every number on a slice reads `+N XP`. |
 
 Not built: sound (the old XP wheel had synthesized sound; the owner's wheel-card spec does not ask for it). The
@@ -71,7 +71,7 @@ All optional, so an older server still validates:
 2. **Lucky wheel** (nothing exists yet; the card's lucky mode stays dark until the server returns `lucky`):
    - Tool `lucky_wheel` (visible to the model, card `home`), input `{}`. Output:
      `{"lucky": {"lucky_id": "l_7k2m9q4x8v1b", "wheel": [{"coin": "WIF"}, {"coin": "BOME"}, {"coin": "PENGU"}, {"coin": "TRUMP"}, {"coin": "NEARKAT"}], "slice": null, "amount_usdc": "5", "claimed": false, "expires_at": "2026-11-14T00:00:00Z"}}`.
-     `lucky_id` matches `^l_[a-z0-9]{8,40}$`; `wheel` is the server's five hottest coins, 2 to 8 entries.
+     `lucky_id` matches `^l_[a-z0-9]{8,40}$`; `wheel` is the server's five coins of the day (picked at random, not by popularity), 2 to 8 entries.
    - Tool `lucky_spin` (card only, `widgetAccessible`), input `{lucky_id}`. Output: the same object with `slice` set,
      drawn by the server (keyed like the daily coin draw, for example HMAC(secret, `account|day|lucky`)). A repeat
      returns the same slice.

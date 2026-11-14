@@ -1,7 +1,7 @@
 (function yeetWheelCardFactory(window){
 'use strict';
 // The daily wheel card (a check-in): every slice is a coin; a spin lands on one, pays XP and adds a stamp of that coin.
-// The lucky wheel card (a trading offer: five hot coins, YEET into the landed coin) is drawn by the same rotor in its
+// The lucky wheel card (a trading offer: five coins picked at random, YEET into the landed coin) is drawn by the same rotor in its
 // own card, never inside the daily wheel: the lucky wheel spins only its own draw, and the bonus spin a lucky YEET
 // earns is spun on the daily wheel.
 // The server draws (daily_spin, docs/WHEEL-STAMPS.md); this only moves to the slice it names.
@@ -175,7 +175,7 @@ function describe(m,now=Date.now()){
  else if(phase==='lucky-landed')out.hub={main:m.lucky.coin,sub:'',enabled:false};
  if(m.mode==='lucky'){
   const L=m.lucky;
-  if(phase==='lucky-ready'){out.say.push(`Today’s ${m.slices.length} hottest coins: ${m.slices.map(s=>s.coin).join(', ')}.`);out.say.push('Tap the wheel to pick one.')}
+  if(phase==='lucky-ready'){out.say.push(`Today’s ${m.slices.length} lucky coins: ${m.slices.map(s=>s.coin).join(', ')}.`);out.say.push('Tap the wheel to pick one.')}
   if(phase==='spinning')out.say.push('Spinning…');
   if(phase==='lucky-landed'){out.say.push(`The wheel picked ${L.coin}.`);out.offer={coin:L.coin,amount_usdc:L.amount_usdc,lucky_id:L.lucky_id,
    label:`YEET $${L.amount_usdc} into ${L.coin}`,line:`YEET $${L.amount_usdc} into ${L.coin} and get a bonus spin: more XP and another stamp.`}}

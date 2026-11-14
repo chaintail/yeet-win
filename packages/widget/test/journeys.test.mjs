@@ -47,7 +47,7 @@ test('the check-in card is the daily wheel alone: no wallet card above it, a spi
   } finally { await card.close(); }
   for (const view of ['wheel', 'home']) {
     const wrong = await mount(view, {bridge: 'openai', initial: lucky(null)});
-    try { assert.equal(wrong.$('[data-role=lucky-yeet]'), null); assert.doesNotMatch(wrong.text(), /hottest coins|Lucky wheel/); assert.ok(wrong.$('.yc.problem'), `${view}: a lucky wheel is not drawn in the daily wheel`); } finally { await wrong.close(); }
+    try { assert.equal(wrong.$('[data-role=lucky-yeet]'), null); assert.doesNotMatch(wrong.text(), /lucky coins|hottest coins|Lucky wheel/); assert.ok(wrong.$('.yc.problem'), `${view}: a lucky wheel is not drawn in the daily wheel`); } finally { await wrong.close(); }
   }
 });
 
