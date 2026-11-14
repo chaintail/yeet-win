@@ -1,4 +1,4 @@
-# @yeet/sdk
+# yeet-sdk
 
 The public, typed description of the YEET server's interface.
 
@@ -16,7 +16,7 @@ contract into code you can run against the server:
 ## Use it
 
 ```ts
-import { createYeetClient, YeetToolError } from "@yeet/sdk";
+import { createYeetClient, YeetToolError } from "yeet-sdk";
 
 const yeet = createYeetClient({ baseUrl: "https://chatgpt.yeet.win", accessToken: process.env.YEET_ACCESS_TOKEN });
 
@@ -61,7 +61,7 @@ client throws `YeetAuthError` carrying that URL, and `getProtectedResource()` re
 ## Generated from the contract
 
 ```bash
-npm run gen -w @yeet/sdk     # rewrites src/generated.ts from contracts/yeet-tools.json
+npm run gen -w yeet-sdk     # rewrites src/generated.ts from contracts/yeet-tools.json
 ```
 
 [`scripts/gen.ts`](scripts/gen.ts) reads the contract's JSON-schema subset and writes Zod. A keyword outside the
@@ -72,8 +72,8 @@ it came from, and `TOOLS_HASH` is the contract's own hash of the tool list.
 ## Tests
 
 ```bash
-npm test -w @yeet/sdk          # 93 tests, no network
-npm run test:live -w @yeet/sdk # 2 tests against https://chatgpt.yeet.win, public endpoints only
+npm test -w yeet-sdk          # 93 tests, no network
+npm run test:live -w yeet-sdk # 2 tests against https://chatgpt.yeet.win, public endpoints only
 ```
 
 - **Fixtures.** All 57 results in [`packages/widget/fixtures`](../widget/fixtures) (the ones the cards are tested
@@ -96,7 +96,7 @@ It proves:
   unknown field, and every fixture the cards are built on passes it.
 - The public surface of the live server matches: `/version` has the documented shape, tiers and limits, and the MCP
   endpoint refuses a call without sign-in and advertises the documented scopes. Anyone can rerun this with
-  `npm run test:live -w @yeet/sdk`.
+  `npm run test:live -w yeet-sdk`.
 - Anyone with an access token can check the rest themselves. `callTool` validates every answer of the live server
   against the contract and throws on the first field that differs, so a server that drifted from this repo cannot
   answer through this client unnoticed.
@@ -110,3 +110,7 @@ It does not prove:
   results they validate are the repo's fixtures, and the authenticated client paths run against the local stand-in,
   which follows the MCP streamable HTTP specification, not against a recording of the live server.
 - That the server runs the commit `/version` reports.
+
+## Licence
+
+MIT, copyright Chaintail Labs Inc.: see [LICENSE](LICENSE). The rest of this repository is not under this licence; see the [root LICENSE](../../LICENSE).

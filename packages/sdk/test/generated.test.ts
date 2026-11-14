@@ -9,7 +9,7 @@ describe("generated schemas follow contracts/yeet-tools.json", () => {
   const c = contract();
   const names = Object.keys(c.tools);
 
-  it("src/generated.ts is what the generator writes for the current contract (run: npm run gen -w @yeet/sdk)", () => {
+  it("src/generated.ts is what the generator writes for the current contract (run: npm run gen -w yeet-sdk)", () => {
     expect(readFileSync(GENERATED_PATH, "utf8") === generate(contractText()), "src/generated.ts is stale").toBe(true);
   });
 

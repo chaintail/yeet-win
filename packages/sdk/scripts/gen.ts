@@ -2,7 +2,7 @@
  * Generates src/generated.ts from contracts/yeet-tools.json: one Zod schema per `$defs` entry, and per tool its
  * input, its structured output and its card-only result `_meta`, plus the error catalogue, scopes and cards.
  *
- *   npm run gen -w @yeet/sdk
+ *   npm run gen -w yeet-sdk
  *
  * The contract uses a small JSON-schema subset (contracts/README.md "Schema subset"). Anything outside it stops the
  * generator with the path of the node, so a keyword is never silently dropped. test/generated.test.ts runs
@@ -177,7 +177,7 @@ export function generate(contractText: string = readFileSync(CONTRACT_PATH, "utf
   const out: string[] = [];
   out.push(
     "// GENERATED from contracts/yeet-tools.json by scripts/gen.ts. Do not edit by hand.",
-    "// Regenerate: npm run gen -w @yeet/sdk   (test/generated.test.ts fails when this file is stale)",
+    "// Regenerate: npm run gen -w yeet-sdk   (test/generated.test.ts fails when this file is stale)",
     'import { z } from "zod";',
     "@@RUNTIME@@",
     "",

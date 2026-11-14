@@ -395,10 +395,10 @@ It handles discovery and client registration for ChatGPT, PKCE, a consent screen
 
 ## Server SDK
 
-The server's code is private; its interface is not. [`packages/sdk`](packages/sdk/README.md) (`@yeet/sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 23 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`) that validates every call before it is sent and every answer when it returns.
+The server's code is private; its interface is not. [`packages/sdk`](packages/sdk/README.md) (`yeet-sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 23 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`) that validates every call before it is sent and every answer when it returns.
 
-- All 57 card fixtures validate against it, and it agrees with `contracts/validate.mjs` on each of them: `npm test -w @yeet/sdk` (93 tests).
-- The live server's public surface matches it, `/version` and the 401 with the advertised scopes: `npm run test:live -w @yeet/sdk`.
+- All 57 card fixtures validate against it, and it agrees with `contracts/validate.mjs` on each of them: `npm test -w yeet-sdk` (93 tests).
+- The live server's public surface matches it, `/version` and the 401 with the advertised scopes: `npm run test:live -w yeet-sdk`.
 - What it proves about the server and what it does not: [packages/sdk/README.md](packages/sdk/README.md#what-this-proves-and-what-it-does-not).
 
 ## Limits
@@ -512,4 +512,6 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 ## Licence
 
-All rights reserved by Chaintail Labs Inc. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE). It may be released under the MIT License after the NEAR Hackathon judging period ends.
+All rights reserved by Chaintail Labs Inc., except `packages/sdk`. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE). It may be released under the MIT License after the NEAR Hackathon judging period ends.
+
+`packages/sdk` (`yeet-sdk`) is under the MIT License now: see [packages/sdk/LICENSE](packages/sdk/LICENSE).

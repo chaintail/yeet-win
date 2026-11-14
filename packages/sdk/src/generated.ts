@@ -1,14 +1,14 @@
 // GENERATED from contracts/yeet-tools.json by scripts/gen.ts. Do not edit by hand.
-// Regenerate: npm run gen -w @yeet/sdk   (test/generated.test.ts fails when this file is stale)
+// Regenerate: npm run gen -w yeet-sdk   (test/generated.test.ts fails when this file is stale)
 import { z } from "zod";
 import { unique } from "./runtime.js";
 
 /** sha256 of the contracts/yeet-tools.json this file was generated from. */
-export const CONTRACT_SHA256 = "258ac7b54d1530acf65f91eb5fbc07533ad95d1d6d28097813b2e2d5e527344d";
+export const CONTRACT_SHA256 = "c30be33ca6b5ba0b40490c47ca218cdd00f1e304a3052e8ae779ffff39a97cc9";
 export const CONTRACT_VERSION = "1.0.0";
 /** The tool list the server advertises (`x-yeet-app.tools_version`) and the hash of its shape. */
-export const TOOLS_VERSION = "tools-6";
-export const TOOLS_HASH = "62d4cf64559dc91f9adfb53742f5d58a35c346f0f0ac77ff7155d246509627a4";
+export const TOOLS_VERSION = "tools-7";
+export const TOOLS_HASH = "a5b0e24f8e089d4f938d6a400fdd406dc10e701aff156f7000121341a8cfb9ec";
 
 // ---- $defs: the shared pieces ----
 
@@ -451,10 +451,12 @@ export const ChangePct = z.strictObject({
 });
 export type ChangePct = z.infer<typeof ChangePct>;
 
-/** How far a deposit to the person’s YEET deposit address is, when the server follows it. steps: the stages this account’s card shows, in order (only stages the server can really observe are listed). stage: where it is now; other_coin: a coin that is not USDC arrived, named in coin. arrived_usdc: the USDC that arrived, once stage is ready. No address is ever in here. */
+/** How far a deposit to the person’s YEET deposit address is, when the server follows it. steps: the stages this account’s card shows, in order (only stages the server can really observe are listed). stage: where it is now; detected: the USDC was seen arriving at the deposit address on its network and is not in the account yet (detected_usdc and detected_tx when known); other_coin: a coin that is not USDC arrived, named in coin. arrived_usdc: the USDC that arrived, once stage is ready. No address is ever in here. */
 export const DepositWatch = z.strictObject({
-  steps: z.array(z.enum(["waiting", "found", "preparing", "ready"])).min(2).max(4).refine(unique, "items must be unique"),
-  stage: z.enum(["waiting", "found", "preparing", "ready", "other_coin"]),
+  steps: z.array(z.enum(["waiting", "detected", "found", "preparing", "ready"])).min(2).max(4).refine(unique, "items must be unique"),
+  stage: z.enum(["waiting", "detected", "found", "preparing", "ready", "other_coin"]),
+  detected_usdc: Usdc.optional(),
+  detected_tx: z.string().regex(new RegExp("^(0x[0-9a-f]{64}|[1-9A-HJ-NP-Za-km-z]{64,90})$")).optional(),
   arrived_usdc: Usdc.optional(),
   coin: z.string().regex(new RegExp("^[A-Za-z0-9$.]{1,16}$")).optional(),
 });
@@ -477,7 +479,7 @@ export type Deposit = z.infer<typeof Deposit>;
 
 /** yeet_overview: YEET overview. Arguments. */
 export const YeetOverviewInput = z.strictObject({
-  app_version: z.enum(["tools-6"]),
+  app_version: z.enum(["tools-7"]),
   card_build: CardBuild.optional(),
 });
 export type YeetOverviewInput = z.infer<typeof YeetOverviewInput>;
@@ -841,6 +843,7 @@ export const YeetFundOutput = z.strictObject({
   fund_url: HttpsUrl.optional(),
   methods: z.array(z.enum(["crypto", "card"])).max(2).refine(unique, "items must be unique").optional(),
   watch: DepositWatch.optional(),
+  min_deposit_usdc: Usdc.optional(),
   guidance: Guidance.optional(),
 });
 export type YeetFundOutput = z.infer<typeof YeetFundOutput>;

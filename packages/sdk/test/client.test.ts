@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, YeetAuthError, YeetHttpError, YeetRpcError, YeetToolError, YeetValidationError, createYeetClient, resourceMetadataOf, sseMessages, tools } from "../src/index.js";
+import { TOOLS_VERSION } from "../src/generated.js";
 import { contract, fixture } from "./helpers.js";
 import { SESSION, TOKEN, VERSION_BODY, startStub, type Stub } from "./stub-server.js";
 
@@ -17,7 +18,7 @@ describe("createYeetClient against a local stub server", () => {
     expect(init.protocolVersion).toBe(PROTOCOL_VERSION);
     expect(init.serverInfo.name).toBe("yeet");
     const [first, second] = stub.seen;
-    expect(first).toMatchObject({ method: "POST", url: "/", body: { jsonrpc: "2.0", method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "@yeet/sdk" } } } });
+    expect(first).toMatchObject({ method: "POST", url: "/", body: { jsonrpc: "2.0", method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "yeet-sdk" } } } });
     expect(first!.headers.authorization).toBe(`Bearer ${TOKEN}`);
     expect(first!.headers.accept).toBe("application/json, text/event-stream");
     expect(second!.body).toEqual({ jsonrpc: "2.0", method: "notifications/initialized" });
@@ -92,7 +93,7 @@ describe("createYeetClient against a local stub server", () => {
     const limit = await client().callTool("yeet_propose", { request_id: "r-4", amount_usdc: "9999", legs: [{ symbol: "WIF", parts: 1 }] }).catch((e: unknown) => e);
     expect(limit).toBeInstanceOf(YeetToolError);
     expect(limit).toMatchObject({ code: "LIMIT_EXCEEDED", retryable: false, documented: true, tool: "yeet_propose" });
-    const outdated = await client().callTool("yeet_overview", { app_version: "tools-6" }).catch((e: unknown) => e);
+    const outdated = await client().callTool("yeet_overview", { app_version: TOOLS_VERSION }).catch((e: unknown) => e);
     expect(outdated).toMatchObject({ code: "APP_OUTDATED", failureMeta: { error: "APP_OUTDATED" } });
     expect((outdated as YeetToolError).failure.app_refresh?.url).toBe("https://chatgpt.com/plugins");
   });

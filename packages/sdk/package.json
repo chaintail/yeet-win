@@ -1,5 +1,5 @@
 {
-  "name": "@yeet/sdk",
+  "name": "yeet-sdk",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -26,5 +26,5 @@
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
   },
-  "license": "SEE LICENSE IN LICENSE"
+  "license": "MIT"
 }
