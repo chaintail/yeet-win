@@ -35,7 +35,7 @@
 <link rel="stylesheet" href="wheel.css?v=16">
 <link rel="stylesheet" href="styles.css?v=16">
 <link rel="stylesheet" href="marlin.css?v=16">
-<link rel="stylesheet" href="agents.css?v=1">
+<link rel="stylesheet" href="agents.css?v=2">
 <script>document.documentElement.className = "js";
 /* --lvh: 1% of the large viewport, measured once and again only when the width changes, so a browser toolbar (or an in-app WebView resizing its height) never changes a height on the page */
 (function () { var r = document.documentElement, w = -1; function lock() { if (innerWidth === w) return; w = innerWidth; var p = document.createElement("div"); p.style.cssText = "position:absolute;top:0;left:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none"; r.appendChild(p); r.style.setProperty("--lvh", p.offsetHeight / 100 + "px"); r.removeChild(p); } lock(); addEventListener("resize", lock); })();</script>
@@ -100,7 +100,7 @@
 <header class="top">
   <a class="lockup" href="/" aria-label="yeet.win"><span class="lk-y" data-type>yeet</span><svg class="lk-b" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg><span class="lk-w" data-type>win</span></a>
 </header>
-<a class="top-link" href="/agents/">AI agent docs</a>
+<nav class="top-links" aria-label="Top"><a class="top-link" href="/blog/magic-of-near-intents/">Blog</a><a class="top-link" href="/agents/">AI agent docs</a></nav>
 
 <main>
   <section class="scene ask" id="ask" aria-labelledby="ask-h">

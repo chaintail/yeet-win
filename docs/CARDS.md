@@ -138,8 +138,8 @@ Every tool except `yeet_overview`, `yeet_terms` and `yeet_how_it_works` answers 
 `terms`) until the person accepted the current version of the YEET terms. A card that is handed that answer, or gets
 it from its own call, shows one line and no error card:
 
-- `terms.mode: "chat"`: "Accept the YEET terms in the chat to continue". ChatGPT shows the statements itself and
-  records the acceptance with `yeet_accept_terms` (a card can never call it: `widgetAccessible: false`).
+- `terms.mode: "chat"`: "Accept the YEET terms in the chat to continue". The terms are accepted in the terms card
+  (`yeet_terms`, below), or by ChatGPT with `yeet_accept_terms` where no card is shown.
 - `terms.mode: "page"`: "Accept the YEET terms to continue." and the link "Open the YEET terms" (`terms.page_url`,
   opened through the host).
 
@@ -147,7 +147,27 @@ The card tells the model once (context only). The next successful answer brings 
 refusal as an error result: `isError`, the JSON text, and no `structuredContent` (the tools' output schemas describe
 successes only, and an MCP client checks any `structuredContent` against them). The card reads the text; where the
 host hands it only `window.openai.toolOutput` and the result's `_meta`, it reads the card-only copy in
-`_meta["yeet/failure"]` (`error`, `message`, `fund_url`, `terms.mode`, `terms.page_url`). The terms themselves are never drawn in a card.
+`_meta["yeet/failure"]` (`error`, `message`, `fund_url`, `terms.mode`, `terms.page_url`). Only the terms card and the
+welcome card draw the statements themselves.
+
+## The terms card
+
+`yeet_terms` carries the terms card (`terms-v1.html`). The welcome card shows the same card in its place while
+`terms.accepted` is false and `terms.mode` is `chat`, so the overview of a new account, or of anyone after a new
+terms version, opens with the terms and nothing else.
+
+- Header "The yeet rules" and the version date, one line of intro.
+- One row per statement in `terms.statements`, in the server's order, with the server's text: the whole row is the
+  checkbox, and "Read" opens that statement's `url`. Rows with `required: false` (product emails) sit in their own
+  "Optional" group and never hold the button back. There is no control that ticks several rows.
+- "3 of 8 ticked" counts the required rows. "Accept and start" stays disabled until all of them are ticked.
+- On a tap the card calls `yeet_accept_terms` (`widgetAccessible: true`) with `terms.version` and exactly the ticked
+  ids, shows "Accepting…", then "You're in." and posts one report ("YEET card: The person ticked every required
+  statement and accepted the YEET terms, version …, in the card. Optional statements ticked: …"). The welcome card
+  turns into the welcome with the overview that answer carries.
+- A failure shows "That didn't go through" and "Try again", ticks kept. A `TERMS_REQUIRED` answer with newer terms
+  replaces the rows, unticked. Terms already accepted (or reported from this card before) show the accepted state.
+- Page mode (`terms.mode: "page"`) keeps the welcome card and the page link.
 
 ## The win code card
 

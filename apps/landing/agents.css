@@ -28,3 +28,7 @@ html.hit .top-link { animation: hit .16s steps(4, end); }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl td:first-child code { white-space: nowrap; }
 #limits .tbl table { min-width: 0; }
+
+.top-links { position: absolute; z-index: 3; right: var(--edge); top: 14px; display: flex; gap: 8px; }
+.top-links .top-link { position: static; }
+@media (min-width: 900px) { .top-links { top: 25px; } }

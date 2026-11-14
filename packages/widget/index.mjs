@@ -97,6 +97,8 @@ export function forView(text, view) {
 const NO_WHEEL = '(()=>({logic:{normalizeSpin:()=>null,normalizeLucky:()=>null}}))';
 /** Full-line `//` comments out: the stamped modules keep their code, the template its size budget. */
 const noLineComments = (text) => text.replace(/^[ \t]*\/\/.*\n/gm, '');
+/** The card stylesheets' comments out, after the `#if` blocks are cut: the same budget. */
+const noCssComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 /** The vendored card-builder contract (src/vendor/wallet-request.mjs, verbatim) as an expression: {privyRpcBody, privyRpcBodies, checkBatch, checkIntent, reactSdkArgs, signedFromWallet, signedFromWallets}. */
 export function walletRequestSource() {
   const body = noLineComments(read('./src/vendor/wallet-request.mjs')).replace(/^export /gm, '');
@@ -155,7 +157,7 @@ export function cardHtml(view, {signer = signerConfig(), build = cardBuild()} = 
   return read('./src/yeet-card.html')
     .replace('__TITLE__', () => CARDS[view].title)
     .replace('__VIEW_NAME__', () => view)
-    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + forView(read('./src/yeet-card.css'), view) + (wheel ? forView(read('./src/wheel-card.css'), view) : ''))
+    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), view) + (wheel ? forView(read('./src/wheel-card.css'), view) : '')))
     .replace('__SCRIPT__', () => script.replaceAll('</script', '<\\/script'));
 }
 

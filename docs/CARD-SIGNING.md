@@ -122,7 +122,7 @@ NEAR Intents deposit request credits and refunds the person's own account. When 
 ## 8. Tests and renders
 
 - `npm run test:summary -w @yeet/widget` builds the cards and prints one line, for example
-  `PASS widget tests 273/273 (0 failed)`.
+  `PASS widget tests 303/303 (0 failed)`.
 - `test/signing.test.mjs` covers the machine against a fake server and a fake wallet on a virtual clock (Solana and
   Base, the Base top-up, a signing window that closes once and twice, finishing on the YEET page, a slow settlement, a
   wallet mismatch) and the card (one row per coin, "n of N landed", partial wording, nothing sent, limits, and the
