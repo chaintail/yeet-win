@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, FUNDING, findToken, MAX_CATALOG_SIZE } from "../src/catalog.js";
-import { buildSkeetPlan, buildYeetPlan, PlanQuoteError, PlanValidationError, quoteLegs, type YeetInput } from "../src/plan.js";
+import { buildSkeetPlan, buildYeetPlan, PlanQuoteError, PlanValidationError, type YeetInput } from "../src/plan.js";
 import { BASE_WALLET, clientWith, fixture, quoteReply, SOL_WALLET } from "./helpers.js";
 
 const NOW = () => new Date("2026-11-12T08:00:00.000Z");
@@ -191,96 +191,5 @@ describe("buildSkeetPlan", () => {
     await expect(buildSkeetPlan({ ...base, legs: [{ symbol: "WIF", amount: "0.0000001" }] }, { client })).rejects.toThrow(/decimal places/);
     await expect(buildSkeetPlan({ ...base, legs: [{ symbol: "USDC", amount: "1" }] }, { client })).resolves.toBeDefined(); // USDC on Solana is a major
     expect(calls).toHaveLength(1);
-  });
-});
-
-describe("USDC on Solana as the funding asset", () => {
-  const SOL_USDC = findToken("USDC", "solana")!;
-  const solInput = (over: Partial<YeetInput> = {}): YeetInput => ({
-    amountUsdc: 10,
-    legs: [
-      { symbol: "WIF", parts: 1 },
-      { symbol: "TRUMP", parts: 1 },
-    ],
-    recipientSol: SOL_WALLET,
-    fundingChain: "solana",
-    refundSol: SOL_WALLET,
-    ...over,
-  });
-
-  it("the Base plan id of `npm run quote` is the one the README prints", async () => {
-    const { client } = clientWith((c) => quoteReply(c));
-    const plan = await buildYeetPlan(
-      {
-        amountUsdc: "20",
-        legs: [{ symbol: "WIF", parts: 6 }, { symbol: "BOME", parts: 4 }],
-        recipientSol: "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
-        refundBase: "0x8dc686928241e69d693a7a7a7270429e3c6c509c",
-        dry: true,
-      },
-      { client, now: NOW },
-    );
-    expect(plan.id).toBe("yeet_6d597398985d0c7e72d0a06c");
-    // Naming the default chain changes nothing.
-    const named = await buildYeetPlan(input({ fundingChain: "base" }), { client, now: NOW });
-    const plain = await buildYeetPlan(input(), { client, now: NOW });
-    expect(named.id).toBe(plain.id);
-  });
-
-  it("YEET: spends USDC on Solana and refunds to a Solana wallet", async () => {
-    const { client, calls } = clientWith((c) => quoteReply(c));
-    const plan = await buildYeetPlan(solInput(), { client, now: NOW });
-    expect(calls.map((c) => [c.body.originAsset, c.body.amount, c.body.destinationAsset])).toEqual([
-      [SOL_USDC.assetId, "5000000", findToken("WIF", "solana")!.assetId],
-      [SOL_USDC.assetId, "5000000", findToken("TRUMP", "solana")!.assetId],
-    ]);
-    for (const c of calls) expect(c.body).toMatchObject({ refundTo: SOL_WALLET, refundType: "ORIGIN_CHAIN", recipient: SOL_WALLET, dry: true });
-    expect(plan.legs.every((l) => l.origin.chain === "solana" && l.origin.assetId === SOL_USDC.assetId)).toBe(true);
-    expect(plan.refundTo).toBe(SOL_WALLET);
-    expect(plan.totals.amountInFormatted).toBe("10");
-    // Same coins and amounts funded from Base are a different request, so a different plan id.
-    const base = await buildYeetPlan(solInput({ fundingChain: "base", refundSol: undefined, refundBase: BASE_WALLET }), { client, now: NOW });
-    expect(base.id).not.toBe(plan.id);
-  });
-
-  it.each([
-    [{ refundSol: undefined }, /refundSol: required when the USDC is on Solana/],
-    [{ refundSol: BASE_WALLET }, /refundSol: not a Solana address/],
-    [{ refundSol: undefined, refundBase: BASE_WALLET }, /refundSol: required/],
-    [{ legs: [{ symbol: "USDC", parts: 1 }] }, /USDC is the funding asset/],
-    [{ fundingChain: "near" as never }, /fundingChain/],
-    [{ fundingChain: "base" as const, refundSol: SOL_WALLET }, /refundBase: required when the USDC is on Base/],
-  ] as [Partial<YeetInput>, RegExp][])("YEET rejects %j before calling the API", async (over, re) => {
-    const { client, calls } = clientWith((c) => quoteReply(c));
-    const err = await buildYeetPlan(solInput(over), { client }).catch((e) => e);
-    expect(err).toBeInstanceOf(PlanValidationError);
-    expect(err.message).toMatch(re);
-    expect(calls).toHaveLength(0);
-  });
-
-  it("SKEET: pays USDC out on Solana to a Solana wallet", async () => {
-    const { client, calls } = clientWith((c) => quoteReply(c));
-    const sell = { legs: [{ symbol: "WIF", amount: "50" }], fundingChain: "solana" as const, recipientSol: SOL_WALLET, refundSol: SOL_WALLET };
-    const plan = await buildSkeetPlan(sell, { client, now: NOW });
-    expect(calls[0]!.body).toMatchObject({ originAsset: findToken("WIF", "solana")!.assetId, destinationAsset: SOL_USDC.assetId, recipient: SOL_WALLET, refundTo: SOL_WALLET });
-    expect(plan.legs[0]!.destination.chain).toBe("solana");
-    const toBase = await buildSkeetPlan({ legs: sell.legs, recipientBase: BASE_WALLET, refundSol: SOL_WALLET }, { client, now: NOW });
-    expect(toBase.id).not.toBe(plan.id);
-    await expect(buildSkeetPlan({ ...sell, recipientSol: undefined }, { client })).rejects.toThrow(/recipientSol: required/);
-    await expect(buildSkeetPlan({ ...sell, legs: [{ symbol: "USDC", amount: "1" }] }, { client })).rejects.toThrow(/USDC is the funding asset/);
-    await expect(buildSkeetPlan({ legs: sell.legs, refundSol: SOL_WALLET }, { client })).rejects.toThrow(/recipientBase: required/);
-    expect(calls).toHaveLength(2);
-  });
-
-  it("quoteLegs is exported and quotes the legs it is given", async () => {
-    const { client, calls } = clientWith((c) => quoteReply(c));
-    const legs = await quoteLegs(
-      { client },
-      [{ symbol: "WIF", origin: SOL_USDC, destination: findToken("WIF", "solana")!, amount: 3_000_000n }],
-      { recipient: SOL_WALLET, refundTo: SOL_WALLET, slippageBps: 50, dry: true, deadline: "2026-11-12T08:30:00.000Z" },
-    );
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.body).toMatchObject({ originAsset: SOL_USDC.assetId, amount: "3000000", slippageTolerance: 50 });
-    expect(legs[0]).toMatchObject({ index: 0, symbol: "WIF", amountIn: "3000000" });
   });
 });

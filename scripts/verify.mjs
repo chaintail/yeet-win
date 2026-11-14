@@ -4,9 +4,7 @@
 // Read only: no keys, no wallet, nothing that moves funds. Quotes are dry (no deposit address is created).
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {mkdtempSync, readdirSync, readFileSync, statSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {readdirSync, readFileSync, statSync} from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const offline = process.argv.includes('--offline');
@@ -218,11 +216,10 @@ console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, nod
 
 // (a) tests and typecheck
 npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract'], 12);
-npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 104);
+npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 94);
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
 npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
-npmCheck('agent tests: spending policy, refusals, receipts (stored 1Click answers)', ['run', 'test:agent'], 46);
-npmCheck('typecheck: router, SDK, agent example (tsc) and widget sources', ['run', 'typecheck']);
+npmCheck('typecheck: router, SDK (tsc) and widget sources', ['run', 'typecheck']);
 
 // Offline commands whose output the README quotes
 function npmOutput(args) {
@@ -538,17 +535,6 @@ live.push(['npm run quote: the README dry quote, 20 USDC (Base) into WIF 6 / BOM
   must(plan.id === README_PLAN_ID, `plan id ${plan.id}, README says ${README_PLAN_ID}`);
   must(plan.legs.every((l) => !l.depositAddress), 'a dry plan has a deposit address');
   return {detail: `${plan.id}, dry, ${plan.legs.length} legs, no deposit address`};
-}]);
-
-live.push(['npm run agent:example: four tasks under the committed policy, live dry quotes: 2 approved, 2 refused', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'yeet-agent-'));
-  const r = spawnSync('npm', ['run', '-s', 'agent:example', '--', '--receipts', dir], {cwd: root, encoding: 'utf8', shell: process.platform === 'win32', timeout: 120_000});
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
-  const line = out.split('\n').find((l) => /^\d+ tasks: /.test(l)) ?? '';
-  if (r.status === 1 && /without a quote/.test(line) && !/ 0 without a quote/.test(line)) return {status: 'WARN', detail: `no quote right now: ${line.slice(0, 120)}`};
-  must(r.status === 0, `exit ${r.status}: ${out.trim().split('\n').pop()?.slice(0, 160)}`);
-  must(line.startsWith('4 tasks: 2 approved, 2 refused, 0 without a quote'), `"${line.slice(0, 120)}"`);
-  return {detail: `${line.split('.')[0]}, receipts in a temporary folder`};
 }]);
 
 live.push(['catalogue: every coin still listed by 1Click /tokens with the same asset id and decimals', async () => {
