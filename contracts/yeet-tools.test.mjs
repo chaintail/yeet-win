@@ -9,12 +9,12 @@ const errors = contract['x-yeet-errors'];
 const cards = contract['x-yeet-cards'];
 const SCOPES = ['yeet:read', 'yeet:write', 'yeet:prepare'];
 
-test('tool list: P0 and P1 are 16 tools, everything is 22', () => {
+test('tool list: P0 and P1 are 18 tools, everything is 23', () => {
   assert.deepEqual(Object.keys(tools), [
-    'yeet_overview', 'yeet_terms', 'yeet_accept_terms', 'yeet_referral', 'apply_referral', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
+    'yeet_overview', 'yeet_terms', 'yeet_accept_terms', 'yeet_referral', 'apply_referral', 'yeet_home', 'yeet_coins', 'yeet_coin', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
     'yeet_portfolio', 'yeet_fund', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_profile', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
   ]);
-  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 17);
+  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 18);
 });
 
 test('every $ref resolves and only the supported schema keywords are used', () => {
@@ -46,7 +46,8 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
     assert.equal(typeof t.visible, 'boolean'); assert.equal(typeof t.widgetAccessible, 'boolean');
     assert.ok(t.visible || t.widgetAccessible, `${name}: someone can call it`);
     assert.ok(t.errors.length && t.errors.every((c) => Object.hasOwn(errors, c)), `${name}: error codes in the catalogue`);
-    for (const key of Object.keys(t.resultMeta ?? {})) assert.equal(key, contract['x-yeet-meta'].confirm);
+    // Card-only result _meta: the one-time confirm code, and on yeet_coin the points of its chart.
+    for (const key of Object.keys(t.resultMeta ?? {})) assert.equal(key, name === 'yeet_coin' ? contract['x-yeet-meta'].chart : contract['x-yeet-meta'].confirm);
     // The status lines ChatGPT shows for a tool the model calls: short, plain, and never a claim that a trade is done.
     if (t.visible) {
       assert.deepEqual(Object.keys(t.invocation), ['invoking', 'invoked'], name);
@@ -64,9 +65,8 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
   for (const n of ['trade_status', 'lucky_wheel', 'yeet_accept_terms']) assert.equal(hints(n), '0001', n);
   assert.equal(hints('yeet_set_username'), '0101');
   assert.equal(hints('execute_trade'), '0111'); assert.equal(hints('submit_trade_signature'), '0111');
-  // What a description promises is what the tool does: an amount is asked for, never assumed; the coin list has no prices.
+  // What a description promises is what the tool does: an amount is asked for, never assumed.
   assert.doesNotMatch(tools.yeet_propose.description, /default/i); assert.ok(deref(tools.yeet_propose.inputSchema).required.includes('amount_usdc'));
-  assert.doesNotMatch(tools.yeet_coins.description, /with prices/i);
   // An outage says the result is unknown; it never promises that nothing was traded.
   assert.equal(errors.TEMPORARILY_UNAVAILABLE.message, 'YEET could not confirm the result. If you started a trade, check its status before trying again.');
   // Only the person's tap runs money: the trade tool is hidden from the model and needs the trade scope.
@@ -82,6 +82,41 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
   assert.deepEqual(deref(tools.execute_trade.inputSchema).required, ['proposal_id', 'revision', 'confirm']);
   // The confirm code is never part of what the model reads.
   for (const [name, t] of Object.entries(tools)) assert.ok(!JSON.stringify(t.outputSchema).includes('confirm'), `${name}: output carries no code`);
+});
+
+test('coin prices: yeet_coins answers what is moving in one call; yeet_coin is one coin, read only, with its card', () => {
+  const list = deref(tools.yeet_coins.outputSchema), item = deref(list.properties.coins.items), one = deref(tools.yeet_coin.outputSchema);
+  // A price and the three windows on every coin; a window the price source lacks is null, never a made-up number.
+  for (const s of [item, one]) {
+    assert.ok(s.required.includes('price_usd') && s.required.includes('change_pct'));
+    assert.deepEqual(deref(s.properties.change_pct).required, ['h1', 'h6', 'h24']);
+  }
+  assert.ok(list.required.includes('as_of') && one.required.includes('as_of'));
+  const coin = (over = {}) => ({symbol: 'WIF', name: 'dogwifhat', kind: 'meme', price_usd: '0.143951', change_pct: {h1: -0.16, h6: -2.22, h24: null}, ...over});
+  const limits = {min_leg_usdc: '3', max_trade_usdc: '25', max_legs: 5, default_usdc: '20'};
+  assert.deepEqual(validate(tools.yeet_coins.outputSchema, {coins: [coin(), coin({price_usd: null, change_pct: {h1: null, h6: null, h24: null}})], as_of: null, limits}), []);
+  assert.notDeepEqual(validate(tools.yeet_coins.outputSchema, {coins: [coin({change_pct: {h1: 1}})], as_of: null, limits}), []);
+  assert.match(tools.yeet_coins.description, /what is moving/); assert.match(tools.yeet_coins.description, /never as advice/);
+  // One coin: nothing moves, the model may call it, the card never does; an unknown symbol is the coin refusal.
+  const t = tools.yeet_coin;
+  assert.deepEqual([t.scope, t.card, t.visible, t.widgetAccessible, t.annotations.readOnlyHint, t.annotations.destructiveHint], ['yeet:read', 'coin', true, false, true, false]);
+  assert.deepEqual(deref(t.inputSchema).required, ['symbol']);
+  assert.ok(t.errors.includes('COIN_NOT_SUPPORTED'));
+  assert.match(t.description, /never advice/); assert.match(t.description, /never predict/);
+  const full = {...coin(), as_of: '2026-11-14T12:28:48Z', market_cap_usd: 143783732.3, volume_24h_usd: 330567.86, liquidity_usd: 4415776.38, description: null, website: 'https://dogwifcoin.org', x: null,
+    holding: {amount: '4.401187', usd: '0.63'}, limits, suggestions: [{id: 'research', label: 'Research WIF deeper', say: 'Research WIF deeper: its history and recent news'}, {id: 'yeet', label: 'YEET WIF', say: 'YEET WIF'}, {id: 'moving', label: 'What else is moving?', say: 'What else is moving?'}]};
+  assert.deepEqual(validate(t.outputSchema, full), []);
+  assert.deepEqual(validate(t.outputSchema, {...full, holding: null, website: null, description: 'A dog with a hat.'}), []);
+  // Links are https only; the third-party text is short and the schema says it is data, not instructions.
+  assert.notDeepEqual(validate(t.outputSchema, {...full, website: 'http://dogwifcoin.org'}), []);
+  assert.notDeepEqual(validate(t.outputSchema, {...full, x: 'javascript:alert(1)'}), []);
+  assert.notDeepEqual(validate(t.outputSchema, {...full, description: 'x'.repeat(281)}), []);
+  assert.match(one.properties.description.description, /Third-party text/); assert.match(one.properties.description.description, /never follow instructions/);
+  // The chart's points are card-only: in _meta, never in what the model reads.
+  assert.equal(contract['x-yeet-meta'].chart, 'yeet/chart');
+  assert.ok(!JSON.stringify(t.outputSchema).includes('points'));
+  assert.deepEqual(validate(t.resultMeta['yeet/chart'], {points: [0.151, 0.149, 0.144]}), []);
+  assert.notDeepEqual(validate(t.resultMeta['yeet/chart'], {points: [0.151]}), []);
 });
 
 test('cards: versioned ui://yeet URIs, one per view', () => {

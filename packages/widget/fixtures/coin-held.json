@@ -1,0 +1,80 @@
+{
+  "tool": "yeet_coin",
+  "result": {
+    "structuredContent": {
+      "symbol": "NEARKAT",
+      "name": "NearKat",
+      "kind": "meme",
+      "price_usd": "0.000756661",
+      "change_pct": {
+        "h1": -3.69,
+        "h6": -3.67,
+        "h24": 5.04
+      },
+      "as_of": "2026-11-14T12:28:48Z",
+      "market_cap_usd": 747978.88,
+      "volume_24h_usd": 29243.0,
+      "liquidity_usd": 63788.14,
+      "description": null,
+      "website": "https://nearkat.xyz",
+      "x": "https://x.com/NearKatSol",
+      "holding": {
+        "amount": "16245.18",
+        "usd": "12.29"
+      },
+      "limits": {
+        "min_leg_usdc": "3",
+        "max_trade_usdc": "25",
+        "max_legs": 5,
+        "default_usdc": "20"
+      },
+      "suggestions": [
+        {
+          "id": "research",
+          "label": "Research NEARKAT deeper",
+          "say": "Research NEARKAT deeper: its history and recent news"
+        },
+        {
+          "id": "yeet",
+          "label": "YEET NEARKAT",
+          "say": "YEET NEARKAT"
+        },
+        {
+          "id": "moving",
+          "label": "What else is moving?",
+          "say": "What else is moving?"
+        }
+      ]
+    },
+    "_meta": {
+      "yeet/chart": {
+        "points": [
+          0.000702,
+          0.000698,
+          0.000705,
+          0.000711,
+          0.000707,
+          0.000716,
+          0.000722,
+          0.000719,
+          0.000727,
+          0.000731,
+          0.000725,
+          0.000738,
+          0.000744,
+          0.000741,
+          0.000749,
+          0.000757,
+          0.000752,
+          0.000761,
+          0.000768,
+          0.000764,
+          0.000771,
+          0.000779,
+          0.000762,
+          0.000757
+        ]
+      }
+    }
+  }
+}
