@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "kind": "yeet-agent-receipt",
+  "taskId": "task_6539aa420c362610",
+  "createdAt": "2026-11-14T16:40:53.411Z",
+  "day": "2026-11-14",
+  "mode": "dry",
+  "task": {
+    "text": "buy 10 USDC of WIF",
+    "buys": [
+      {
+        "symbol": "WIF",
+        "usdc": "10"
+      }
+    ],
+    "slippageBps": 100
+  },
+  "policy": {
+    "file": "examples/agent/policy.json",
+    "sha256": "3f634b5737059b76d34f1e41447bac8ea889fb86d79f27d4ef036de2ea3ab9d5",
+    "rules": {
+      "version": 1,
+      "name": "meme-coin buyer",
+      "fundingChain": "solana",
+      "wallet": {
+        "solana": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe"
+      },
+      "budget": {
+        "perTaskUsdc": "10",
+        "perDayUsdc": "25"
+      },
+      "allowedCoins": [
+        "WIF",
+        "TRUMP",
+        "BOME"
+      ],
+      "maxCostPct": 8,
+      "maxSlippageBps": 100
+    }
+  },
+  "budget": {
+    "perTaskUsdc": "10",
+    "perDayUsdc": "25",
+    "taskUsdc": "10",
+    "approvedTodayBeforeUsdc": "20",
+    "approvedTodayAfterUsdc": "20",
+    "remainingTodayAfterUsdc": "5",
+    "countedReceipts": 2
+  },
+  "decision": "refused",
+  "brokenRules": [
+    "budget.perDayUsdc"
+  ],
+  "checks": [
+    {
+      "rule": "task.readable",
+      "ok": true,
+      "limit": "a buy task in plain words",
+      "actual": "read",
+      "message": "task read"
+    },
+    {
+      "rule": "allowedCoins",
+      "ok": true,
+      "limit": "WIF, TRUMP, BOME",
+      "actual": "WIF",
+      "message": "every coin is allowed"
+    },
+    {
+      "rule": "budget.perTaskUsdc",
+      "ok": true,
+      "limit": "10",
+      "actual": "10",
+      "message": "inside the budget for one task"
+    },
+    {
+      "rule": "budget.perDayUsdc",
+      "ok": false,
+      "limit": "25",
+      "actual": "30",
+      "message": "20 USDC is already approved today; this task would make it 30 of 25"
+    },
+    {
+      "rule": "maxSlippageBps",
+      "ok": true,
+      "limit": "100",
+      "actual": "100",
+      "message": "slippage asked for is inside the ceiling"
+    },
+    {
+      "rule": "task.split",
+      "ok": true,
+      "limit": "amounts in a whole ratio of at most 99 parts a coin",
+      "actual": "10",
+      "message": "split 1"
+    }
+  ],
+  "planId": null,
+  "quotes": [],
+  "plan": null,
+  "execution": {
+    "fundsMoved": false,
+    "depositAddresses": 0
+  },
+  "error": null
+}

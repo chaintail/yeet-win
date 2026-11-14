@@ -1,0 +1,59 @@
+{
+  "request": {
+    "dry": true,
+    "swapType": "EXACT_INPUT",
+    "slippageTolerance": 100,
+    "originAsset": "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near",
+    "depositType": "ORIGIN_CHAIN",
+    "destinationAsset": "nep141:sol-57d087fd8c460f612f8701f5499ad8b2eec5ab68.omft.near",
+    "amount": "10000000",
+    "refundTo": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
+    "refundType": "ORIGIN_CHAIN",
+    "recipient": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-11-14T17:08:27.327Z"
+  },
+  "status": 201,
+  "response": {
+    "quote": {
+      "amountIn": "10000000",
+      "amountInFormatted": "10.0",
+      "amountInUsd": "9.996400000000",
+      "minAmountIn": "10000000",
+      "amountOut": "19408247525",
+      "amountOutFormatted": "19408.247525",
+      "amountOutUsd": "9.732265721411",
+      "minAmountOut": "19214165049",
+      "timeEstimate": 19,
+      "refundFee": "193253",
+      "withdrawFee": "385248963"
+    },
+    "quoteRequest": {
+      "dry": true,
+      "depositMode": "SIMPLE",
+      "swapType": "EXACT_INPUT",
+      "slippageTolerance": 100,
+      "originAsset": "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near",
+      "depositType": "ORIGIN_CHAIN",
+      "destinationAsset": "nep141:sol-57d087fd8c460f612f8701f5499ad8b2eec5ab68.omft.near",
+      "amount": "10000000",
+      "refundTo": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
+      "refundType": "ORIGIN_CHAIN",
+      "recipient": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
+      "recipientType": "DESTINATION_CHAIN",
+      "deadline": "2026-11-14T17:08:27.327Z",
+      "confidentiality": "public",
+      "quoteWaitingTimeMs": 0,
+      "insured": false,
+      "appFees": [
+        {
+          "recipient": "5880ad2b362620fadf759cbceb1cd5737ce8c6ed7fb8e9942881e6731f9247dd",
+          "fee": 20
+        }
+      ]
+    },
+    "signature": "ed25519:4dULrCJQuWfHy81oeq27NSkAnzH6TgV6q8oWmwSjbtHtkn6KwAgKTnP4wFrmnDn4k1FuY2JaR5jGuCmJG27t5k8K",
+    "timestamp": "2026-11-14T16:38:27.378Z",
+    "correlationId": "a5bf884e-60a3-44e2-b6a3-c53a1533865c"
+  }
+}

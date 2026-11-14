@@ -19,7 +19,7 @@ Trading on the live server is open to everyone in beta, with caps for new accoun
 | Rule | Answer | Where |
 |---|---|---|
 | README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "What you can check" and "Verify it yourself" | `README.md` |
-| Reproducible | `npm run verify` (26 checks), `npm test` (3 suites: 12, 77 and 259 tests), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` (73 previews) | `package.json` scripts |
+| Reproducible | `npm run verify` (26 checks), `npm test` (4 suites: 12, 87, 259 and 46 tests), `npm run quote` (live dry quote), `npm run agent:example` (four tasks under a spending policy, live dry quotes), `npm run replay:example`, `npm run cards` (73 previews) | `package.json` scripts |
 | Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc. | `LICENSE` |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; the rules (Q-006) say 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
@@ -31,10 +31,11 @@ Track: "Build agents that earn, spend, negotiate, hire other agents and pay for 
 | Criterion | Answer | Where |
 |---|---|---|
 | "Start by explaining how the agent will hold its keys and what it can't do without me" | The assistant holds no keys. It can price and propose a cross-chain trade but cannot execute it: the trade tools are missing from the model's tool list and need a one-time code that only the card in the chat holds, then the person's own wallet approves inside that card. | `docs/safety.md`, `contracts/yeet-tools.json`, `contracts/yeet-tools.test.mjs`, `packages/widget/src/yeet-card.js`, `packages/widget/src/trade-signing.js` |
-| "Everything it spends stays inside my budget" | XP-tier caps per trade and per day (25 / 100, 100 / 420, 500 / 6,767 USDC); the person's wallet signs every trade | `docs/safety.md` section 4 |
-| "A receipt for every task" | One receipt per trade with per-leg status, amounts and tx hashes | `receipt.ts` |
+| "Everything it spends stays inside my budget" | In ChatGPT: XP-tier caps per trade and per day (25 / 100, 100 / 420, 500 / 6,767 USDC); the person's wallet signs every trade. Headless: an agent on `@yeet/router` that works from a written policy file (budget per task, budget per day, allowed coins, most cost, most slippage) and refuses a task outside it, naming the rule. The day's budget is the sum of that day's approved receipts. `npm run agent:example` runs four tasks against live 1Click quotes: two approved, two refused. | `docs/safety.md` section 4; `examples/agent/policy.json`, `examples/agent/src/policy.ts`, `examples/agent/src/agent.ts` (`runTask`, `approvedOn`), `examples/agent/test/agent.test.ts` |
+| "A receipt for every task" | In ChatGPT: one receipt per trade with per-leg status, amounts and tx hashes. Headless: one JSON receipt per task, approved or refused, with the sha256 of the policy file, every check with its limit and actual value, the 1Click quotes with their `correlationId`, and the plan id. The receipts of one run are in the repo. | `receipt.ts`; `examples/agent/src/agent.ts` (`AgentReceipt`), `examples/agent/run-20261114/` |
+| An agent that spends on its own | No. The headless agent holds no key: its quotes are `dry: true`, 1Click creates no deposit address, and "approved" means inside the policy, with nothing paid. The repo has no headless signing path; a trade is signed in the person's own wallet. | `examples/agent/README.md` |
 | Payments in USDC through NEAR Intents | USDC into 1Click; one USDC balance buys Solana coins with no bridge step and no SOL for gas, and a 5-coin basket is one approval | `plan.ts`, `docs/near-intents.md`, `docs/receipts/sol-basket5-20261113.json` |
-| An agent that earns, negotiates, hires or pays for APIs | No. YEET's assistant proposes and quotes; it has no wallet of its own and does no agent-to-agent commerce. | |
+| An agent that earns, negotiates, hires or pays for APIs | No. YEET's assistant and the headless agent price and decide; neither has a wallet of its own, and there is no agent-to-agent commerce. | |
 
 ## Memecoins With Mechanics (`memecoins`)
 

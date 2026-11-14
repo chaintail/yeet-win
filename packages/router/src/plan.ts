@@ -11,15 +11,21 @@ export const MAX_SLIPPAGE_BPS = 1_000;
 export const DEFAULT_DEADLINE_MINUTES = 30;
 
 export type Direction = "yeet" | "skeet";
+/** The chain the USDC sits on: a YEET spends it from there, a SKEET pays it out there. */
+export type FundingChain = "base" | "solana";
 
 export interface YeetInput {
-  /** USDC (on Base) to spend, human units, e.g. 20 or "20.5". */
+  /** USDC to spend, human units, e.g. 20 or "20.5". On Base unless `fundingChain` says otherwise. */
   amountUsdc: string | number;
   legs: { symbol: string; parts: number }[];
   /** Solana wallet that receives the tokens. */
   recipientSol: string;
-  /** Base address that receives refunds. */
-  refundBase: string;
+  /** Where the USDC is spent from. Default "base". */
+  fundingChain?: FundingChain;
+  /** Base address that receives refunds. Required when the USDC is on Base. */
+  refundBase?: string;
+  /** Solana wallet that receives refunds. Required when the USDC is on Solana. */
+  refundSol?: string;
   slippageBps?: number;
   dry?: boolean;
   deadlineMinutes?: number;
@@ -28,8 +34,12 @@ export interface YeetInput {
 export interface SkeetInput {
   /** Solana tokens to sell, amounts in human token units. */
   legs: { symbol: string; amount: string | number }[];
-  /** Base address that receives the USDC. */
-  recipientBase: string;
+  /** Where the USDC is paid out. Default "base". */
+  fundingChain?: FundingChain;
+  /** Base address that receives the USDC. Required when the USDC is paid out on Base. */
+  recipientBase?: string;
+  /** Solana wallet that receives the USDC. Required when the USDC is paid out on Solana. */
+  recipientSol?: string;
   /** Solana address that receives refunds. */
   refundSol: string;
   slippageBps?: number;
@@ -147,6 +157,25 @@ function checkSlippage(bps: number | undefined): number {
   return v;
 }
 
+function checkFundingChain(chain: FundingChain | undefined): FundingChain {
+  const v = chain ?? "base";
+  if (v !== "base" && v !== "solana") throw new PlanValidationError("fundingChain", 'must be "base" or "solana"');
+  return v;
+}
+
+function required(field: string, addr: string | undefined, why: string): string {
+  if (typeof addr !== "string" || addr.trim() === "") throw new PlanValidationError(field, `required when ${why}`);
+  return addr;
+}
+
+/** USDC on the funding chain. Base keeps the catalogue's FUNDING entry, so Base plan ids do not change. */
+function fundingAsset(chain: FundingChain, catalog: readonly CatalogEntry[]): CatalogEntry {
+  if (chain === "base") return findToken(FUNDING.symbol, "base", catalog) ?? FUNDING;
+  const t = findToken(FUNDING.symbol, "solana", catalog);
+  if (!t) throw new PlanValidationError("fundingChain", "the catalogue has no USDC on Solana");
+  return t;
+}
+
 function checkEvm(field: string, addr: string, catalog: readonly CatalogEntry[]): string {
   const a = addr.trim();
   if (!isEvmAddress(a)) throw new PlanValidationError(field, "not an EVM address (0x + 40 hex characters)");
@@ -168,10 +197,10 @@ function checkDeadlineMinutes(m: number | undefined): number {
   return v;
 }
 
-function resolveSolToken(field: string, symbol: string, catalog: readonly CatalogEntry[]): CatalogEntry {
+function resolveSolToken(field: string, symbol: string, catalog: readonly CatalogEntry[], funding?: CatalogEntry): CatalogEntry {
   const t = findToken(symbol, "solana", catalog);
   if (!t) throw new PlanValidationError(field, `unknown Solana token ${JSON.stringify(symbol)}`);
-  if (t.kind === "funding") throw new PlanValidationError(field, `${t.symbol} is the funding asset`);
+  if (t.kind === "funding" || t.assetId === funding?.assetId) throw new PlanValidationError(field, `${t.symbol} is the funding asset`);
   return t;
 }
 
@@ -196,7 +225,7 @@ export function planId(direction: Direction, canonicalRequest: unknown): string 
 
 // ---------- quoting ----------
 
-interface LegRequest {
+export interface LegRequest {
   symbol: string;
   parts?: number;
   origin: CatalogEntry;
@@ -208,7 +237,8 @@ function brief(t: CatalogEntry) {
   return { symbol: t.symbol, chain: t.chain, assetId: t.assetId, decimals: t.decimals };
 }
 
-async function quoteLegs(
+/** Quote every leg in parallel through 1Click. All legs must quote, or it throws a PlanQuoteError naming the ones that did not. */
+export async function quoteLegs(
   deps: PlanDeps,
   legs: LegRequest[],
   common: { recipient: string; refundTo: string; slippageBps: number; dry: boolean; deadline: string },
@@ -319,16 +349,20 @@ function totals(legs: PlanLeg[]): Plan["totals"] {
 
 // ---------- public builders ----------
 
-/** USDC on Base -> weighted basket of Solana tokens delivered to `recipientSol`. Validates everything before any API call. */
+/** USDC (on Base, or on Solana with `fundingChain: "solana"`) -> weighted basket of Solana tokens delivered to `recipientSol`. Validates everything before any API call. */
 export async function buildYeetPlan(input: YeetInput, deps: PlanDeps): Promise<YeetPlan> {
   const catalog = deps.catalog ?? CATALOG;
   const now = (deps.now ?? (() => new Date()))();
   const dry = input.dry ?? true;
   const slippageBps = checkSlippage(input.slippageBps);
   const deadlineMinutes = checkDeadlineMinutes(input.deadlineMinutes);
+  const fundingChain = checkFundingChain(input.fundingChain);
   const recipient = checkSol("recipientSol", input.recipientSol, catalog);
-  const refundTo = checkEvm("refundBase", input.refundBase, catalog);
-  const funding = findToken(FUNDING.symbol, "base", catalog) ?? FUNDING;
+  const refundTo =
+    fundingChain === "solana"
+      ? checkSol("refundSol", required("refundSol", input.refundSol, "the USDC is on Solana"), catalog)
+      : checkEvm("refundBase", required("refundBase", input.refundBase, "the USDC is on Base"), catalog);
+  const funding = fundingAsset(fundingChain, catalog);
 
   let total: bigint;
   try {
@@ -343,7 +377,7 @@ export async function buildYeetPlan(input: YeetInput, deps: PlanDeps): Promise<Y
   const all = input.legs.map((l, i) => {
     if (!Number.isInteger(l.parts) || l.parts < 0 || l.parts > MAX_PARTS)
       throw new PlanValidationError(`legs[${i}].parts`, `must be a whole number from 0 to ${MAX_PARTS}`);
-    const token = resolveSolToken(`legs[${i}].symbol`, l.symbol, catalog);
+    const token = resolveSolToken(`legs[${i}].symbol`, l.symbol, catalog, funding);
     if (seen.has(token.assetId)) throw new PlanValidationError(`legs[${i}].symbol`, `${token.symbol} appears twice`);
     seen.add(token.assetId);
     return { token, parts: l.parts, index: i };
@@ -391,21 +425,25 @@ export async function buildYeetPlan(input: YeetInput, deps: PlanDeps): Promise<Y
   };
 }
 
-/** One or more Solana tokens -> USDC on Base delivered to `recipientBase`. */
+/** One or more Solana tokens -> USDC on Base delivered to `recipientBase`, or on Solana (`fundingChain: "solana"`) delivered to `recipientSol`. */
 export async function buildSkeetPlan(input: SkeetInput, deps: PlanDeps): Promise<SkeetPlan> {
   const catalog = deps.catalog ?? CATALOG;
   const now = (deps.now ?? (() => new Date()))();
   const dry = input.dry ?? true;
   const slippageBps = checkSlippage(input.slippageBps);
   const deadlineMinutes = checkDeadlineMinutes(input.deadlineMinutes);
-  const recipient = checkEvm("recipientBase", input.recipientBase, catalog);
+  const fundingChain = checkFundingChain(input.fundingChain);
+  const recipient =
+    fundingChain === "solana"
+      ? checkSol("recipientSol", required("recipientSol", input.recipientSol, "the USDC is paid out on Solana"), catalog)
+      : checkEvm("recipientBase", required("recipientBase", input.recipientBase, "the USDC is paid out on Base"), catalog);
   const refundTo = checkSol("refundSol", input.refundSol, catalog);
-  const funding = findToken(FUNDING.symbol, "base", catalog) ?? FUNDING;
+  const funding = fundingAsset(fundingChain, catalog);
 
   if (!Array.isArray(input.legs) || input.legs.length === 0) throw new PlanValidationError("legs", "at least one leg is required");
   const seen = new Set<string>();
   const legs: LegRequest[] = input.legs.map((l, i) => {
-    const token = resolveSolToken(`legs[${i}].symbol`, l.symbol, catalog);
+    const token = resolveSolToken(`legs[${i}].symbol`, l.symbol, catalog, funding);
     if (seen.has(token.assetId)) throw new PlanValidationError(`legs[${i}].symbol`, `${token.symbol} appears twice`);
     seen.add(token.assetId);
     let amount: bigint;

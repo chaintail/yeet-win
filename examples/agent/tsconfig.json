@@ -1,0 +1,9 @@
+{
+  "extends": "../../packages/router/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "paths": { "@yeet/router": ["../../packages/router/src/index.ts"] }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
+}

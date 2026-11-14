@@ -24,7 +24,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="348 tests passing" src="https://img.shields.io/badge/348_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="404 tests passing" src="https://img.shields.io/badge/404_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -252,7 +252,7 @@ npm install
 | `npm install` | `audited 64 packages`, `found 0 vulnerabilities` |
 | `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  26 passed, 0 warned, 0 failed, 0 skipped` |
 | `npm run verify -- --offline` | The 16 checks that need no network, the other 10 skipped: `verify: PASS  16 passed, 0 warned, 0 failed, 10 skipped` |
-| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (259 tests) |
+| `npm test` | The contract suite (12 tests), the router suite (87 passed, 3 live tests skipped), the cards suite (259 tests) and the agent suite (46 tests) |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -267,7 +267,7 @@ npm install
 | Check | What it proves |
 |---|---|
 | contract tests (12) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed |
-| router tests (77) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
+| router tests (87) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
 | widget tests (259) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | typecheck | The router compiles under `tsc`; the card sources parse |
 | build, card sizes (11 lines) | The router and the cards build; each of the 11 card templates in `packages/widget/dist` is under 300 KB |
@@ -295,7 +295,7 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (259 tests) |
+| `npm test` | The contract suite (12 tests), the router suite (87 passed, 3 live tests skipped), the cards suite (259 tests) and the agent suite (46 tests) |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses in the command are random and well formed. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
@@ -307,6 +307,20 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 | `npm run refresh-catalog -w @yeet/router` | Re-fetches 1Click `/tokens`, reports drift and exits 1 on it |
 
 </details>
+
+## An agent with a budget
+
+`examples/agent/` is a headless agent built on `@yeet/router`. It works from a written spending policy ([examples/agent/policy.json](examples/agent/policy.json)): a budget per task, a budget per day, the coins it may buy, the most a quote may cost and the most slippage it may allow. It takes a buy task in plain words, asks 1Click for real quotes, refuses anything outside the policy and names the rule it broke, and writes one receipt per task.
+
+```bash
+npm run agent:example
+```
+
+Four tasks run against the live 1Click quote API. Under the committed policy (10 USDC a task, 25 USDC a day, WIF, TRUMP and BOME), "buy 5 USDC of WIF and 5 of TRUMP" and "buy 10 USDC of BOME" are approved; "buy 12 USDC of PENGU" is refused on `allowedCoins` and `budget.perTaskUsdc`; "buy 10 USDC of WIF" is refused on `budget.perDayUsdc`, because 20 of the day's 25 USDC is already approved. The command ends with `4 tasks: 2 approved, 2 refused`.
+
+The agent holds no key and moves no money: every quote is `dry: true`, so 1Click creates no deposit address, and "approved" means the task is inside the policy. The USDC is quoted from Solana (`fundingChain: "solana"` in `buildYeetPlan`).
+
+Receipts land in `examples/agent/receipts/`, one JSON file per task (a new `run-<time>/` folder for each `agent:example`): the task, the sha256 of the policy file, every check with its limit and actual value, the decision, the 1Click quotes and the plan id. The daily budget is the sum of that day's approved receipts in the folder. The receipts of one run are kept in [examples/agent/run-20261114/](examples/agent/run-20261114/). One task of your own: `npm run agent -- run "buy 5 USDC of WIF"`. The 46 tests (`npm run test:agent`, part of `npm test`) replay stored 1Click answers. Rules, receipt fields and limits: [examples/agent/README.md](examples/agent/README.md).
 
 ## Measured results
 
