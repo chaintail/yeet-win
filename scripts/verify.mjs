@@ -102,6 +102,7 @@ console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, nod
 npmCheck('contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract']);
 npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router']);
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget']);
+npmCheck('tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard']);
 npmCheck('typecheck: router (tsc) and widget sources', ['run', 'typecheck']);
 
 // (b) build, then every card template under 300 KB
