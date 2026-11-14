@@ -14,12 +14,6 @@ CHAINTAIL LABS INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-This software may be released under the MIT License after the NEAR Hackathon
-judging period ends.
-
-The files under packages/sdk are not covered by this notice: they are
-licensed under the MIT License, see packages/sdk/LICENSE.
-
 Third-party components keep their own licences.
 
 Contact: labs@chaintail.xyz

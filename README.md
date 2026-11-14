@@ -478,4 +478,4 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 ## Licence
 
-All rights reserved by Chaintail Labs Inc., see [LICENSE](LICENSE).
+All rights reserved by Chaintail Labs Inc. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE).
