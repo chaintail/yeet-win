@@ -58,7 +58,7 @@ You connect once (sign in with Google, then a code sent to your email) and every
 - **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([docs/safety.md](docs/safety.md)).
 - **A game around the trades.** XP, streaks, a daily wheel, a lucky wheel, stamps and leaderboards ([below](#xp-streaks-wheels-leaderboards)).
 
-Trading is open to everyone in beta, with caps for new accounts: 25 USDC per trade, 100 USDC a day, at least 3 USDC per coin ([Limits](#limits)).
+YEET is in a limited beta, capped at 140 accounts for the initial beta period. When the beta is full, new people join a waitlist and are told when a spot opens. Accounts in the beta trade with caps for new accounts: 25 USDC per trade, 100 USDC a day, at least 3 USDC per coin ([Limits](#limits)).
 
 ## Screenshots
 
@@ -112,7 +112,7 @@ uncomment this block; set VIDEO_ID.
 |---|---|
 | Landing page, [yeet.win](https://yeet.win) | Live. Source: `apps/landing` |
 | MCP server, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports its own commit (`server_commit`), the commit of this repo its cards, router and tool contract were built from (`yeet_win_commit`), whether trading is live, and the limits |
-| Trading | Live, in beta, open to everyone within the [limits](#limits) of each account's tier |
+| Trading | Live, in a limited beta of 140 accounts, within the [limits](#limits) of each account's tier |
 | Buys and sells through 1Click, chain to chain | Settled with real funds on Solana and on Base ([Measured results](#measured-results)) |
 | A 5-coin basket in one Solana transaction | Settled with real funds, one approval |
 | Balances held inside `intents.near` under the person's own key | Measured with real funds from a test wallet: a 3-coin buy with one approval in 28.6 s. The production cards use the 1Click chain-to-chain route |
