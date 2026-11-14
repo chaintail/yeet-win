@@ -278,11 +278,23 @@ npm install
 | receipt origin tx (live) | The [first settled trade](#measured-results)'s transfer is on Solana mainnet with no error, YEET's fee payer paid the fee, the wallet signed it, and the wallet's SOL balance did not change |
 | receipt payout tx (live) | The WIF payout of that trade is on Solana mainnet with no error |
 | receipt 1Click status (live) | 1Click `/status` for its deposit address reads `SUCCESS`, 5 USDC in, 31.358427 WIF out, with the same two tx hashes |
+| `yeet-router status` (live) | The repo's own client (`OneClickClient.status`, through the CLI) reads that trade from live 1Click `/status`: exit 0, `SUCCESS`, the same two tx hashes |
+| Base buy tx (live) | The [Base buy](#measured-results) is on Base mainnet with status 1, and its one USDC transfer is exactly 5 USDC from the wallet to the 1Click deposit address in `docs/receipts/base-buy-20261113-live.jsonl` |
+| Base buy 1Click status (live) | 1Click `/status` for that deposit address reads `SUCCESS`, lists that Base transaction as the deposit, and paid out 32.710195 WIF |
+| Solana sell tx (live) | The Solana sell is on Solana mainnet with no error: 32.034311 WIF moved from the wallet to the 1Click deposit address, YEET's fee payer paid the fee, the wallet's SOL balance did not change |
+| Solana sell 1Click status (live) | 1Click `/status` for that deposit address reads `SUCCESS`, lists that transaction as the deposit, and paid out Solana USDC |
+| basket tx (live) | The 5-coin basket is one Solana transaction with two signatures: five transfers of 3 USDC to five different addresses, 15 USDC out of the wallet, fee paid by YEET's fee payer, wallet SOL unchanged |
+| basket 1Click status (live) | Each of those five addresses is a 1Click deposit address whose `/status` reads `SUCCESS` with that one transaction as its deposit, and the five amounts paid out equal `received` in `docs/receipts/sol-basket5-20261113.json` |
+| EIP-7702 tx (live) | The Base transaction in `docs/receipts/base-7702-spike-live.json` is type 4 (`0x4`) with one authorization to Calibur, was sent by the gas wallet to the wallet's own address, succeeded in the recorded block, and carries the two USDC transfers of the receipt |
+| NEAR tx, 3 lines (live) | The buy, the sell and the withdrawal under [Balances inside `intents.near`](#measured-results): NEAR RPC `tx` reports each as final, a single `execute_intents` call on `intents.near` signed by the account in the step logs, `SuccessValue`, no failed receipt |
+| NEAR ledger route (live) | The same for the three `execute_intents` transactions of `docs/receipts/ledger-route` (`05-buy`, `24-buy`, `25-sell`) |
 | 1Click quote (live) | A dry 1Click quote for 5 USDC (Solana) into WIF |
 | `npm run quote` (live) | The CLI's dry quote returns plan `yeet_6d597398985d0c7e72d0a06c` and creates no deposit address |
 | catalogue (live) | Every coin in `packages/router/src/catalog.json` is still listed by 1Click `/tokens` with the same asset id and decimals; WARN on drift |
 
-Live checks read public endpoints only: `chatgpt.yeet.win`, `yeet.win`, `api.mainnet-beta.solana.com` (15 s timeout, one retry) and `1click.chaindefuser.com`.
+Live checks read public endpoints only, with no key: `chatgpt.yeet.win`, `yeet.win`, `1click.chaindefuser.com`, `api.mainnet-beta.solana.com`, `mainnet.base.org`, and for NEAR the archival nodes `archival-rpc.mainnet.fastnear.com` then `archival-rpc.mainnet.near.org` (15 s timeout, one retry each). The transaction hashes, wallets, amounts and deposit addresses are read from the files in `docs/receipts`, not written into the script.
+
+When a chain RPC or 1Click does not answer (network error, timeout, 429, 5xx), the check prints `WARN  ... (not checked: <reason>)`: it is not counted as passed, and the run still exits 0. A transaction the node answers "not found" for, or one that differs from its receipt, is a `FAIL`.
 
 The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting for this pair is not available" they print `WARN`, the run still passes, and `npm run quote` exits 1 with that message; run it again.
 
@@ -336,7 +348,7 @@ All on mainnet, 13 and 14 Nov 2026. Each row has a receipt in [docs/receipts](do
 
 **The production route.** The quoted cost is the whole difference between the USD value going in and the value coming out at quote time, at trade sizes of 3 to 5 USDC per coin. In the three Solana transactions YEET's fee payer, `AV9BvMRAtbQsgk2JCJ7WdhMq1GweE3WyHFx8gkd7iVsJ`, is the fee payer and the wallet is the second signer; the wallet's SOL balance stayed 0.
 
-The first row is the first settled trade (2026-11-13 19:54 ICT), and `npm run verify` checks it on chain:
+`npm run verify` checks all four rows on chain, and the NEAR transactions and the EIP-7702 transaction below. The first row is the first settled trade (2026-11-13 19:54 ICT):
 
 - WIF arriving in the wallet: [4mkAHcUY...](https://solscan.io/tx/4mkAHcUYaKhUkf8KqjgPuQkghECP1oWP9wumEHA4wFnaSvXzoC79N534SYhEKCTJgDkBVwkiC58d8nJKFxwC6SCL)
 - 1Click status: [deposit address 2eVTzn36...](https://1click.chaindefuser.com/v0/status?depositAddress=2eVTzn362e89mTJTpp6Le247JUUZxL2sXaA8PrzPm3wh)

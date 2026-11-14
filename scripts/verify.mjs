@@ -13,6 +13,12 @@ const MAX_TEMPLATE_BYTES = 300 * 1024;
 const SERVER = 'https://chatgpt.yeet.win';
 const LANDING = 'https://yeet.win';
 const SOLANA_RPC = 'https://api.mainnet-beta.solana.com';
+const BASE_RPC = 'https://mainnet.base.org';
+// Archival nodes: the regular NEAR RPC forgets a transaction after a few epochs (about 2.5 days).
+const NEAR_RPCS = ['https://archival-rpc.mainnet.fastnear.com', 'https://archival-rpc.mainnet.near.org'];
+const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const SOLANA_USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const ERC20_TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const ONECLICK = 'https://1click.chaindefuser.com/v0';
 const RECEIPT_PATH = 'docs/receipts/first-settled-trade-20261113.json';
 const TIERS = ['Noob', 'Winner', 'VIP'];
@@ -29,6 +35,15 @@ function report(status, name, detail = '') {
 function readJson(path) {
   return JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 }
+
+function readJsonl(path) {
+  return readFileSync(new URL(path, root), 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+}
+
+// A public endpoint that did not answer (network error, timeout, 429, 5xx, or a node-side RPC error).
+// For a third-party endpoint that is a WARN with the reason: the claim was not checked, so it is never a PASS,
+// and it is not evidence against the receipt either. A transaction the node answers "not found" for is a FAIL.
+class Unreachable extends Error {}
 
 // Runs an npm script quietly; on failure prints the last lines of its output under the FAIL line.
 function npmCheck(name, args) {
@@ -52,7 +67,9 @@ async function fetchRetry(url, init = {}) {
     }
     if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
   }
-  throw last;
+  const own = url.startsWith(SERVER) || url.startsWith(LANDING);
+  if (own) throw last;
+  throw new Unreachable(`${new URL(url).host} did not answer: ${last?.cause?.code ?? last?.message ?? last}`);
 }
 
 async function check(name, fn) {
@@ -60,7 +77,8 @@ async function check(name, fn) {
     const r = await fn();
     report(r.status ?? 'PASS', name, r.detail);
   } catch (err) {
-    report('FAIL', name, err?.message ?? String(err));
+    if (err instanceof Unreachable) report('WARN', name, `not checked: ${err.message}`);
+    else report('FAIL', name, err?.message ?? String(err));
   }
 }
 
@@ -68,21 +86,111 @@ function must(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
-async function solanaTx(signature) {
-  const res = await fetchRetry(SOLANA_RPC, {
+async function rpc(url, method, params) {
+  const res = await fetchRetry(url, {
     method: 'POST',
     headers: {'content-type': 'application/json'},
-    body: JSON.stringify({
-      jsonrpc: '2.0', id: 1, method: 'getTransaction',
-      params: [signature, {encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 0}],
-    }),
+    body: JSON.stringify({jsonrpc: '2.0', id: 1, method, params}),
   });
-  must(res.ok, `Solana RPC HTTP ${res.status}`);
-  const body = await res.json();
-  must(!body.error, `Solana RPC error ${JSON.stringify(body.error)}`);
+  const host = new URL(url).host;
+  if (!res.ok) throw new Unreachable(`${host} answered HTTP ${res.status}`);
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    throw new Unreachable(`${host} did not answer JSON`);
+  }
+  return body;
+}
+
+async function solanaTx(signature) {
+  const body = await rpc(SOLANA_RPC, 'getTransaction', [signature, {encoding: 'json', commitment: 'finalized', maxSupportedTransactionVersion: 0}]);
+  if (body.error) throw new Unreachable(`Solana RPC error ${JSON.stringify(body.error).slice(0, 120)}`);
   must(body.result, `transaction ${signature.slice(0, 8)}... not found`);
   must(body.result.meta && body.result.meta.err === null, `transaction failed on chain: ${JSON.stringify(body.result.meta?.err)}`);
   return body.result;
+}
+
+// What a Solana transaction did to token balances: one row per token account, raw amounts as BigInt.
+function tokenChanges(tx) {
+  const before = new Map((tx.meta.preTokenBalances ?? []).map((b) => [b.accountIndex, BigInt(b.uiTokenAmount.amount)]));
+  return (tx.meta.postTokenBalances ?? []).map((b) => ({
+    owner: b.owner, mint: b.mint, delta: BigInt(b.uiTokenAmount.amount) - (before.get(b.accountIndex) ?? 0n),
+  }));
+}
+
+// The shape every YEET Solana transfer has: YEET's fee payer first, the wallet second signer, wallet SOL untouched.
+function mustBeSponsored(tx, feePayer, wallet) {
+  const keys = tx.transaction.message.accountKeys;
+  must(keys[0] === feePayer, `fee payer is ${keys[0]}, receipt says ${feePayer}`);
+  must(tx.transaction.message.header.numRequiredSignatures >= 2 && keys[1] === wallet, `second signer is ${keys[1]}, receipt says the wallet ${wallet}`);
+  must(tx.meta.preBalances[1] === tx.meta.postBalances[1], `wallet SOL balance changed by ${tx.meta.postBalances[1] - tx.meta.preBalances[1]} lamports`);
+}
+
+async function baseRpc(method, params) {
+  const body = await rpc(BASE_RPC, method, params);
+  if (body.error) throw new Unreachable(`Base RPC error ${JSON.stringify(body.error).slice(0, 120)}`);
+  return body.result;
+}
+
+async function baseTx(hash) {
+  const tx = await baseRpc('eth_getTransactionByHash', [hash]);
+  must(tx, `transaction ${hash.slice(0, 10)}... not found on Base`);
+  const rc = await baseRpc('eth_getTransactionReceipt', [hash]);
+  must(rc, `no receipt for ${hash.slice(0, 10)}... on Base`);
+  must(rc.status === '0x1', `transaction reverted on Base (status ${rc.status})`);
+  const transfers = rc.logs
+    .filter((l) => l.address.toLowerCase() === BASE_USDC && l.topics[0] === ERC20_TRANSFER)
+    .map((l) => ({from: `0x${l.topics[1].slice(26)}`, to: `0x${l.topics[2].slice(26)}`, raw: BigInt(l.data)}));
+  return {tx, rc, transfers};
+}
+
+async function oneClickStatus(depositAddress) {
+  const res = await fetchRetry(`${ONECLICK}/status?depositAddress=${encodeURIComponent(depositAddress)}`);
+  must(res.status === 200, `1Click /status for ${depositAddress.slice(0, 8)}... answered HTTP ${res.status}`);
+  return res.json();
+}
+
+function mustBeSettled(s, originTx, what) {
+  must(s.status === 'SUCCESS', `${what}: 1Click status ${s.status}`);
+  must((s.swapDetails?.originChainTxHashes ?? []).some((h) => h.hash === originTx), `${what}: 1Click does not list ${originTx.slice(0, 10)}... as the deposit`);
+}
+
+// NEAR RPC `tx` status. UNKNOWN_TRANSACTION from an archival node is a FAIL; a node that does not answer is tried
+// on the next endpoint, and only if none answers is the check a WARN.
+async function nearTx(hash, signer) {
+  let unreachable;
+  for (const url of NEAR_RPCS) {
+    let body;
+    try {
+      body = await rpc(url, 'tx', {tx_hash: hash, sender_account_id: signer, wait_until: 'FINAL'});
+    } catch (err) {
+      if (!(err instanceof Unreachable)) throw err;
+      unreachable = err;
+      continue;
+    }
+    if (body.error) {
+      must(body.error.cause?.name !== 'UNKNOWN_TRANSACTION', `NEAR transaction ${hash.slice(0, 8)}... not found (${new URL(url).host})`);
+      unreachable = new Unreachable(`${new URL(url).host} RPC error ${JSON.stringify(body.error).slice(0, 120)}`);
+      continue;
+    }
+    return body.result;
+  }
+  throw unreachable;
+}
+
+async function mustBeExecuteIntents(hash, signer) {
+  const r = await nearTx(hash, signer);
+  const t = r.transaction;
+  must(r.final_execution_status === 'FINAL', `${hash.slice(0, 8)}... is ${r.final_execution_status}, not final`);
+  must(t.receiver_id === 'intents.near', `${hash.slice(0, 8)}... was sent to ${t.receiver_id}`);
+  must(t.signer_id === signer, `${hash.slice(0, 8)}... was signed by ${t.signer_id}, receipt says ${signer}`);
+  const methods = t.actions.map((a) => a.FunctionCall?.method_name);
+  must(methods.length === 1 && methods[0] === 'execute_intents', `${hash.slice(0, 8)}... calls ${JSON.stringify(methods)}`);
+  must(r.status && 'SuccessValue' in r.status, `${hash.slice(0, 8)}... status ${JSON.stringify(r.status).slice(0, 120)}`);
+  const failed = (r.receipts_outcome ?? []).filter((o) => o.outcome?.status && 'Failure' in o.outcome.status);
+  must(failed.length === 0, `${hash.slice(0, 8)}... has ${failed.length} failed receipt(s)`);
+  return r.receipts_outcome.length;
 }
 
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -198,6 +306,147 @@ live.push(
     return {detail: `SUCCESS, amountOut ${d.amountOutFormatted}`};
   }],
 );
+
+// (c2) every other receipt the README cites under "Measured results", read from docs/receipts and checked on chain
+live.push(['yeet-router status: the CLI reads the first trade from live 1Click /status (the repo client, not raw fetch)', async () => {
+  const r = spawnSync('npm', ['run', '-s', 'yeet-router', '--', 'status', receipt.deposit_address], {cwd: root, encoding: 'utf8', shell: process.platform === 'win32', timeout: 60_000});
+  const out = `${r.stdout ?? ''}`.trim();
+  const errText = `${r.stderr ?? ''}`.trim();
+  if (r.status !== 0 && /network error|timed out|error 5\d\d|error 429/.test(errText)) throw new Unreachable(errText.split('\n')[0].slice(0, 140));
+  must(r.status === 0, `exit ${r.status}: ${errText.split('\n').slice(0, 2).join(' ').slice(0, 200)}`);
+  must(out.startsWith('SUCCESS'), `first line is "${out.split('\n')[0]}"`);
+  must(out.includes(`origin tx ${receipt.origin_tx}`) && out.includes(`destination tx ${receipt.payout_tx}`), 'the CLI output does not list the receipt tx hashes');
+  return {detail: `exit 0, SUCCESS, ${out.split('\n').filter((l) => l.startsWith('near tx ')).length} NEAR tx hashes listed`};
+}]);
+
+const basket = readJson('docs/receipts/sol-basket5-20261113.json');
+const baseBuyLog = readJsonl('docs/receipts/base-buy-20261113-live.jsonl');
+const solSellLog = readJsonl('docs/receipts/sol-sell-20261113-live.jsonl');
+const spike = readJson('docs/receipts/base-7702-spike-live.json');
+const step = (log, name) => log.find((l) => l.step === name);
+
+live.push(
+  ['Base buy tx on Base: succeeded, the wallet sent exactly 5 USDC to the 1Click deposit address', async () => {
+    const req = step(baseBuyLog, 'executed').sign_requests[0];
+    const hash = basket.same_evening.base_buy.origin_tx;
+    must(baseBuyLog.some((l) => l.legs?.some?.((g) => g.origin_tx === hash)), 'the step log does not carry the tx hash the README cites');
+    const {tx, transfers} = await baseTx(hash);
+    must(tx.from.toLowerCase() === req.wallet.toLowerCase(), `sent by ${tx.from}, receipt says ${req.wallet}`);
+    must(transfers.length === 1, `${transfers.length} USDC transfers, expected 1`);
+    const t = transfers[0];
+    must(t.from === req.wallet.toLowerCase() && t.to === req.to.toLowerCase() && t.raw === BigInt(req.amount_raw),
+      `transfer is ${t.raw} from ${t.from} to ${t.to}, receipt says ${req.amount_raw} from ${req.wallet} to ${req.to}`);
+    return {detail: `status 1, block ${Number(tx.blockNumber)}, ${Number(t.raw) / 1e6} USDC to ${req.to.slice(0, 8)}...`};
+  }],
+  ['Base buy 1Click status: SUCCESS, deposit is that Base tx, 32.710195 WIF out', async () => {
+    const req = step(baseBuyLog, 'executed').sign_requests[0];
+    const want = basket.same_evening.base_buy.out.split(' ')[0];
+    const s = await oneClickStatus(req.to);
+    mustBeSettled(s, basket.same_evening.base_buy.origin_tx, 'Base buy');
+    must(s.swapDetails.amountOutFormatted === want, `amountOut ${s.swapDetails.amountOutFormatted}, receipt says ${want}`);
+    must((s.swapDetails.destinationChainTxHashes ?? []).length >= 1, 'no payout tx listed');
+    return {detail: `SUCCESS, amountOut ${s.swapDetails.amountOutFormatted}, payout ${s.swapDetails.destinationChainTxHashes[0].hash.slice(0, 8)}... on Solana`};
+  }],
+  ['Solana sell tx: succeeded, 32.034311 WIF from the wallet to the 1Click deposit address, fee paid by YEET, wallet paid 0 SOL', async () => {
+    const start = step(solSellLog, 'start');
+    const req = step(solSellLog, 'executed').sign_requests[0];
+    const sig = step(solSellLog, 'submitted').tx_hash;
+    must(sig === basket.same_evening.sol_sell.origin_tx, 'the step log and the basket receipt name different sell transactions');
+    const tx = await solanaTx(sig);
+    mustBeSponsored(tx, basket.fee_payer, start.solana_wallet);
+    const wif = readJson('packages/router/src/catalog.json').find((c) => c.symbol === 'WIF');
+    const changes = tokenChanges(tx).filter((c) => c.mint === wif.address);
+    const out = changes.find((c) => c.owner === start.solana_wallet);
+    const dep = changes.find((c) => c.owner === req.to);
+    must(changes.length === 2 && out && dep, `WIF moved between ${JSON.stringify(changes.map((c) => c.owner))}, expected the wallet and ${req.to}`);
+    must(dep.delta === BigInt(req.amount_raw) && out.delta === -BigInt(req.amount_raw), `WIF moved ${dep.delta}, receipt says ${req.amount_raw}`);
+    return {detail: `err null, ${Number(dep.delta) / 10 ** wif.decimals} WIF to ${req.to.slice(0, 6)}..., SOL change 0, ${new Date(tx.blockTime * 1000).toISOString()}`};
+  }],
+  ['Solana sell 1Click status: SUCCESS, deposit is that tx, USDC paid out', async () => {
+    const req = step(solSellLog, 'executed').sign_requests[0];
+    const s = await oneClickStatus(req.to);
+    mustBeSettled(s, step(solSellLog, 'submitted').tx_hash, 'Solana sell');
+    const usdc = readJson('packages/router/src/catalog.json').find((c) => c.symbol === 'USDC' && c.chain === 'solana');
+    must(s.quoteResponse?.quoteRequest?.destinationAsset === usdc.assetId, `paid out in ${s.quoteResponse?.quoteRequest?.destinationAsset}, expected Solana USDC`);
+    must(s.swapDetails.amountInFormatted === '32.034311', `amountIn ${s.swapDetails.amountInFormatted}`);
+    must(Number(s.swapDetails.amountOutFormatted) > 0, `amountOut ${s.swapDetails.amountOutFormatted}`);
+    return {detail: `SUCCESS, 32.034311 WIF in, ${s.swapDetails.amountOutFormatted} USDC out`};
+  }],
+);
+
+// The basket receipt does not list its five deposit addresses. They are read from the transaction itself (the
+// owners of the token accounts that received USDC) and each one is then looked up at 1Click.
+let basketDeposits;
+live.push(
+  ['basket tx on Solana: ONE transaction, 5 transfers of 3 USDC each, fee paid by YEET, wallet paid 0 SOL', async () => {
+    const tx = await solanaTx(basket.origin_tx);
+    mustBeSponsored(tx, basket.fee_payer, basket.wallet);
+    must(tx.transaction.message.header.numRequiredSignatures === basket.tx.required_signatures, `${tx.transaction.message.header.numRequiredSignatures} signatures`);
+    const usdc = tokenChanges(tx).filter((c) => c.mint === SOLANA_USDC);
+    const paid = usdc.find((c) => c.owner === basket.wallet);
+    const got = usdc.filter((c) => c.owner !== basket.wallet);
+    must(got.length === 5, `${got.length} accounts received USDC, expected 5`);
+    must(new Set(got.map((c) => c.owner)).size === 5, 'the 5 transfers do not go to 5 different addresses');
+    must(got.every((c) => c.delta === 3_000_000n), `amounts are ${got.map((c) => c.delta).join(', ')}, expected 3000000 each`);
+    must(paid && paid.delta === -15_000_000n, `the wallet's USDC changed by ${paid?.delta}, expected -15000000`);
+    basketDeposits = got.map((c) => c.owner);
+    return {detail: `err null, 1 tx, 2 signatures, 5 x 3 USDC to 5 addresses, wallet -15 USDC, SOL change 0, ${new Date(tx.blockTime * 1000).toISOString()}`};
+  }],
+  ['basket 1Click status: all 5 recipients are 1Click deposit addresses, each SUCCESS from that one tx, amounts as in the receipt', async () => {
+    if (!basketDeposits) throw new Unreachable('the basket transaction was not read, so its recipients are unknown');
+    const catalog = readJson('packages/router/src/catalog.json');
+    const seen = {};
+    for (const addr of basketDeposits) {
+      const s = await oneClickStatus(addr);
+      mustBeSettled(s, basket.origin_tx, `deposit ${addr.slice(0, 6)}...`);
+      const coin = catalog.find((c) => c.assetId === s.quoteResponse?.quoteRequest?.destinationAsset);
+      must(coin, `deposit ${addr.slice(0, 6)}... pays out ${s.quoteResponse?.quoteRequest?.destinationAsset}, not a catalogue coin`);
+      must(s.swapDetails.amountInFormatted === '3.0', `${coin.symbol}: amountIn ${s.swapDetails.amountInFormatted}`);
+      seen[coin.symbol] = s.swapDetails.amountOutFormatted;
+    }
+    for (const [symbol, amount] of Object.entries(basket.received)) {
+      must(seen[symbol] === amount, `${symbol}: 1Click says ${seen[symbol]}, receipt says ${amount}`);
+    }
+    must(Object.keys(seen).length === 5, `coins are ${Object.keys(seen).join(', ')}`);
+    return {detail: `5 of 5 SUCCESS: ${Object.entries(seen).map(([k, v]) => `${v} ${k}`).join(', ')}`};
+  }],
+  ['EIP-7702 tx on Base: type 4, authorization to Calibur, sent by the gas wallet, 2 USDC transfers from the wallet', async () => {
+    const {tx, rc, transfers} = await baseTx(spike.tx_hash);
+    must(tx.type === '0x4', `transaction type ${tx.type}, expected 0x4`);
+    must(tx.from.toLowerCase() === spike.gas_wallet, `sent by ${tx.from}, receipt says the gas wallet ${spike.gas_wallet}`);
+    must(tx.to.toLowerCase() === spike.user, `sent to ${tx.to}, receipt says the wallet ${spike.user}`);
+    const auth = tx.authorizationList ?? [];
+    must(auth.length === 1 && auth[0].address.toLowerCase() === spike.delegate.toLowerCase(), `authorization list is ${JSON.stringify(auth.map((a) => a.address))}, receipt says ${spike.delegate}`);
+    must(Number(rc.blockNumber) === Number(spike.block) && Number(rc.gasUsed) === Number(spike.gas_used), `block ${Number(rc.blockNumber)} gas ${Number(rc.gasUsed)}, receipt says ${spike.block} / ${spike.gas_used}`);
+    must(transfers.length === spike.legs.length, `${transfers.length} USDC transfers, receipt says ${spike.legs.length}`);
+    for (const [i, leg] of spike.legs.entries()) {
+      const t = transfers[i];
+      must(t.from === leg.from && t.to === leg.to && t.raw === BigInt(leg.amount_raw), `leg ${i} is ${t.raw} from ${t.from} to ${t.to}`);
+    }
+    return {detail: `type 0x4, status 1, block ${spike.block}, delegate ${spike.delegate.slice(0, 12)}..., ${transfers.length} transfers of 0.01 USDC`};
+  }],
+);
+
+// NEAR: every execute_intents settlement the README and docs/receipts/README.md cite.
+const nearSigner = readJsonl('docs/receipts/intents-live/01-setup.jsonl').find((l) => l.near_account).near_account;
+const nearSent = (file, stepName) => readJsonl(file).find((l) => l.step === stepName && l.stage === 'near_tx_sent').tx_hash;
+const ledgerTx = (file) => readJsonl(file).find((l) => l.step === 'ledger' && l.result?.tx_hash).result.tx_hash;
+for (const [what, file, stepName] of [
+  ['3-coin buy', 'docs/receipts/intents-live/06-jit-buy-inside.jsonl', 'jit_buy'],
+  ['sell', 'docs/receipts/intents-live/07-jit-sell.jsonl', 'jit_sell'],
+  ['withdrawal', 'docs/receipts/intents-live/09-withdraw-user-bome.jsonl', 'withdraw_user'],
+]) {
+  live.push([`NEAR tx of the intents.near ${what}: final, a successful execute_intents call on intents.near`, async () => {
+    const hash = nearSent(file, stepName);
+    const receipts = await mustBeExecuteIntents(hash, nearSigner);
+    return {detail: `${hash.slice(0, 8)}..., FINAL, SuccessValue, ${receipts} receipts, none failed`};
+  }]);
+}
+live.push(['NEAR txs of the ledger route (buy, timed buy, timed sell): each final, a successful execute_intents call', async () => {
+  const hashes = ['05-buy', '24-buy', '25-sell'].map((f) => ledgerTx(`docs/receipts/ledger-route/${f}.jsonl`));
+  for (const hash of hashes) await mustBeExecuteIntents(hash, nearSigner);
+  return {detail: `${hashes.map((h) => `${h.slice(0, 8)}...`).join(', ')}: FINAL, SuccessValue, no failed receipt`};
+}]);
 
 // (d) dry quote: a missing quote is a WARN (liquidity moves), not a FAIL
 live.push(['1Click dry quote: 5 USDC (Solana) to WIF', async () => {
