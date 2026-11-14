@@ -1,0 +1,77 @@
+{
+  "tool": "yeet_coin",
+  "result": {
+    "structuredContent": {
+      "symbol": "WIF",
+      "name": "dogwifhat",
+      "kind": "meme",
+      "price_usd": "0.143951",
+      "change_pct": {
+        "h1": -0.16,
+        "h6": -2.22,
+        "h24": -4.73
+      },
+      "as_of": "2026-11-14T12:28:48Z",
+      "market_cap_usd": 143783732.3,
+      "volume_24h_usd": 330567.86,
+      "liquidity_usd": 4415776.38,
+      "description": "dogwifhat (WIF) is a meme coin featuring a Shiba Inu dog wearing a pink knitted hat. It launched in late 2023 and is run by its community.",
+      "website": "https://dogwifcoin.org",
+      "x": "https://x.com/dogwifcoin",
+      "holding": null,
+      "limits": {
+        "min_leg_usdc": "3",
+        "max_trade_usdc": "25",
+        "max_legs": 5,
+        "default_usdc": "20"
+      },
+      "suggestions": [
+        {
+          "id": "research",
+          "label": "Research WIF deeper",
+          "say": "Research WIF deeper: its history and recent news"
+        },
+        {
+          "id": "yeet",
+          "label": "YEET WIF",
+          "say": "YEET WIF"
+        },
+        {
+          "id": "moving",
+          "label": "What else is moving?",
+          "say": "What else is moving?"
+        }
+      ]
+    },
+    "_meta": {
+      "yeet/chart": {
+        "points": [
+          0.15118,
+          0.15102,
+          0.15131,
+          0.15087,
+          0.15044,
+          0.15061,
+          0.14989,
+          0.14952,
+          0.14978,
+          0.14903,
+          0.14871,
+          0.14912,
+          0.14846,
+          0.1479,
+          0.14811,
+          0.14742,
+          0.14705,
+          0.14731,
+          0.14668,
+          0.14612,
+          0.14577,
+          0.14493,
+          0.14431,
+          0.14395
+        ]
+      }
+    }
+  }
+}

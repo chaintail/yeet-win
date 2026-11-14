@@ -41,6 +41,7 @@ The router in this repo is the planning and tracking half. The person's wallet s
 | `apply_referral` | no | yes | `yeet:write` | referral | Apply win code |
 | `yeet_home` | yes | yes | `yeet:read` | home | YEET home |
 | `yeet_coins` | yes | no | `yeet:read` | none | YEET coins |
+| `yeet_coin` | yes | no | `yeet:read` | coin | YEET coin |
 | `yeet_propose` | yes | yes | `yeet:write` | basket | Quote a YEET basket |
 | `yeet_quote` | yes | yes | `yeet:write` | basket | Refresh a YEET quote |
 | `execute_trade` | no | yes | `yeet:prepare` | receipt | Run a confirmed trade |
@@ -57,7 +58,7 @@ The router in this repo is the planning and tracking half. The person's wallet s
 | `lucky_wheel` | yes | yes | `yeet:read` | lucky | Lucky wheel |
 | `lucky_spin` | no | yes | `yeet:write` | lucky | Spin the lucky wheel |
 
-The table is generated from the contract (22 tools); inputs, outputs and descriptions are in the file.
+The table is generated from the contract (23 tools); inputs, outputs and descriptions are in the file.
 
 Errors (`x-yeet-errors`, each with `title`, `message`, `retryable`): `INVALID_ARGUMENT`, `COIN_NOT_SUPPORTED`, `PARTS_EMPTY`, `AMOUNT_TOO_SMALL`, `COST_TOO_HIGH`, `LIMIT_EXCEEDED`, `BALANCE_LOW`, `WALLET_NOT_READY`, `CONFIRMATION_REQUIRED`, `REQUOTE_REQUIRED`, `TRADING_PAUSED`, `REAUTH_REQUIRED`, `TEMPORARILY_UNAVAILABLE`, `USERNAME_TAKEN`, `USERNAME_NOT_ALLOWED`, `TERMS_REQUIRED`. The card renders an error card for every code (`card.test.mjs`).
 

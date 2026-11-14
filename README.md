@@ -223,7 +223,7 @@ Details and the threat model: [docs/safety.md](docs/safety.md).
 |---|---|
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
-| `contracts` | `yeet-tools.json`, the tool contract (22 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
+| `contracts` | `yeet-tools.json`, the tool contract (23 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |

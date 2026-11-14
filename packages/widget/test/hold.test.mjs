@@ -108,7 +108,7 @@ test('SKEET is press and hold too; a button that cannot trade has no hold hint',
 
 // "sign in", "signed in", "signing in", "sign-in", "sign out" are fine; the wallet's act is never named.
 const SIGN = /\bsign(s|ed|ing)?\b(?![ -]?(in|out|up)\b)|\bsignatures?\b/i;
-const VIEW_OF = {overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket', fund: 'fund', wheel: 'wheel', referral: 'referral'};
+const VIEW_OF = {coin: 'coin', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket', fund: 'fund', wheel: 'wheel', referral: 'referral'};
 
 test('no card says sign, signing or signature: every fixture, as text and as labels', async () => {
   for (const f of readdirSync(fixtureDir).filter((x) => x.endsWith('.json'))) {

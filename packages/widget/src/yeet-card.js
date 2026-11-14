@@ -25,7 +25,7 @@ const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
 const EVM_TX=/^0x[0-9a-fA-F]{64}$/,SOL_TX=/^[1-9A-HJ-NP-Za-km-z]{43,90}$/;
 const EXPLORERS=new Set(['basescan.org','solscan.io','explorer.near-intents.org','nearblocks.io']);
-const WAITING={fund:'Reading your balance…',wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…',referral:'Opening the win code…'};
+const WAITING={coin:'Looking up the coin…',fund:'Reading your balance…',wheel:'Opening the wheel…',lucky:'Opening the lucky wheel…',overview:'Opening YEET…',home:'Opening YEET…',basket:'Getting your quote…',receipt:'Checking your trade…',portfolio:'Reading your wallet…',leaderboard:'Loading the board…',referral:'Opening the win code…'};
 
 const root=document.getElementById('root');
 const pending=new Map();let sequence=0;
@@ -179,6 +179,16 @@ function tell(kind,key,text){
   else if(host.ready)request('ui/message',{role:'user',content:{type:'text',text:body}}).catch(()=>{});
  }catch{/* the report stays in the context update */}
 }
+// What the person asks for with a button on a card (the coin card's YEET): their own words as one chat message, so
+// ChatGPT answers as if they had typed it. Never a "YEET card:" report, which the model answers without a tool.
+function canAsk(){return typeof window.openai?.sendFollowUpMessage==='function'||host.ready}
+function ask(text){
+ try{
+  if(typeof window.openai?.sendFollowUpMessage==='function'){Promise.resolve(window.openai.sendFollowUpMessage({prompt:text})).catch(()=>{});return true}
+  if(host.ready){request('ui/message',{role:'user',content:{type:'text',text}}).catch(()=>{});return true}
+ }catch{/* the card says what to type instead */}
+ return false;
+}
 function reportHeight(){if(heightFrame!==null)return;heightFrame=window.requestAnimationFrame(()=>{heightFrame=null;const h=Math.ceil(root.getBoundingClientRect().height);if(h!==lastHeight){lastHeight=h;if(window.parent!==window)notify('ui/notifications/size-changed',{height:h});try{window.openai?.notifyIntrinsicHeight?.(h)}catch{/* optional */}}})}
 function applyInsets(insets){if(!insets)return;for(const edge of ['top','right','bottom','left']){const v=insets[edge];document.documentElement.style.setProperty(`--host-${edge}`,`${typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0}px`)}}
 /** Light or dark, as the chat is: window.openai.theme (Apps SDK) or hostContext.theme (apps bridge); the system's when the host says nothing. */
@@ -219,6 +229,7 @@ function kindOf(d){
  if(!d||typeof d!=='object')return null;
  if(typeof d.error==='string')return 'error';
  if(VIEW==='overview'&&typeof d.username==='string'&&Array.isArray(d.suggestions))return 'overview';
+ if(VIEW==='coin'&&typeof d.symbol==='string'&&has(d,'price_usd')&&has(d,'change_pct'))return 'coin';
  if(typeof d.proposal_id==='string'&&Array.isArray(d.legs)&&d.totals)return 'basket';
  if(typeof d.trade_id==='string'&&Array.isArray(d.legs))return 'receipt';
  if(typeof d.ready==='string'&&has(d,'recent_wins'))return 'home';
@@ -268,6 +279,7 @@ function show(data,meta){
  }
  if(kind==='receipt'&&data.status==='requote_required'&&data.requote){note='The price moved. This is the new quote.';return show(data.requote,meta)}
  if(kind==='receipt'&&TRADE_ID.test(data.trade_id)){if(state.trade_id!==data.trade_id){polls=0;pollFailures=0}saveState({trade_id:data.trade_id,...(PROPOSAL_ID.test(data.proposal_id??'')?{proposal_id:data.proposal_id}:{})});if(!FINAL.has(data.status)){openTrades.add(data.trade_id);poll(POLL_MS)}else{window.clearTimeout(pollTimer);if(openTrades.has(data.trade_id))tellTrade(data)}}
+ if(kind==='coin'){takeChart(meta);coinAsked=null}
  if(kind==='lucky')luckyData=data;
  if(kind==='spin'){
   spinWon=data;saveState({spin:spinToday(data)??undefined});
@@ -1388,6 +1400,60 @@ function renderHome(h){
 //#end
 function renderSpin(){return wheelSection(null)}
 function renderLucky(){return wheelSection(null)}
+//#if coin
+// ---- The coin card (yeet_coin): one coin. Its logo, name and ticker, the price, a small chart of the last 24 hours,
+// the change over 1 hour, 6 hours and 24 hours (a window the server has no number for is not drawn), what the person
+// holds, and one button that asks the chat for a basket of it. Nothing here moves money. What the coin's project says
+// about itself (description, website) is for the chat to tell, never drawn here. The chart's points are card-only
+// (_meta['yeet/chart']); with none, no chart.
+const CHART_KEY='yeet/chart',COIN_WINDOWS=[['h1','1H','1 hour'],['h6','6H','6 hours'],['h24','24H','24 hours']];
+let coinChart=null,coinAsked=null;
+function takeChart(meta){
+ const p=meta?.[CHART_KEY]?.points;
+ const ok=Array.isArray(p)&&p.length>=2&&p.length<=48&&p.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>0);
+ coinChart=ok?p.slice():null;
+}
+function coinPrice(v){if(typeof v!=='string'||!DECIMAL.test(v))return null;const n=Number(v);return !Number.isFinite(n)||n<0?null:n>=1?usdFmt.format(n):`$${v}`}
+function coinChange(n){if(typeof n!=='number'||!Number.isFinite(n))return null;const a=Math.abs(n),t=a.toFixed(a<10?2:a<100?1:0);return Number(t)===0?['0%','']:[`${n<0?'−':'+'}${t}%`,n<0?'dn':'up']}
+/** The 24 hour line: green when the coin is up over the window, red when down (the server's 24 h number, else the line's own ends). */
+function sparkline(points,h24){
+ const W=300,H=56,PAD=4,lo=Math.min(...points),hi=Math.max(...points),span=hi-lo||1;
+ const xy=points.map((v,i)=>[Math.round(i/(points.length-1)*W*10)/10,Math.round((PAD+(1-(v-lo)/span)*(H-2*PAD))*10)/10]);
+ const line=xy.map(([x,y],i)=>`${i?'L':'M'}${x} ${y}`).join(' ');
+ const dir=typeof h24==='number'&&Number.isFinite(h24)&&h24!==0?h24:points.at(-1)-points[0];
+ const box=mark(el('div',`coin-chart ${dir<0?'dn':'up'}`),'chart');box.dataset.points=String(points.length);
+ const s=svg('svg',{viewBox:`0 0 ${W} ${H}`,preserveAspectRatio:'none',role:'img','aria-label':`Price over the last 24 hours: ${dir<0?'down':'up'}`},[
+  svg('path',{class:'area',d:`${line} L${W} ${H} L0 ${H} Z`}),svg('path',{class:'line',d:line})]);
+ const [ex,ey]=xy.at(-1);const dot=el('i','dot');dot.style.left=`${ex/W*100}%`;dot.style.top=`${ey/H*100}%`;
+ box.append(s,dot);return box;
+}
+function renderCoin(d){
+ const sym=safeSymbol(d.symbol);if(!sym)return renderError({error:'TEMPORARILY_UNAVAILABLE'});
+ const name=typeof d.name==='string'&&d.name?d.name.slice(0,64):sym,price=coinPrice(d.price_usd),when=price?clock(d.as_of):null;
+ const c=card('coin',null,null);
+ const hd=mark(el('div','coin-h'),'head',true);const logo=el('div','coin-logo');logo.append(cv(sym));
+ const nm=el('div','coin-nm');nm.append(el('h1','coin-sym',sym),el('span','coin-name',name));
+ hd.append(logo,nm);c.append(hd);
+ const tot=el('div','bag-tot coin-px');tot.append(mark(el('span','v num',price??'—'),'price',true),el('span','next',price?(when?`Price ${when}`:'Price'):'No price right now'));c.append(tot);
+ if(coinChart&&price)c.append(sparkline(coinChart,d.change_pct?.h24));
+ const chips=mark(el('div','chips coin-chg'),'changes');
+ for(const [k,label,words] of COIN_WINDOWS){const v=coinChange(d.change_pct?.[k]);if(!v)continue;
+  const ch=el('span',`chip plain${v[1]?` ${v[1]}`:''}`);ch.dataset.window=k;ch.append(el('b',null,label),mark(el('span','num',v[0]),`chg:${k}`,true));
+  ch.setAttribute('aria-label',`${words}: ${v[0]}`);chips.append(ch)}
+ if(chips.childElementCount)c.append(chips);
+ const h=d.holding&&typeof d.holding==='object'?d.holding:null,held=h?amount(h.amount):null;
+ if(held&&Number(h.amount)>0){const line=mark(el('p','coin-held'),'held',true);const usd=money(h.usd);line.append(document.createTextNode('You hold '),el('b','num',`${held} ${sym}`));if(usd)line.append(document.createTextNode(` · ${usd}`));c.append(line)}
+ const say=`YEET ${sym}`;
+ if(coinAsked===sym)c.append(noteLine('Asked in the chat. Your basket is coming up there.'));
+ else if(canAsk()){
+  const b=button('yeet lg wide run cta',say,()=>{if(ask(say)){coinAsked=sym;render()}},'i-bolt');b.dataset.role='coin-yeet';b.setAttribute('aria-label',`${say}: ask the chat for a basket`);
+  const box=mark(el('div','acts-row'),'actions');box.append(b);c.append(box);
+ }else c.append(noteLine(`Type ${say} in the chat for a basket.`));
+ if(d.kind==='meme')c.append(mark(el('p','fine coin-foot','Meme coins can go to zero.'),'risk',true));
+ if(note)c.append(noteLine(note));
+ return c;
+}
+//#end
 //#if portfolio
 function renderPortfolio(d){
  const when=clock(d.priced_at);const c=card('portfolio','Your bag',when?`Prices ${when}`:'Live');
@@ -1522,7 +1588,7 @@ function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
-  node=current.kind==='overview'?renderOverview(current.data):current.kind==='fund'?renderFund(current.data):current.kind==='referral'?renderReferral(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
+  node=current.kind==='overview'?renderOverview(current.data):current.kind==='coin'?renderCoin(current.data):current.kind==='fund'?renderFund(current.data):current.kind==='referral'?renderReferral(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :current.kind==='lucky'?renderLucky(current.data):current.kind==='checkin'?renderCheckin(current.data):renderError(current.data,current.proposal_id);
  }catch{node=renderError({error:'TEMPORARILY_UNAVAILABLE'})}

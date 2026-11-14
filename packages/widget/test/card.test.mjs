@@ -470,7 +470,7 @@ test('the daily wheel carries meme coins only: no SOL slice in any fixture or in
 const CHAIN_WORDS = /\b(Base|Solana|NEAR|Ethereum|Arbitrum|Polygon|Bitcoin|Intents|network|chain)\b|0x[0-9a-fA-F]{4}|[0-9A-Za-z]{4,6}…[0-9A-Za-z]{4}/;
 const readable = (card) => [card.text(), ...card.$$('#root [aria-label], #root [title], #root [alt], #root [placeholder]')
   .flatMap((n) => ['aria-label', 'title', 'alt', 'placeholder'].map((a) => n.getAttribute(a) ?? ''))].join('\n');
-const FIXTURE_VIEW = {fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const FIXTURE_VIEW = {coin: 'coin', fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 
 test('no card names a chain or shows a wallet address, whatever the fixture', async () => {
   const names = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));

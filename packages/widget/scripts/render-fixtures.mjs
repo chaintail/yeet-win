@@ -14,7 +14,7 @@ mkdirSync(out, {recursive: true});
 // Pages from an earlier run go first, so a fixture that no longer exists leaves no page behind. Only .html files.
 for (const f of readdirSync(out)) if (f.endsWith('.html')) unlinkSync(new URL(f, out));
 
-const VIEW_OF = {fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const VIEW_OF = {coin: 'coin', fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 const json = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
 const pages = [];
 for (const file of readdirSync(new URL('fixtures/', root)).filter((f) => f.endsWith('.json')).sort()) {
@@ -26,6 +26,7 @@ for (const file of readdirSync(new URL('fixtures/', root)).filter((f) => f.endsW
   // Previews show a live quote: the code expires an hour after the page opens.
   const boot = `<script>(()=>{const meta=${json(meta)};const c=meta&&meta['yeet/confirm'];if(c)c.expires_at=new Date(Date.now()+120e3).toISOString();
 window.openai={theme:/[?&]theme=light/.test(location.search)?'light':'dark',toolOutput:${json(output)},toolResponseMetadata:meta,widgetState:null,setWidgetState(){},openExternal:async()=>{},
+sendFollowUpMessage:async()=>{},
 callTool:()=>new Promise(()=>{})};})();</script>`;
   const html = readFileSync(new URL(`dist/${view}-v1.html`, root), 'utf8').replace('<script>', () => `${boot}<script>`);
   writeFileSync(new URL(`${name}.html`, out), html);
