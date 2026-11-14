@@ -40,7 +40,8 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#authentication-security-and-privacy">Security</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
-  <a href="docs/receipts/README.md">Receipts</a>
+  <a href="docs/receipts/README.md">Receipts</a> ·
+  <a href="docs/TIMELINE.md">Timeline</a>
 </p>
 
 ---
@@ -469,7 +470,7 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 <br>
 
-- Earlier work: the wheel engine started from the prize wheel in Folio's event app; the server is Folio's ChatGPT connector adapted to YEET. Commit dates: `git log --reverse`; see [docs/judging.md](docs/judging.md).
+- Earlier work: the wheel engine started from the prize wheel in Folio's event app; the server is Folio's ChatGPT connector adapted to YEET. Commit dates: `git log --reverse`; day by day in [docs/TIMELINE.md](docs/TIMELINE.md); see [docs/judging.md](docs/judging.md).
 - Swaps: [NEAR Intents](https://docs.near-intents.org) 1Click. Wallets: Privy embedded wallets.
 - Type: the logo and display headings are outlines of Archivo Italic (SIL Open Font License 1.1), built by `brand/tools/outline.py`; no font file ships.
 - Libraries: zod, TypeScript, tsx, vitest, happy-dom, esbuild; versions in `package-lock.json`. The code was written with AI coding agents.

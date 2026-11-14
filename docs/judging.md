@@ -20,7 +20,7 @@ Trading on the live server is open to everyone in beta, with caps for new accoun
 |---|---|---|
 | README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "What you can check" and "Verify it yourself" | `README.md` |
 | Reproducible | `npm run verify` (26 checks), `npm test` (3 suites: 12, 77 and 259 tests), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` (73 previews) | `package.json` scripts |
-| Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
+| Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`; [TIMELINE.md](TIMELINE.md) has them day by day in Eastern time, with the research notes that came first. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc. | `LICENSE` |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; the rules (Q-006) say 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
 
