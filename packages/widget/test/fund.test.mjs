@@ -196,3 +196,137 @@ test('the vendored QR module is the connector file, byte for byte, and draws the
   // Both address kinds fit, and the same text always gives the same picture.
   for (const a of [SOL, BASE]) { const x = qr.qrCode(a); assert.ok(x.size >= 25 && x.size <= 37, `${x.size}`); assert.equal(qr.qrPath(x), qr.qrPath(qr.qrCode(a))); }
 });
+
+// ---- A deposit the server follows (result `watch`): the stages under the address, the ways this account can use. ----
+const TRACK_SOL = '9hT4mQ2xYbV7cK5nJ8sD3gA6eU1oZzKxWnBr4LpRf2Ne', ALL = ['waiting', 'found', 'preparing', 'ready'];
+const tracked = (usdc, watch, more = {}) => { const r = fixture('fund-track').result; Object.assign(r.structuredContent, {usdc, watch}, more); return r; };
+const steps = (card) => card.$$('[data-k=steps] .row').map((r) => [r.querySelector('.tk').textContent, r.dataset.state]);
+// What a card with a followed deposit never says: the approval of a trade, "wallet", an end date, other networks.
+const NEVER_TRACKED = /\bsign|wallet|expire|Base|Ethereum|NEAR|lost/i;
+
+test('the followed-deposit fixtures match the contract: stages and ways on the answer, the address only in card-only _meta', () => {
+  const out = contract.tools.yeet_fund.outputSchema, watch = contract.$defs.deposit_watch;
+  for (const name of ['fund-track', 'fund-track-ready']) {
+    const r = fixture(name).result;
+    assert.deepEqual(validate(out, r.structuredContent), [], name);
+    assert.doesNotMatch(JSON.stringify(r.structuredContent), /0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44}/, `${name}: no address where the model reads`);
+    assert.deepEqual(r._meta['yeet/deposit'].networks, [{network: 'solana', address: TRACK_SOL}]);
+    assert.deepEqual(r.structuredContent.methods, ['crypto']); assert.equal(r.structuredContent.fund_url, undefined);
+  }
+  for (const ok of [{steps: ['waiting', 'ready'], stage: 'waiting'}, {steps: ALL, stage: 'other_coin', coin: 'SOL'}, {steps: ALL, stage: 'ready', arrived_usdc: '1.5'}]) assert.deepEqual(validate(watch, ok), [], JSON.stringify(ok));
+  for (const bad of [{steps: ['waiting'], stage: 'waiting'}, {steps: ALL}, {steps: ALL, stage: 'swapping'}, {steps: ALL, stage: 'waiting', address: TRACK_SOL},
+    {steps: ALL, stage: 'other_coin', coin: TRACK_SOL}, {steps: ['waiting', 'waiting'], stage: 'waiting'}]) assert.notDeepEqual(validate(watch, bad), [], JSON.stringify(bad));
+  for (const m of [[], ['crypto'], ['card'], ['crypto', 'card']]) assert.deepEqual(validate(out, {usdc: '1', presets: ['10'], methods: m}), []);
+  for (const m of [['bank'], ['crypto', 'crypto']]) assert.notDeepEqual(validate(out, {usdc: '1', presets: ['10'], methods: m}), []);
+});
+
+for (const bridge of ['apps', 'openai']) {
+  test(`${bridge}: a followed deposit shows its stages under the address and moves through them as the server reports`, async () => {
+    let next = tracked('3.2', {steps: ALL, stage: 'waiting'});
+    const card = await mount('fund', {bridge, initial: tracked('3.2', {steps: ALL, stage: 'waiting'}), tools: {yeet_fund: () => next}});
+    try {
+      assert.equal(address(card), TRACK_SOL); assert.ok(card.$('svg.dep-qr')); assert.ok(card.$('[data-role=copy]'));
+      assert.equal(card.$('.tabs'), null, 'one network: no switch');
+      assert.equal(line(card), 'Send USDC on Solana only. YEET trades from USDC.');
+      assert.equal(card.$('[data-role=to-card]'), null, 'paying by card is not offered to this account'); assert.equal(go(card), null);
+      assert.doesNotMatch(card.text(), /Pay by card/); assert.doesNotMatch(card.text(), NEVER_TRACKED);
+      assert.deepEqual(steps(card), [['Waiting for your deposit', 'now'], ['Deposit found', 'todo'], ['Getting it ready to trade', 'todo'], ['Ready', 'todo']]);
+      assert.ok(card.pendingDelays().includes(10000));
+      next = tracked('3.2', {steps: ALL, stage: 'found'}); await card.fire(10000);
+      assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'now', 'todo', 'todo']);
+      next = tracked('3.2', {steps: ALL, stage: 'preparing'}); await card.fire(10000);
+      assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'done', 'now', 'todo']);
+      assert.deepEqual(card.reports().said, [], 'nothing is reported before the USDC is there');
+      next = tracked('4.2', {steps: ALL, stage: 'ready', arrived_usdc: '1'}); await card.fire(10000);
+      assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'done', 'done', 'done']);
+      assert.equal(card.$('[data-k=steps] .row[data-step=ready] .stat').textContent, '$4.20 USDC');
+      assert.equal(card.$('[data-k=usdc]').textContent, '$4.20');
+      assert.equal(card.$('[data-role=arrived]').textContent, '$1.00 arrived. You’re ready to YEET.');
+      assert.deepEqual(card.reports().said, ['YEET card: $1.00 of USDC arrived in their YEET account. They now have $4.20 to YEET with.']);
+      assert.ok(!card.pendingDelays().includes(10000), 'the reading stops once it is ready');
+      card.win.dispatchEvent(new card.win.Event('focus')); await flush();
+      assert.equal(card.reports().said.length, 1, 'told once');
+    } finally { await card.close(); }
+  });
+}
+
+test('only the stages the server lists are drawn: two when it can see no more than the balance', async () => {
+  let next = tracked('3.2', {steps: ['waiting', 'ready'], stage: 'waiting'});
+  const card = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ['waiting', 'ready'], stage: 'waiting'}), tools: {yeet_fund: () => next}});
+  try {
+    assert.deepEqual(steps(card), [['Waiting for your deposit', 'now'], ['Ready', 'todo']]);
+    // The balance alone rose (the server said nothing yet): the card's own reading is enough to call it ready.
+    next = tracked('5.2', {steps: ['waiting', 'ready'], stage: 'waiting'}); await card.fire(10000);
+    assert.deepEqual(steps(card), [['Waiting for your deposit', 'done'], ['Ready', 'done']]);
+    assert.equal(card.$('[data-role=arrived]').textContent, '$2.00 arrived. You’re ready to YEET.');
+  } finally { await card.close(); }
+  // An unsound block is not drawn at all; the address and the reading stay.
+  const odd = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ['found', 'ready'], stage: 'found'})});
+  try { assert.equal(odd.$('[data-k=steps]'), null); assert.equal(address(odd), TRACK_SOL); } finally { await odd.close(); }
+});
+
+test('a card opened on a deposit that is already ready says so, reads no more and reports nothing by itself', async () => {
+  const card = await mount('fund', {bridge: 'openai', initial: fixture('fund-track-ready').result, tools: {yeet_fund: () => fixture('fund-track-ready').result}});
+  try {
+    assert.deepEqual(steps(card).map((s) => s[1]), ['done', 'done', 'done', 'done']);
+    assert.equal(card.$('[data-role=arrived]').textContent, 'Your USDC is here. You’re ready to YEET.');
+    assert.deepEqual(card.pendingDelays().filter((ms) => ms === 10000), []); assert.deepEqual(card.reports().said, []);
+  } finally { await card.close(); }
+});
+
+test('another coin than USDC: the card says it is in the account and that YEET trades from USDC, tells the model once, and keeps waiting', async () => {
+  let next = tracked('3.2', {steps: ALL, stage: 'other_coin', coin: 'SOL'});
+  const card = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ALL, stage: 'waiting'}), tools: {yeet_fund: () => next}});
+  try {
+    await card.fire(10000);
+    assert.equal(card.$('[data-role=other-coin]').textContent, 'We received SOL. It is in your account, but YEET trades from USDC.');
+    assert.deepEqual(steps(card).map((s) => s[1]), ['now', 'todo', 'todo', 'todo'], 'no stage is claimed for it');
+    assert.deepEqual(card.reports().said, ['YEET card: They sent SOL, not USDC. It is in their YEET account, but YEET trades from USDC, so they still need to send USDC to trade.']);
+    await card.fire(10000);
+    assert.equal(card.reports().said.length, 1); assert.ok(card.pendingDelays().includes(10000), 'still reading');
+    assert.doesNotMatch(card.text(), NEVER_TRACKED);
+    next = tracked('8.2', {steps: ALL, stage: 'ready', arrived_usdc: '5'}); await card.fire(10000);
+    assert.equal(card.$('[data-role=other-coin]'), null); assert.equal(card.$('[data-role=arrived]').textContent, '$5.00 arrived. You’re ready to YEET.');
+  } finally { await card.close(); }
+  // A coin name that is not a plain symbol is not printed.
+  const odd = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ALL, stage: 'other_coin', coin: '<b>x</b>'})});
+  try { assert.equal(odd.$('[data-role=other-coin]').textContent, 'We received another coin. It is in your account, but YEET trades from USDC.'); } finally { await odd.close(); }
+});
+
+test('after 30 minutes without a deposit the card says it is still waiting and stops reading; coming back reads again', async () => {
+  let calls = 0, next = tracked('3.2', {steps: ALL, stage: 'waiting'});
+  const card = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ALL, stage: 'waiting'}), tools: {yeet_fund: () => { calls += 1; return next; }}});
+  try {
+    for (let i = 0; i < 179; i += 1) await card.fire(10000);
+    assert.equal(card.$('[data-role=late]'), null, 'not before the 30 minutes are over'); assert.ok(card.pendingDelays().includes(10000));
+    await card.fire(10000);
+    assert.equal(calls, 180);
+    assert.equal(card.$('[data-role=late]').textContent, 'Still waiting. This card will update when your USDC arrives; you can come back later.');
+    assert.ok(!card.pendingDelays().includes(10000), 'no more reading on its own');
+    assert.equal(address(card), TRACK_SOL, 'the address stays: it does not end');
+    next = tracked('4.2', {steps: ALL, stage: 'ready', arrived_usdc: '1'});
+    card.win.dispatchEvent(new card.win.Event('focus')); await flush();
+    assert.equal(card.$('[data-role=late]'), null); assert.equal(card.$('[data-role=arrived]').textContent, '$1.00 arrived. You’re ready to YEET.');
+  } finally { await card.close(); }
+});
+
+test('the ways the server names are the only ones shown: one way opens directly, none says adding funds is not available yet', async () => {
+  // Asked for the card payment on an account that cannot use it: the address view, and no way back to a card payment.
+  let card = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ALL, stage: 'waiting'}, {method: 'card'})});
+  try { assert.equal(address(card), TRACK_SOL); assert.equal(card.$('.fund-pick'), null); assert.equal(card.$('.amts'), null); assert.equal(card.$('[data-role=to-card]'), null); } finally { await card.close(); }
+  // No method asked: still no choice screen.
+  const plain = tracked('3.2', {steps: ALL, stage: 'waiting'}); delete plain.structuredContent.method;
+  card = await mount('fund', {bridge: 'openai', initial: plain});
+  try { assert.equal(address(card), TRACK_SOL); assert.equal(card.$('.fund-pick'), null); } finally { await card.close(); }
+  const none = fixture('fund').result; none.structuredContent.methods = []; delete none.structuredContent.fund_url; delete none._meta;
+  card = await mount('fund', {bridge: 'openai', initial: none, tools: {yeet_fund: () => none}});
+  try {
+    assert.equal(card.$('[data-k=fund-none]').textContent, 'Adding funds isn’t available here yet.');
+    assert.equal(card.$('.fund-pick'), null); assert.equal(address(card), null); assert.equal(go(card), null);
+    assert.deepEqual(card.pendingDelays().filter((ms) => ms === 10000), []);
+  } finally { await card.close(); }
+  // Both named, or none named: the two choices as before.
+  const both = fixture('fund').result; both.structuredContent.methods = ['card', 'crypto'];
+  card = await mount('fund', {bridge: 'openai', initial: both});
+  try { assert.deepEqual(card.$$('.fund-pick .btn').map((b) => b.textContent), ['Send USDC', 'Pay by card']); } finally { await card.close(); }
+});

@@ -1216,12 +1216,28 @@ function renderOverview(d){
 // _meta['yeet/deposit'], never in what the model reads), a Copy button, a QR code and the one network to send on.
 // "Pay by card" has the amount presets and one action that opens the YEET funding page. While the address is up, and
 // after the page was opened, the card reads the balance again every FUND_POLL_MS for a while and whenever the person
-// comes back, and tells the model once new USDC is there. ----
+// comes back, and tells the model once new USDC is there.
+// When the server follows the deposit itself (result `watch`), the card draws its stages under the address, reads for
+// 30 minutes, and then says it is still waiting. `methods` names the ways this account can use: a way that is not
+// listed is never offered, and with none the card says adding funds is not available yet. ----
 const QR=__QR__;           // src/vendor/qr.mjs: {qrCode,qrPath}
-const FUND_POLL_MS=10000,FUND_POLLS=30,FUND_POLLS_SEND=60,DEPOSIT_KEY='yeet/deposit';
+const FUND_POLL_MS=10000,FUND_POLLS=30,FUND_POLLS_SEND=60,FUND_POLLS_TRACK=180,DEPOSIT_KEY='yeet/deposit';
+const TRACK_STEPS={waiting:'Waiting for your deposit',found:'Deposit found',preparing:'Getting it ready to trade',ready:'Ready'};
+const FUND_WAYS=['crypto','card'];
 const DEPOSIT_NETS={solana:['Solana',/^[1-9A-HJ-NP-Za-km-z]{32,44}$/],base:['Base',/^0x[0-9a-fA-F]{40}$/]};
 let fundPick=null,fundWatch=0,fundTimer=null,fundBusy=false,fundGot=null;
-let fundView,fundDeposit=null,fundNet=null,fundCopied=null,fundCopyTimer=null,fundSeen=null;
+let fundView,fundDeposit=null,fundNet=null,fundCopied=null,fundCopyTimer=null,fundSeen=null,fundLate=false,fundOther=null;
+/** The ways to add money this account can use: `methods` when the server names them, else both. */
+const fundWays=d=>Array.isArray(d?.methods)?FUND_WAYS.filter(m=>d.methods.includes(m)):FUND_WAYS;
+/** The deposit the server follows: {steps, stage, other, coin, arrived}, or null when it follows none (or the block is unsound). */
+function watchOf(d){
+ const w=d?.watch;if(!w||typeof w!=='object'||!Array.isArray(w.steps))return null;
+ const steps=[];for(const x of w.steps.slice(0,4))if(typeof x==='string'&&Object.hasOwn(TRACK_STEPS,x)&&!steps.includes(x))steps.push(x);
+ if(steps.length<2||steps[0]!=='waiting'||steps.at(-1)!=='ready')return null;
+ const other=w.stage==='other_coin';
+ return {steps,stage:steps.includes(w.stage)?w.stage:'waiting',other,coin:other&&typeof w.coin==='string'&&/^[A-Za-z0-9$.]{1,16}$/.test(w.coin)?w.coin:null,arrived:micro(w.arrived_usdc)};
+}
+const sendPolls=()=>watchOf(current?.data)?FUND_POLLS_TRACK:FUND_POLLS_SEND;
 /** The account's own deposit addresses, from the server: [{network,address}], the network a first YEET spends from first. */
 function takeDeposit(meta){
  const v=meta?.[DEPOSIT_KEY];if(!v||typeof v!=='object'||!Array.isArray(v.networks))return;
@@ -1237,21 +1253,31 @@ async function fundRefresh(){
  fundBusy=false;
  if(!u||kindOf(u.data)!=='fund'||current?.kind!=='fund')return;
  takeDeposit(u.meta);
- const was=micro(current.data.usdc),is=micro(u.data.usdc);
+ const was=micro(current.data.usdc),is=micro(u.data.usdc),before=watchOf(current.data),w=watchOf(u.data);
  current={kind:'fund',data:u.data};
- if(was!==null&&is!==null&&is>was){
-  fundGot=is-was;fundWatch=0;window.clearTimeout(fundTimer);
-  tell('funds',`funds:${u.data.usdc}`,`${usdMicro(fundGot)} of USDC arrived in their YEET account. They now have ${usdMicro(is)} to YEET with.`);
+ const up=was!==null&&is!==null&&is>was,ready=w?.stage==='ready'&&before?.stage!=='ready'&&fundGot===null;
+ if(up||ready){
+  // What arrived: the server's own number when it follows the deposit, else the rise this card saw (0: not known).
+  fundGot=(w?.stage==='ready'?w.arrived:null)??(up?is-was:0n);fundWatch=0;fundLate=false;fundOther=null;window.clearTimeout(fundTimer);
+  tell('funds',`funds:${u.data.usdc}`,`${fundGot>0n?`${usdMicro(fundGot)} of USDC`:'Their USDC'} arrived in their YEET account.${is!==null?` They now have ${usdMicro(is)} to YEET with.`:''}`);
+ }else if(w?.other&&fundGot===null){
+  const coin=w.coin??'another coin';
+  if(fundOther!==coin)tell('funds',`other:${coin}`,`They sent ${coin}, not USDC. It is in their YEET account, but YEET trades from USDC, so they still need to send USDC to trade.`);
+  fundOther=coin;
  }
  render();
 }
 function fundTick(){
  window.clearTimeout(fundTimer);if(fundWatch<=0)return;
- fundTimer=window.setTimeout(async()=>{fundWatch-=1;if(!document.hidden)await fundRefresh();fundTick()},FUND_POLL_MS);
+ fundTimer=window.setTimeout(async()=>{
+  fundWatch-=1;if(!document.hidden)await fundRefresh();
+  // A followed deposit that did not come in the whole time: the card says so and stops reading on its own.
+  if(fundWatch===0&&fundGot===null&&fundView==='crypto'&&watchOf(current?.data)){fundLate=true;render()}
+  fundTick()},FUND_POLL_MS);
 }
-function fundWatchFor(polls){fundGot=null;fundWatch=polls;fundTick()}
+function fundWatchFor(polls){fundGot=null;fundLate=false;fundWatch=polls;fundTick()}
 function fundOpened(){note=null;fundWatchFor(FUND_POLLS);render()}
-function fundGo(view){fundView=view;note=null;fundCopied=null;if(view==='crypto'&&fundDeposit&&fundGot===null)fundWatchFor(FUND_POLLS_SEND);render()}
+function fundGo(view){fundView=view;note=null;fundCopied=null;if(view==='crypto'&&fundDeposit&&fundGot===null)fundWatchFor(sendPolls());render()}
 const fundBack=()=>{if((fundWatch>0||(fundView==='crypto'&&fundDeposit&&fundGot===null))&&!document.hidden)fundRefresh()};
 if(VIEW==='fund'){window.addEventListener('focus',fundBack);document.addEventListener('visibilitychange',fundBack)}
 async function copyText(text){
@@ -1261,7 +1287,7 @@ async function copyText(text){
 async function fundCopy(address){
  const ok=await copyText(address);
  fundCopied=ok?'ok':'no';window.clearTimeout(fundCopyTimer);fundCopyTimer=window.setTimeout(()=>{fundCopied=null;render()},ok?2000:6000);
- if(fundGot===null)fundWatchFor(FUND_POLLS_SEND);
+ if(fundGot===null)fundWatchFor(sendPolls());
  render();
 }
 function qrFigure(text){
@@ -1271,17 +1297,42 @@ function qrFigure(text){
   s.setAttribute('class','dep-qr');return s;
  }catch{return null}
 }
+/** The stages of a followed deposit, in the trade card's rows: done, now, or still to come. */
+function trackSteps(w,d){
+ const list=mark(el('div','rows steps'),'steps');list.setAttribute('role','list');list.setAttribute('aria-label','Your deposit');
+ const at=fundGot!==null?'ready':w.stage,n=w.steps.indexOf(at);
+ w.steps.forEach((x,i)=>{
+  const state=at==='ready'||i<n?'done':i===n?'now':'todo';
+  const r=el('div','row');r.setAttribute('role','listitem');r.dataset.step=x;r.dataset.state=state;
+  const dot=el('i','step-dot');if(state==='done')dot.append(use('i-check'));
+  const nm=el('div','nm');nm.append(el('div','tk',TRACK_STEPS[x]));
+  const tone=state==='done'?'ok':'wait',say=x==='ready'&&state==='done'&&money(d.usdc)?`${money(d.usdc)} USDC`:state==='done'?'Done':state==='now'?'Now':'';
+  if(say){const sub=el('div','sub');sub.append(el('span',`stat ${tone}`,say));nm.append(sub)}
+  r.append(dot,nm);list.append(r);
+ });
+ return list;
+}
 const fundSwap=(text,view)=>{const b=el('button','tx dep-swap',text);b.type='button';b.dataset.role=`to-${view}`;b.onclick=()=>fundGo(view);return b};
 function renderFund(d){
  const c=card('fund','Add funds',null);
  // The view the tool was called for (method), once; after that the person's own choice in the card.
- if(fundView===undefined){fundView=d.method==='crypto'||d.method==='card'?d.method:null;if(fundView==='crypto'&&fundDeposit)fundWatchFor(FUND_POLLS_SEND)}
+ const ways=fundWays(d),w=watchOf(d);
+ const first=fundView===undefined;
+ if(first)fundView=d.method==='crypto'||d.method==='card'?d.method:null;
+ // A way this account cannot use is never shown; with one way left there is nothing to choose.
+ if(ways.length===1||(fundView&&!ways.includes(fundView)))fundView=ways.length===1?ways[0]:null;
+ if(first&&fundView==='crypto'&&fundDeposit&&w?.stage!=='ready')fundWatchFor(sendPolls());
+ if(w?.other&&fundOther===null&&fundGot===null)fundOther=w.coin??'another coin';
  const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.usdc)??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
  const url=fundUrl(d.fund_url);
+ if(!ways.length){c.append(mark(el('p','msg','Adding funds isn’t available here yet.'),'fund-none'));return c}
  let said=null;
- if(fundGot!==null)said=`${usdMicro(fundGot)} arrived. You’re ready to YEET.`;
+ if(fundGot!==null)said=fundGot>0n?`${usdMicro(fundGot)} arrived. You’re ready to YEET.`:'Your USDC arrived. You’re ready to YEET.';
+ else if(w?.stage==='ready')said='Your USDC is here. You’re ready to YEET.';
  else if(note)said=note;
- const sayNote=()=>{if(said){const n=noteLine(said);if(fundGot!==null)n.dataset.role='arrived';c.append(n)}};
+ else if(fundView==='crypto'&&fundOther)said=`We received ${fundOther}. It is in your account, but YEET trades from USDC.`;
+ else if(fundView==='crypto'&&fundLate)said='Still waiting. This card will update when your USDC arrives; you can come back later.';
+ const sayNote=()=>{if(said){const n=noteLine(said);if(fundGot!==null||w?.stage==='ready')n.dataset.role='arrived';else if(fundOther&&fundView==='crypto'&&!note)n.dataset.role='other-coin';else if(fundLate&&fundView==='crypto'&&!note)n.dataset.role='late';c.append(n)}};
  if(fundView==='crypto'){
   const nets=fundDeposit?.networks??[];
   if(!nets.some(n=>n.network===fundNet))fundNet=fundDeposit?.first??null;
@@ -1306,11 +1357,13 @@ function renderFund(d){
    const live=el('span','sr',fundCopied==='ok'?'Address copied':'');live.setAttribute('role','status');c.append(live);
    if(fundCopied==='no')c.append(mark(el('p','hold-hint warn','Copying isn’t allowed here. Press and hold the address to copy it.'),'copy-no',true));
    const only=mark(el('p','dep-only'),'only',true);only.dataset.role='network-line';
-   only.append(el('strong',null,`Send USDC on ${name} only.`),document.createTextNode(' Other networks or coins sent here are lost.'));c.append(only);
+   // A followed address keeps what it receives in the person's account, so nothing sent to it is lost; only USDC trades.
+   only.append(el('strong',null,`Send USDC on ${name} only.`),document.createTextNode(w?' YEET trades from USDC.':' Other networks or coins sent here are lost.'));c.append(only);
+   if(w)c.append(trackSteps(w,d));
    if(!said)said='This card updates when your USDC arrives.';
   }
   sayNote();
-  c.append(fundSwap('Pay by card instead','card'));
+  if(ways.includes('card'))c.append(fundSwap('Pay by card instead','card'));
  }else if(fundView==='card'){
   const presets=(Array.isArray(d.presets)?d.presets:[]).filter(v=>typeof v==='string'&&micro(v)!==null).slice(0,6);
   if(fundPick===null||!presets.includes(fundPick))fundPick=presets.includes('25')?'25':presets[0]??null;
@@ -1326,7 +1379,7 @@ function renderFund(d){
   else if(!said&&!url)said='Ask in the chat for the funding page.';
   sayNote();
   c.append(el('p','fine','Opens the YEET page, where you pay by card.'));
-  c.append(fundSwap('Send USDC instead','crypto'));
+  if(ways.includes('crypto'))c.append(fundSwap('Send USDC instead','crypto'));
  }else{
   const pick=mark(el('div',`fund-pick${fresh?' in':''}`),'pick');
   const send=button('yeet lg wide run cta','Send USDC',()=>fundGo('crypto'),'i-send');send.dataset.role='pick-crypto';

@@ -476,8 +476,9 @@ test('no card names a chain or shows a wallet address, whatever the fixture', as
   const names = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
   assert.ok(names.length >= 40);
   // The one exception: the Add funds card's Send USDC view shows the person's own deposit address and names its
-  // network (test/fund.test.mjs holds that view to its exact lines).
-  for (const name of names.filter((n) => n !== 'fund-crypto')) for (const bridge of BRIDGES) {
+  // network (test/fund.test.mjs holds that view to its exact lines). The fixtures of a followed deposit open on it too.
+  const SEND_VIEW = new Set(['fund-crypto', 'fund-track', 'fund-track-ready']);
+  for (const name of names.filter((n) => !SEND_VIEW.has(n))) for (const bridge of BRIDGES) {
     const card = await mount(FIXTURE_VIEW[name.split('-')[0]], {bridge, initial: fixture(name).result});
     try { assert.doesNotMatch(readable(card), CHAIN_WORDS, `${name} on ${bridge}`); } finally { await card.close(); }
   }

@@ -1,0 +1,38 @@
+{
+  "tool": "yeet_fund",
+  "result": {
+    "structuredContent": {
+      "usdc": "3.2",
+      "presets": [
+        "10",
+        "25",
+        "50",
+        "100"
+      ],
+      "method": "crypto",
+      "methods": [
+        "crypto"
+      ],
+      "watch": {
+        "steps": [
+          "waiting",
+          "found",
+          "preparing",
+          "ready"
+        ],
+        "stage": "waiting"
+      }
+    },
+    "_meta": {
+      "yeet/deposit": {
+        "default": "solana",
+        "networks": [
+          {
+            "network": "solana",
+            "address": "9hT4mQ2xYbV7cK5nJ8sD3gA6eU1oZzKxWnBr4LpRf2Ne"
+          }
+        ]
+      }
+    }
+  }
+}

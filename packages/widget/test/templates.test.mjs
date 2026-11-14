@@ -111,5 +111,5 @@ test('no result the model reads carries an address: every fixture of a model-vis
     assert.doesNotMatch(read, SOL, `${f}: a Solana address where the model reads`);
     if (result._meta?.['yeet/deposit']) withMeta += 1;
   }
-  assert.ok(seen >= 30, `${seen} fixtures`); assert.equal(withMeta, 3, 'the deposit addresses ride in _meta of the three yeet_fund fixtures only');
+  assert.ok(seen >= 30, `${seen} fixtures`); assert.equal(withMeta, 5, 'the deposit addresses ride in _meta of the five yeet_fund fixtures only');
 });
