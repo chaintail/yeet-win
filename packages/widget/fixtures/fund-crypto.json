@@ -1,0 +1,31 @@
+{
+  "tool": "yeet_fund",
+  "result": {
+    "structuredContent": {
+      "usdc": "3.2",
+      "presets": [
+        "10",
+        "25",
+        "50",
+        "100"
+      ],
+      "method": "crypto",
+      "fund_url": "https://chatgpt.yeet.win/fund"
+    },
+    "_meta": {
+      "yeet/deposit": {
+        "default": "solana",
+        "networks": [
+          {
+            "network": "solana",
+            "address": "7Xq3vLmZp9RtYbW2cH5kNfJ8sD4gA6eU1oQzKxVnBr3T"
+          },
+          {
+            "network": "base",
+            "address": "0x7a3f9c21b84e5d06c1a2f3e4d5b6a7980c1d2e3f"
+          }
+        ]
+      }
+    }
+  }
+}

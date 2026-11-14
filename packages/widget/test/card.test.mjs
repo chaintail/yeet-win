@@ -475,7 +475,9 @@ const FIXTURE_VIEW = {fund: 'fund', referral: 'referral', overview: 'overview', 
 test('no card names a chain or shows a wallet address, whatever the fixture', async () => {
   const names = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
   assert.ok(names.length >= 40);
-  for (const name of names) for (const bridge of BRIDGES) {
+  // The one exception: the Add funds card's Send USDC view shows the person's own deposit address and names its
+  // network (test/fund.test.mjs holds that view to its exact lines).
+  for (const name of names.filter((n) => n !== 'fund-crypto')) for (const bridge of BRIDGES) {
     const card = await mount(FIXTURE_VIEW[name.split('-')[0]], {bridge, initial: fixture(name).result});
     try { assert.doesNotMatch(readable(card), CHAIN_WORDS, `${name} on ${bridge}`); } finally { await card.close(); }
   }
@@ -491,8 +493,10 @@ test('one USDC number on home, and a route and receipt that name no network, whi
     assert.equal(card.$('[data-k=usdc]').textContent, '$54.75');
     assert.equal(card.$('[data-k="usdc:base"]'), null); assert.equal(card.$('[data-k="usdc:solana"]'), null);
     assert.doesNotMatch(readable(card), CHAIN_WORDS);
-    for (const w of Object.values(home.structuredContent.wallets)) assert.ok(!card.$('#root').innerHTML.includes(w.address.slice(0, 6)), 'no part of an address is in the card');
   } finally { await card.close(); }
+  // Without the per-network block the answer's own one number is shown.
+  card = await mount('home', {bridge: 'apps', initial: fixture('home').result});
+  try { assert.equal(card.$('[data-k=usdc]').textContent, '$42.50'); } finally { await card.close(); }
   // A balance that could not be read adds nothing; with neither read the number is a dash, never a zero.
   home.structuredContent.funding = {base_usdc: null, solana_usdc: '12.25', chosen: 'solana'};
   card = await mount('home', {bridge: 'apps', initial: home});

@@ -2,15 +2,7 @@
   "tool": "yeet_home",
   "result": {
     "structuredContent": {
-      "wallets": {
-        "base": {
-          "address": "0x7a3f9c21b84e5d06c1a2f3e4d5b6a7980c1d2e3f",
-          "usdc": "42.5"
-        },
-        "solana": {
-          "address": "7Xq3vLmZp9RtYbW2cH5kNfJ8sD4gA6eU1oQzKxVnBr3T"
-        }
-      },
+      "usdc": "42.5",
       "ready": "ready",
       "xp": {
         "total": 1240,
@@ -98,15 +90,42 @@
         ],
         "sets_completed": 1,
         "wheel": [
-          {"coin": "WIF", "xp": 12},
-          {"coin": "BOME", "xp": 0},
-          {"coin": "TRUMP", "xp": 40},
-          {"coin": "PENGU", "xp": 2},
-          {"coin": "MELANIA", "xp": 24},
-          {"coin": "SPX", "xp": 31},
-          {"coin": "TURBO", "xp": 5},
-          {"coin": "LOUD", "xp": 15},
-          {"coin": "NEARKAT", "xp": 9}
+          {
+            "coin": "WIF",
+            "xp": 12
+          },
+          {
+            "coin": "BOME",
+            "xp": 0
+          },
+          {
+            "coin": "TRUMP",
+            "xp": 40
+          },
+          {
+            "coin": "PENGU",
+            "xp": 2
+          },
+          {
+            "coin": "MELANIA",
+            "xp": 24
+          },
+          {
+            "coin": "SPX",
+            "xp": 31
+          },
+          {
+            "coin": "TURBO",
+            "xp": 5
+          },
+          {
+            "coin": "LOUD",
+            "xp": 15
+          },
+          {
+            "coin": "NEARKAT",
+            "xp": 9
+          }
         ]
       },
       "recent_wins": [

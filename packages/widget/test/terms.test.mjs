@@ -52,7 +52,7 @@ for (const bridge of ['apps', 'openai']) {
 
   test(`${bridge}: a card whose own call is refused for the terms switches to the line; an answer after the acceptance brings the card back`, async () => {
     let accepted = false;
-    const card = await mount('fund', {bridge, initial: fixture('fund').result, tools: {yeet_fund: () => (accepted ? fixture('fund').result : refused('chat'))}});
+    const card = await mount('fund', {bridge, initial: fixture('fund-card').result, tools: {yeet_fund: () => (accepted ? fixture('fund-card').result : refused('chat'))}});
     try {
       assert.equal(line(card), null);
       await card.click(card.$('a[data-role=fund]')); await card.fire(10000);

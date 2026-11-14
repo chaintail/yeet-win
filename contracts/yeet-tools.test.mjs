@@ -46,7 +46,8 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
     assert.equal(typeof t.visible, 'boolean'); assert.equal(typeof t.widgetAccessible, 'boolean');
     assert.ok(t.visible || t.widgetAccessible, `${name}: someone can call it`);
     assert.ok(t.errors.length && t.errors.every((c) => Object.hasOwn(errors, c)), `${name}: error codes in the catalogue`);
-    for (const key of Object.keys(t.resultMeta ?? {})) assert.equal(key, contract['x-yeet-meta'].confirm);
+    // Card-only result _meta: the one-time confirm code on a proposal, the deposit addresses on yeet_fund only.
+    for (const key of Object.keys(t.resultMeta ?? {})) assert.equal(key, name === 'yeet_fund' ? contract['x-yeet-meta'].deposit : contract['x-yeet-meta'].confirm);
     // The status lines ChatGPT shows for a tool the model calls: short, plain, and never a claim that a trade is done.
     if (t.visible) {
       assert.deepEqual(Object.keys(t.invocation), ['invoking', 'invoked'], name);
@@ -225,4 +226,42 @@ test('tools version: the overview asks for the one current value; a change of th
     (c) => { delete c.tools.lucky_spin; }, (c) => { c.$defs.sign_request.properties.kind.enum.push('other'); }, (c) => { c.tools.yeet_overview.inputSchema.properties.app_version.enum = ['tools-999']; }]) {
     const c = structuredClone(contract); change(c); assert.notEqual(toolsHash(c), app.tools_hash);
   }
+});
+
+// ChatGPT never types an address (a mistyped character loses the money): no result the model reads has a place for a
+// deposit address or any other account address. The person's own deposit addresses go to the Add funds card only, in
+// result _meta (`resultMeta`, x-yeet-meta.deposit).
+test('no tool the model can call has an address in its output: the deposit addresses are card-only on yeet_fund', () => {
+  const ADDRESS_DEFS = new Set(['base_address', 'solana_address', 'deposit', 'sign_request', 'sign_requests', 'evm_tx_payload', 'evm_7702_payload', 'solana_tx_payload', 'near_intent_payload']);
+  const walk = (schema, path, seen, out) => {
+    if (Array.isArray(schema)) { schema.forEach((s, i) => walk(s, `${path}[${i}]`, seen, out)); return out; }
+    if (!schema || typeof schema !== 'object') return out;
+    if (typeof schema.$ref === 'string') {
+      const key = schema.$ref.split('/').at(-1);
+      if (ADDRESS_DEFS.has(key)) out.push(`${path}: $ref ${key}`);
+      if (!seen.has(key)) { seen.add(key); walk(contract.$defs[key], `${path}<${key}>`, seen, out); }
+    }
+    for (const k of Object.keys(schema.properties ?? {})) {
+      if (/address|wallet/i.test(k)) out.push(`${path}.${k}: property name`);
+      walk(schema.properties[k], `${path}.${k}`, seen, out);
+    }
+    for (const k of ['items', 'anyOf', 'oneOf']) if (schema[k]) walk(schema[k], `${path}/${k}`, seen, out);
+    return out;
+  };
+  for (const [name, t] of Object.entries(tools)) if (t.visible) assert.deepEqual(walk(t.outputSchema, name, new Set(), []), [], name);
+  // The descriptions the model reads never offer an address either.
+  for (const name of ['yeet_home', 'yeet_portfolio']) assert.doesNotMatch(tools[name].description, /wallet/i, name);
+  assert.match(tools.yeet_home.description, /when they ask for their address, call yeet_fund/);
+  assert.match(tools.yeet_fund.description, /Never write an address in the chat\./);
+  // yeet_fund: the method is optional, and the addresses are a card-only block whose every address fits its network.
+  const fund = tools.yeet_fund;
+  assert.deepEqual(fund.inputSchema.properties.method.enum, ['crypto', 'card']); assert.deepEqual(fund.inputSchema.required, []);
+  assert.deepEqual(Object.keys(fund.resultMeta), [contract['x-yeet-meta'].deposit]);
+  const deposit = fund.resultMeta['yeet/deposit'], SOL = '7Xq3vLmZp9RtYbW2cH5kNfJ8sD4gA6eU1oQzKxVnBr3T', BASE = '0x7a3f9c21b84e5d06c1a2f3e4d5b6a7980c1d2e3f';
+  assert.deepEqual(validate(deposit, {default: 'solana', networks: [{network: 'solana', address: SOL}, {network: 'base', address: BASE}]}), []);
+  assert.deepEqual(validate(deposit, {default: 'base', networks: [{network: 'base', address: BASE}]}), []);
+  for (const bad of [{default: 'solana', networks: []}, {default: 'solana', networks: [{network: 'solana', address: BASE}]}, {default: 'solana', networks: [{network: 'base', address: SOL}]},
+    {default: 'tron', networks: [{network: 'base', address: BASE}]}, {networks: [{network: 'base', address: BASE}]}]) assert.notDeepEqual(validate(deposit, bad), [], JSON.stringify(bad));
+  assert.deepEqual(validate(tools.yeet_home.outputSchema, {usdc: '0', ready: 'needs_funds', xp: null, recent_wins: []}), []);
+  assert.notDeepEqual(validate(tools.yeet_home.outputSchema, {usdc: '0', wallets: {}, ready: 'ready', xp: null, recent_wins: []}), []);
 });

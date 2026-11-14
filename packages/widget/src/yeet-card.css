@@ -382,7 +382,21 @@ h1{margin:0}
 .signin-label{display:block;margin:10px 0 4px;font-size:12.5px;font-weight:600;color:var(--yc-mute)}.ov-lead{margin:6px 0 10px;font-size:14.5px;line-height:1.4}
 /*#if referral*/.ref-row{display:flex;gap:8px;margin:10px 0 4px}.ref-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--yc-bg);color:var(--yc-fg);font:700 16px var(--mono);letter-spacing:.12em;text-transform:uppercase;box-sizing:border-box}.ref-row input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--yc-accent)}.ref-row .btn{flex:0 0 auto}/*#end*/
 .yc.terms .msg{margin:0}.yc.terms .tx{display:inline-block;margin-top:8px}
-/*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}/*#end*/
+/*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}
+/* Add funds: the two choices, then the deposit address (QR, the address in full, Copy, the one network line). */
+.fund-pick{display:grid;gap:10px}.fund-pick.in .btn{animation:popin .5s var(--spring,ease-out) both}.fund-pick.in .btn+.btn{animation-delay:.09s}
+.yc.fund .tabs{margin-bottom:10px}
+.dep{display:flex;gap:12px;align-items:center;padding:12px;margin-bottom:12px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
+.dep.in{animation:arrive .7s both}.dep.in .dep-qr{animation:popin .5s .18s var(--spring,ease-out) both}
+.dep-qr{flex:none;width:112px;height:112px;border-radius:12px;background:#fff}
+.dep-side{min-width:0;display:grid;gap:6px}
+.dep-l{font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute)}
+.dep-a{font:700 14.5px/1.4 var(--mono);color:var(--yc-fg);overflow-wrap:anywhere;word-break:break-all;-webkit-user-select:all;user-select:all}
+.dep-only{margin:12px 2px 0;font-size:13.5px;line-height:1.45;color:var(--yc-mute)}.dep-only strong{color:var(--yc-fg);font-weight:800}
+.yc.fund .note::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--yc-accent);animation:breathe 1.6s ease-in-out infinite}
+.yc.fund .note[data-role=arrived]::before{background:var(--mint);animation:none}
+.dep-swap{display:block;margin:14px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.fund-pick.in .btn,.dep.in,.dep.in .dep-qr,.yc.fund .note::before{animation:none}}/*#end*/
 .fine.refresh{flex-wrap:wrap}.fine.refresh .tx{color:var(--yc-accent);font-weight:700}
 .signin{display:grid;gap:8px;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
 .signin strong{font:700 15px var(--disp);color:var(--yc-fg)}.signin .next{text-align:left}.signin .reason{color:var(--rose);font:600 12.5px var(--mono)}

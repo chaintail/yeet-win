@@ -221,7 +221,7 @@ function kindOf(d){
  if(VIEW==='overview'&&typeof d.username==='string'&&Array.isArray(d.suggestions))return 'overview';
  if(typeof d.proposal_id==='string'&&Array.isArray(d.legs)&&d.totals)return 'basket';
  if(typeof d.trade_id==='string'&&Array.isArray(d.legs))return 'receipt';
- if(d.wallets&&typeof d.ready==='string')return 'home';
+ if(typeof d.ready==='string'&&has(d,'recent_wins'))return 'home';
  if(d.solana&&d.base&&has(d,'priced_at'))return 'portfolio';
  if(Array.isArray(d.rows)&&d.me)return 'leaderboard';
  if(VIEW==='fund'&&Array.isArray(d.presets)&&has(d,'usdc'))return 'fund';
@@ -292,7 +292,7 @@ function show(data,meta){
 function receive(structured,meta,isError,raw){
  if(structured===undefined&&!isError)return;
  const data=isError?(errorEnvelope(raw)||{error:'TEMPORARILY_UNAVAILABLE'}):structured;
- takeSigner(meta);takeAccount(meta);takeBuild(meta);
+ takeSigner(meta);takeAccount(meta);takeBuild(meta);if(VIEW==='fund')takeDeposit(meta);
  const c=meta?.[CONFIRM_KEY];
  const key=JSON.stringify([data,typeof c?.expires_at==='string'?c.expires_at:null,!!isError]);
  if(key===lastKey)return;lastKey=key;
@@ -1198,17 +1198,31 @@ function renderOverview(d){
 }
 //#end
 //#if fund
-// ---- Funding: the USDC total, amount presets and one action that opens the YEET funding page. After the page was
-// opened the card reads the balance again when the person comes back and every FUND_POLL_MS for a while, and tells
-// the model once new USDC is there. ----
-const FUND_POLL_MS=10000,FUND_POLLS=30;
+// ---- Add funds: two ways. "Send USDC" shows the person's own YEET deposit address in full (card-only
+// _meta['yeet/deposit'], never in what the model reads), a Copy button, a QR code and the one network to send on.
+// "Pay by card" has the amount presets and one action that opens the YEET funding page. While the address is up, and
+// after the page was opened, the card reads the balance again every FUND_POLL_MS for a while and whenever the person
+// comes back, and tells the model once new USDC is there. ----
+const QR=__QR__;           // src/vendor/qr.mjs: {qrCode,qrPath}
+const FUND_POLL_MS=10000,FUND_POLLS=30,FUND_POLLS_SEND=60,DEPOSIT_KEY='yeet/deposit';
+const DEPOSIT_NETS={solana:['Solana',/^[1-9A-HJ-NP-Za-km-z]{32,44}$/],base:['Base',/^0x[0-9a-fA-F]{40}$/]};
 let fundPick=null,fundWatch=0,fundTimer=null,fundBusy=false,fundGot=null;
+let fundView,fundDeposit=null,fundNet=null,fundCopied=null,fundCopyTimer=null,fundSeen=null;
+/** The account's own deposit addresses, from the server: [{network,address}], the network a first YEET spends from first. */
+function takeDeposit(meta){
+ const v=meta?.[DEPOSIT_KEY];if(!v||typeof v!=='object'||!Array.isArray(v.networks))return;
+ const list=[];
+ for(const n of v.networks.slice(0,2)){const k=n?.network;if(typeof k==='string'&&Object.hasOwn(DEPOSIT_NETS,k)&&typeof n.address==='string'&&DEPOSIT_NETS[k][1].test(n.address)&&!list.some(x=>x.network===k))list.push({network:k,address:n.address})}
+ if(!list.length)return;
+ fundDeposit={networks:list,first:list.some(x=>x.network===v.default)?v.default:list[0].network};
+}
 function fundHref(url,pick){try{const u=new URL(url);if(pick)u.searchParams.set('amount',pick);return u.href}catch{return url}}
 async function fundRefresh(){
  if(fundBusy||!canCall()||current?.kind!=='fund')return;fundBusy=true;
  let u;try{u=unwrap(await callTool('yeet_fund',{}))}catch{u=null}
  fundBusy=false;
  if(!u||kindOf(u.data)!=='fund'||current?.kind!=='fund')return;
+ takeDeposit(u.meta);
  const was=micro(current.data.usdc),is=micro(u.data.usdc);
  current={kind:'fund',data:u.data};
  if(was!==null&&is!==null&&is>was){
@@ -1221,30 +1235,92 @@ function fundTick(){
  window.clearTimeout(fundTimer);if(fundWatch<=0)return;
  fundTimer=window.setTimeout(async()=>{fundWatch-=1;if(!document.hidden)await fundRefresh();fundTick()},FUND_POLL_MS);
 }
-function fundOpened(){fundGot=null;fundWatch=FUND_POLLS;note=null;fundTick();render()}
-const fundBack=()=>{if(fundWatch>0&&!document.hidden)fundRefresh()};
+function fundWatchFor(polls){fundGot=null;fundWatch=polls;fundTick()}
+function fundOpened(){note=null;fundWatchFor(FUND_POLLS);render()}
+function fundGo(view){fundView=view;note=null;fundCopied=null;if(view==='crypto'&&fundDeposit&&fundGot===null)fundWatchFor(FUND_POLLS_SEND);render()}
+const fundBack=()=>{if((fundWatch>0||(fundView==='crypto'&&fundDeposit&&fundGot===null))&&!document.hidden)fundRefresh()};
 if(VIEW==='fund'){window.addEventListener('focus',fundBack);document.addEventListener('visibilitychange',fundBack)}
+async function copyText(text){
+ try{if(typeof window.navigator?.clipboard?.writeText==='function'){await window.navigator.clipboard.writeText(text);return true}}catch{/* the frame may not be allowed to; the older way follows */}
+ try{const t=el('textarea');t.value=text;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();return ok===true}catch{return false}
+}
+async function fundCopy(address){
+ const ok=await copyText(address);
+ fundCopied=ok?'ok':'no';window.clearTimeout(fundCopyTimer);fundCopyTimer=window.setTimeout(()=>{fundCopied=null;render()},ok?2000:6000);
+ if(fundGot===null)fundWatchFor(FUND_POLLS_SEND);
+ render();
+}
+function qrFigure(text){
+ try{
+  const code=QR.qrCode(text),box=code.size+8;
+  const s=svg('svg',{viewBox:`0 0 ${box} ${box}`,role:'img','aria-label':'QR code of your YEET deposit address','shape-rendering':'crispEdges'},[svg('rect',{width:box,height:box,fill:'#fff'}),svg('path',{d:QR.qrPath(code,4),fill:'#06071C'})]);
+  s.setAttribute('class','dep-qr');return s;
+ }catch{return null}
+}
+const fundSwap=(text,view)=>{const b=el('button','tx dep-swap',text);b.type='button';b.dataset.role=`to-${view}`;b.onclick=()=>fundGo(view);return b};
 function renderFund(d){
  const c=card('fund','Add funds',null);
+ // The view the tool was called for (method), once; after that the person's own choice in the card.
+ if(fundView===undefined){fundView=d.method==='crypto'||d.method==='card'?d.method:null;if(fundView==='crypto'&&fundDeposit)fundWatchFor(FUND_POLLS_SEND)}
  const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.usdc)??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
- const presets=(Array.isArray(d.presets)?d.presets:[]).filter(v=>typeof v==='string'&&micro(v)!==null).slice(0,6);
- if(fundPick===null||!presets.includes(fundPick))fundPick=presets.includes('25')?'25':presets[0]??null;
- if(presets.length){const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount to add');
-  for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.dataset.preset=v;x.setAttribute('aria-pressed',String(v===fundPick));x.onclick=()=>{fundPick=v;render()};box.append(x)}c.append(box)}
  const url=fundUrl(d.fund_url);
- if(url){
-  const a=el('a','btn yeet lg wide run cta');const bl=el('span','bl');bl.append(el('span',null,fundPick?`Add $${fundPick}`:'Add funds'),use('i-arrow','ic'));a.append(bl);
-  a.href=fundHref(url,fundPick);a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
-  a.onclick=async e=>{if(host.canOpen||typeof window.openai?.openExternal==='function'){e.preventDefault();try{await openLink(a.href)}catch{note='This link couldn’t open here.';render();return}}fundOpened()};
-  c.append(a);
- }
  let said=null;
  if(fundGot!==null)said=`${usdMicro(fundGot)} arrived. You’re ready to YEET.`;
  else if(note)said=note;
- else if(fundWatch>0)said='Finish on the YEET page, then come back. This card updates when your USDC arrives.';
- else if(!url)said='Ask in the chat for the funding page.';
- if(said){const n=noteLine(said);if(fundGot!==null)n.dataset.role='arrived';c.append(n)}
- c.append(el('p','fine','Send USDC or pay by card on the YEET page.'));
+ const sayNote=()=>{if(said){const n=noteLine(said);if(fundGot!==null)n.dataset.role='arrived';c.append(n)}};
+ if(fundView==='crypto'){
+  const nets=fundDeposit?.networks??[];
+  if(!nets.some(n=>n.network===fundNet))fundNet=fundDeposit?.first??null;
+ }
+ // The entrance runs once per view and network, not on every repaint (a copy, a balance read).
+ const seen=`${fundView}:${fundNet}`,fresh=fundSeen!==seen&&!REDUCED;fundSeen=seen;
+ if(fundView==='crypto'){
+  const nets=fundDeposit?.networks??[],at=nets.find(n=>n.network===fundNet)??null;
+  if(!at)c.append(mark(el('p','msg','Your YEET deposit address isn’t available right now. Ask in the chat to try again.'),'dep-none'));
+  else{
+   const name=DEPOSIT_NETS[at.network][0];
+   if(nets.length>1){
+    const tabs=mark(el('div','tabs'),'nets');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Network to send on');
+    for(const n of nets){const x=el('button',null,DEPOSIT_NETS[n.network][0]);x.type='button';x.dataset.network=n.network;x.setAttribute('aria-pressed',String(n.network===at.network));x.onclick=()=>{fundNet=n.network;fundCopied=null;render()};tabs.append(x)}
+    c.append(tabs);
+   }
+   const box=mark(el('div',`dep${fresh?' in':''}`),'dep');box.dataset.network=at.network;
+   const qr=qrFigure(at.address);if(qr)box.append(qr);
+   const side=el('div','dep-side'),a=el('code','dep-a',at.address);a.dataset.role='address';a.setAttribute('aria-label',`Your YEET deposit address on ${name}`);
+   side.append(el('span','dep-l','Your YEET deposit address'),a);box.append(side);c.append(box);
+   const copy=button('yeet lg wide run cta',fundCopied==='ok'?'Copied':'Copy address',()=>fundCopy(at.address),fundCopied==='ok'?'i-check':null);copy.dataset.role='copy';c.append(copy);
+   const live=el('span','sr',fundCopied==='ok'?'Address copied':'');live.setAttribute('role','status');c.append(live);
+   if(fundCopied==='no')c.append(mark(el('p','hold-hint warn','Copying isn’t allowed here. Press and hold the address to copy it.'),'copy-no',true));
+   const only=mark(el('p','dep-only'),'only',true);only.dataset.role='network-line';
+   only.append(el('strong',null,`Send USDC on ${name} only.`),document.createTextNode(' Other networks or coins sent here are lost.'));c.append(only);
+   if(!said)said='This card updates when your USDC arrives.';
+  }
+  sayNote();
+  c.append(fundSwap('Pay by card instead','card'));
+ }else if(fundView==='card'){
+  const presets=(Array.isArray(d.presets)?d.presets:[]).filter(v=>typeof v==='string'&&micro(v)!==null).slice(0,6);
+  if(fundPick===null||!presets.includes(fundPick))fundPick=presets.includes('25')?'25':presets[0]??null;
+  if(presets.length){const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount to add');
+   for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.dataset.preset=v;x.setAttribute('aria-pressed',String(v===fundPick));x.onclick=()=>{fundPick=v;render()};box.append(x)}c.append(box)}
+  if(url){
+   const a=el('a','btn yeet lg wide run cta');const bl=el('span','bl');bl.append(el('span',null,fundPick?`Pay $${fundPick} by card`:'Pay by card'),use('i-arrow','ic'));a.append(bl);
+   a.href=fundHref(url,fundPick);a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
+   a.onclick=async e=>{if(host.canOpen||typeof window.openai?.openExternal==='function'){e.preventDefault();try{await openLink(a.href)}catch{note='This link couldn’t open here.';render();return}}fundOpened()};
+   c.append(a);
+  }
+  if(!said&&fundWatch>0)said='Finish on the YEET page, then come back. This card updates when your USDC arrives.';
+  else if(!said&&!url)said='Ask in the chat for the funding page.';
+  sayNote();
+  c.append(el('p','fine','Opens the YEET page, where you pay by card.'));
+  c.append(fundSwap('Send USDC instead','crypto'));
+ }else{
+  const pick=mark(el('div',`fund-pick${fresh?' in':''}`),'pick');
+  const send=button('yeet lg wide run cta','Send USDC',()=>fundGo('crypto'),'i-send');send.dataset.role='pick-crypto';
+  const pay=button('skeet lg wide','Pay by card',()=>fundGo('card'),'i-arrow');pay.dataset.role='pick-card';
+  pick.append(send,pay);c.append(pick);
+  sayNote();
+  c.append(el('p','fine','Send USDC to your YEET deposit address, or pay by card on the YEET page.'));
+ }
  return c;
 }
 //#end
@@ -1290,7 +1366,7 @@ function renderHome(h){
  // One USDC number: everything the person can trade with (funding, both of its balances summed). No network, no wallet
  // and no address is shown; the funding page is where a person sees where to send USDC.
  const f=h.funding&&typeof h.funding==='object'?h.funding:null,fb=money(f?.base_usdc),fs=money(f?.solana_usdc);
- const all=f?(fb||fs?usdFmt.format((fb?Number(f.base_usdc):0)+(fs?Number(f.solana_usdc):0)):null):money(h.wallets?.base?.usdc);
+ const all=f?(fb||fs?usdFmt.format((fb?Number(f.base_usdc):0)+(fs?Number(f.solana_usdc):0)):null):money(h.usdc);
  const tot=el('div','bag-tot');tot.append(mark(el('span','v num',all??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
  const fund=h.ready==='needs_funds'?fundUrl(h.fund_url):null;
  if(fund)c.append(fundButton(fund));

@@ -39,7 +39,7 @@ YEET is an MCP server that ChatGPT talks to, plus the cards it shows in the chat
 - render every card state and open the previews in a browser (`npm run cards`);
 - check the live server's version, limits and sign-in wall, and check the first settled trade on Solana mainnet (`npm run verify`).
 
-**With sign-in** (add the server to ChatGPT, below): the overview, the terms, quotes and baskets, the daily wheel and the lucky wheel, the leaderboards, your wallets and the funding card.
+**With sign-in** (add the server to ChatGPT, below): the overview, the terms, quotes and baskets, the daily wheel and the lucky wheel, the leaderboards, your account and the Add funds card.
 
 **Trading** needs an account on the allow-list. Every trade in [Measured with real funds](#measured-with-real-funds) was run by the operator and can be checked on a public explorer.
 
