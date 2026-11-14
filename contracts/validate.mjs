@@ -1,5 +1,6 @@
 // A small validator for the JSON-schema subset the YEET contract uses. The same subset is what the
 // connector turns into runtime schemas, so anything outside it is reported, never silently ignored.
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 export const contract = JSON.parse(readFileSync(new URL('./yeet-tools.json', import.meta.url), 'utf8'));
@@ -76,4 +77,24 @@ export function validate(schema, value, path = '$', root = contract, out = []) {
     }
   }
   return out;
+}
+
+/** A schema with every `$ref` resolved and every `description` text dropped (wording is not part of the shape). */
+function shape(schema, root) {
+  if (Array.isArray(schema)) return schema.map((v) => shape(v, root));
+  if (!schema || typeof schema !== 'object') return schema;
+  const s = deref(schema, root);
+  return Object.fromEntries(Object.keys(s).sort().filter((k) => !(k === 'description' && typeof s[k] === 'string')).map((k) => [k, shape(s[k], root)]));
+}
+/**
+ * What ChatGPT keeps of the tool list, as one sha256: per tool its name, input and output shape, annotations, scope,
+ * card and who may call it, plus each card's template URI. Titles and descriptions are left out: a change of wording
+ * needs no refresh, and neither do the status lines (`invocation`). `x-yeet-app.tools_hash` records it next to
+ * `x-yeet-app.tools_version`; when this value changes, the version is raised (docs/CARDS.md "Tools version").
+ */
+export function toolsHash(root = contract) {
+  const tools = Object.entries(root.tools).map(([name, t]) => ({name, priority: t.priority, input: shape(t.inputSchema, root), output: shape(t.outputSchema, root),
+    annotations: shape(t.annotations, root), scope: t.scope, card: t.card, visible: t.visible, widgetAccessible: t.widgetAccessible}));
+  const cards = Object.entries(root['x-yeet-cards']).map(([id, c]) => [id, c.uri]);
+  return createHash('sha256').update(JSON.stringify({tools, cards})).digest('hex');
 }

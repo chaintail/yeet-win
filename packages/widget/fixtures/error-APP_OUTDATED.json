@@ -1,0 +1,18 @@
+{
+  "tool": "yeet_overview",
+  "result": {
+    "isError": true,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"APP_OUTDATED\",\"message\":\"Your YEET in ChatGPT is out of date. Refresh it, then start a new chat.\",\"retryable\":false,\"app_refresh\":{\"url\":\"https://chatgpt.com/plugins\",\"steps\":\"open YEET there, select Refresh, then start a new chat\"}}"
+      }
+    ],
+    "_meta": {
+      "yeet/failure": {
+        "error": "APP_OUTDATED",
+        "message": "Your YEET in ChatGPT is out of date. Refresh it, then start a new chat."
+      }
+    }
+  }
+}

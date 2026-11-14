@@ -1394,7 +1394,23 @@ function renderLeaderboard(d){
 }
 //#end
 const REFRESHABLE=new Set(['REQUOTE_REQUIRED','CONFIRMATION_REQUIRED','COST_TOO_HIGH','TEMPORARILY_UNAVAILABLE']);
+// ---- APP_OUTDATED: ChatGPT holds an older YEET tool list than the server runs (the entry tool was called with an
+// older `app_version`). Nothing of the account was loaded. The card is one title, one sentence and the button that
+// opens the page where apps are managed, through the host; the page is the card's own constant, never the result's. ----
+function renderUpdate(){
+ const [title,body]=ERRORS.APP_OUTDATED;
+ const c=card('problem update',title,null);c.dataset.code='APP_OUTDATED';c.dataset.role='app-update';c.setAttribute('role','status');
+ c.append(el('p','msg',body));
+ const a=el('a','btn yeet md wide run cta');const bl=el('span','bl');bl.append(el('span',null,APP.refresh_label),use('i-arrow','ic'));a.append(bl);
+ a.href=APP.manage_url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='refresh-link';a.setAttribute('title',APP.refresh_steps);
+ a.onclick=async e=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(APP.manage_url)}catch{note='This link couldn’t open here.';render()}};
+ // data-role refresh-app: a card that is also from an older build adds no second refresh line under the button.
+ const box=mark(el('div','acts-row'),'refresh-app');box.dataset.role='refresh-app';box.append(a);c.append(box);
+ if(note)c.append(noteLine(note));
+ return c;
+}
 function renderError(d,proposal_id){
+ if(d?.error==='APP_OUTDATED'&&Object.hasOwn(ERRORS,'APP_OUTDATED'))return renderUpdate();
  const code=typeof d?.error==='string'&&Object.hasOwn(ERRORS,d.error)?d.error:'TEMPORARILY_UNAVAILABLE';const [title,body,retryable]=ERRORS[code];
  const c=card('problem',title,null);c.dataset.code=code;c.setAttribute('role','alert');
  c.append(el('p','msg',OWN_MESSAGE.has(code)&&typeof d?.message==='string'&&d.message?d.message.slice(0,500):body));

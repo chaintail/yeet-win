@@ -81,3 +81,35 @@ test('the host no longer knows a tool the card calls (a stale tool list): the ca
     assert.ok(line(card)); assert.match(card.text(), /That board couldn’t load/);
   } finally { await card.close(); }
 });
+
+// ---- An older tool list (docs/CARDS.md "Tools version"): the overview answers APP_OUTDATED and nothing was loaded ----
+for (const bridge of ['apps', 'openai']) {
+  test(`${bridge}: the welcome card handed APP_OUTDATED shows "Update YEET", one sentence and the button to the app page; never an empty card`, async () => {
+    const outdated = fixture('error-APP_OUTDATED').result;
+    assert.equal(Object.hasOwn(outdated, 'structuredContent'), false, 'an error result has no structuredContent');
+    assert.deepEqual(validate(contract.$defs.failure, JSON.parse(outdated.content[0].text)), []);
+    // The current card, and a card from an older build that is told the server's newer build with the same answer.
+    for (const html of [undefined, built('overview')]) {
+      const card = await mount('overview', {bridge, ...(html ? {html} : {}), initial: html ? withBuild(outdated, NEW) : outdated});
+      try {
+        const box = card.$('[data-role=app-update]');
+        assert.ok(box, 'the update state'); assert.equal(box.dataset.code, 'APP_OUTDATED');
+        assert.equal(card.$('.waiting'), null, 'not left waiting'); assert.equal(card.$('[role=alert]'), null, 'not an error alert');
+        assert.match(card.text(), /Update YEET/);
+        assert.match(card.text(), /Your YEET in ChatGPT is out of date\. Refresh it, then start a new chat\./);
+        const a = card.$('[data-role=refresh-link]');
+        assert.equal(a.textContent, 'Refresh YEET in ChatGPT'); assert.equal(a.getAttribute('href'), 'https://chatgpt.com/plugins');
+        assert.equal(card.$$('[data-role=refresh-link]').length, 1, 'one way to refresh, also when the card itself is from an older build');
+        assert.equal(card.$$('button').length, 0, 'nothing else to press: no retry, no trade');
+        assert.doesNotMatch(card.text(), /wallet|sign(ing|ature)?\b|Solana|Base\b|NEAR/i);
+        await card.click(a);
+        assert.deepEqual(opened(card), ['https://chatgpt.com/plugins'], 'opened through the host');
+      } finally { await card.close(); }
+    }
+  });
+}
+
+test('the tools version stays with the server and the entry tool’s schema: no card carries it', () => {
+  assert.deepEqual(Object.keys(APP), ['manage_url', 'refresh_label', 'refresh_steps']);
+  for (const v of VIEWS) assert.equal(built(v).includes(contract['x-yeet-app'].tools_version), false, v);
+});

@@ -282,7 +282,8 @@
             "TEMPORARILY_UNAVAILABLE",
             "USERNAME_TAKEN",
             "USERNAME_NOT_ALLOWED",
-            "TERMS_REQUIRED"
+            "TERMS_REQUIRED",
+            "APP_OUTDATED"
           ]
         },
         "message": {
@@ -313,12 +314,34 @@
             "pattern": "^[a-z0-9_]{1,40}$"
           },
           "description": "With TERMS_REQUIRED from yeet_accept_terms: required statements that were not confirmed."
+        },
+        "app_refresh": {
+          "$ref": "#/$defs/app_refresh",
+          "description": "With APP_OUTDATED: where the person refreshes YEET in ChatGPT and how."
         }
       },
       "required": [
         "error",
         "message",
         "retryable"
+      ],
+      "additionalProperties": false
+    },
+    "app_refresh": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/https_url"
+        },
+        "steps": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "url",
+        "steps"
       ],
       "additionalProperties": false
     },
@@ -1727,23 +1750,8 @@
           }
         },
         "app_refresh": {
-          "type": "object",
-          "description": "Present when the person’s YEET app in ChatGPT is out of date: where they refresh it and how.",
-          "properties": {
-            "url": {
-              "$ref": "#/$defs/https_url"
-            },
-            "steps": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            }
-          },
-          "required": [
-            "url",
-            "steps"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/app_refresh",
+          "description": "Present when the person’s YEET app in ChatGPT is out of date: where they refresh it and how."
         },
         "guidance": {
           "$ref": "#/$defs/guidance"
@@ -1783,11 +1791,20 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "app_version": {
+            "type": "string",
+            "enum": [
+              "tools-3"
+            ],
+            "description": "The tools version this tool list was built for."
+          },
           "card_build": {
             "$ref": "#/$defs/card_build"
           }
         },
-        "required": [],
+        "required": [
+          "app_version"
+        ],
         "additionalProperties": false
       },
       "outputSchema": {
@@ -1807,7 +1824,8 @@
         "INVALID_ARGUMENT",
         "REAUTH_REQUIRED",
         "TEMPORARILY_UNAVAILABLE",
-        "WALLET_NOT_READY"
+        "WALLET_NOT_READY",
+        "APP_OUTDATED"
       ]
     },
     "yeet_terms": {
@@ -3895,7 +3913,10 @@
   "x-yeet-app": {
     "manage_url": "https://chatgpt.com/plugins",
     "refresh_label": "Refresh YEET in ChatGPT",
-    "refresh_steps": "open YEET there, select Refresh, then start a new chat"
+    "refresh_steps": "open YEET there, select Refresh, then start a new chat",
+    "tools_version": "tools-3",
+    "tools_versions_past": [],
+    "tools_hash": "0b5c12071afc0c1d2e12694e571a5a56de47d9d33cf54137771dd6d2e872d0ad"
   },
   "x-yeet-spin": {
     "base_xp": 5,
@@ -4003,6 +4024,11 @@
     "TERMS_REQUIRED": {
       "title": "Accept the YEET terms",
       "message": "Accept the YEET terms in the chat to continue.",
+      "retryable": false
+    },
+    "APP_OUTDATED": {
+      "title": "Update YEET",
+      "message": "Your YEET in ChatGPT is out of date. Refresh it, then start a new chat.",
       "retryable": false
     }
   }

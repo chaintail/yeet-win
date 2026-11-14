@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {contract, deref, lint, validate} from './validate.mjs';
+import {contract, deref, lint, toolsHash, validate} from './validate.mjs';
 
 const tools = contract.tools;
 const errors = contract['x-yeet-errors'];
@@ -192,4 +192,37 @@ test('sign_request evm_7702: one Calibur batch per Base basket, the authorizatio
 test('text gate: no internal or staging words anywhere in the contract', () => {
   const text = JSON.stringify(contract);
   assert.ok(!/\b(mcp|folio|demo|mock|sample|placeholder)\b/i.test(text), text.match(/\b(mcp|folio|demo|mock|sample|placeholder)\b/i)?.[0]);
+});
+
+test('tools version: the overview asks for the one current value; a change of the tool list’s shape needs a new version', () => {
+  const app = contract['x-yeet-app'], n = (v) => Number(/^tools-([1-9][0-9]{0,5})$/.exec(v)?.[1] ?? NaN);
+  assert.ok(Number.isInteger(n(app.tools_version)), app.tools_version);
+  assert.ok(Array.isArray(app.tools_versions_past));
+  // Past values: each advertised once, oldest first, all older than the current one.
+  assert.deepEqual(app.tools_versions_past.map(n), app.tools_versions_past.map(n).slice().sort((a, b) => a - b));
+  assert.equal(new Set(app.tools_versions_past).size, app.tools_versions_past.length);
+  for (const v of app.tools_versions_past) assert.ok(n(v) < n(app.tools_version), `${v} is older than ${app.tools_version}`);
+  const input = tools.yeet_overview.inputSchema;
+  assert.deepEqual(input.properties.app_version, {type: 'string', enum: [app.tools_version], description: 'The tools version this tool list was built for.'});
+  assert.deepEqual(input.required, ['app_version']);
+  for (const [name, t] of Object.entries(tools)) if (name !== 'yeet_overview') assert.equal(Object.hasOwn(deref(t.inputSchema).properties ?? {}, 'app_version'), false, `${name}: only the entry tool asks`);
+  assert.deepEqual(validate(input, {app_version: app.tools_version}), []);
+  assert.notDeepEqual(validate(input, {}), []); assert.notDeepEqual(validate(input, {app_version: 'tools-0'}), []);
+  // The refusal an older list gets, and the card's words for it.
+  assert.ok(tools.yeet_overview.errors.includes('APP_OUTDATED'));
+  assert.deepEqual(errors.APP_OUTDATED, {title: 'Update YEET', message: 'Your YEET in ChatGPT is out of date. Refresh it, then start a new chat.', retryable: false});
+  assert.deepEqual(validate(contract.$defs.failure, {error: 'APP_OUTDATED', message: errors.APP_OUTDATED.message, retryable: false, app_refresh: {url: app.manage_url, steps: app.refresh_steps}}), []);
+  // THE RULE (docs/CARDS.md "Tools version"). This fails when the shape of the tool list changed (a tool, an input or
+  // output field, a hint, a scope, a card). Then: raise x-yeet-app.tools_version, append the old value to
+  // tools_versions_past, set yeet_overview.app_version's enum to the new value, and only then record the new hash:
+  //   node -e "import('./contracts/validate.mjs').then(m=>console.log(m.toolsHash()))"
+  assert.equal(toolsHash(), app.tools_hash, `the tool list changed shape under ${app.tools_version}: raise tools_version, then record the new tools_hash`);
+  // The hash sees shape, not wording.
+  const copy = structuredClone(contract);
+  copy.tools.yeet_coins.description = 'Other words.'; copy.tools.yeet_coins.title = 'Other'; copy.tools.yeet_coins.invocation.invoked = 'Other';
+  assert.equal(toolsHash(copy), app.tools_hash);
+  for (const change of [(c) => { c.tools.yeet_coins.annotations.readOnlyHint = false; }, (c) => { c.tools.yeet_coins.inputSchema.properties = {q: {type: 'string'}}; },
+    (c) => { delete c.tools.lucky_spin; }, (c) => { c.$defs.sign_request.properties.kind.enum.push('other'); }, (c) => { c.tools.yeet_overview.inputSchema.properties.app_version.enum = ['tools-999']; }]) {
+    const c = structuredClone(contract); change(c); assert.notEqual(toolsHash(c), app.tools_hash);
+  }
 });
