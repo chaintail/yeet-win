@@ -31,7 +31,7 @@ Track: "Build agents that earn, spend, negotiate, hire other agents and pay for 
 | Criterion | Answer | Where |
 |---|---|---|
 | "Start by explaining how the agent will hold its keys and what it can't do without me" | The assistant holds no keys. It can price and propose a cross-chain trade but cannot execute it: the trade tools are missing from the model's tool list and need a one-time code that only the card in the chat holds, then the person's own wallet approves inside that card. | `docs/safety.md`, `contracts/yeet-tools.json`, `contracts/yeet-tools.test.mjs`, `packages/widget/src/yeet-card.js`, `packages/widget/src/trade-signing.js` |
-| "Everything it spends stays inside my budget" | XP-tier caps per trade and per day (25 / 100, 100 / 420, 500 / 6,767 USDC); the person's wallet signs every trade | `docs/safety.md` section 4 |
+| "Everything it spends stays inside my budget" | XP-tier caps per trade and per day (25 / 100, 100 / 420, 500 / 6,767 USDC); the person's wallet signs every trade (the person, or an agent they authorized) | `docs/safety.md` section 4 |
 | "A receipt for every task" | One receipt per trade with per-leg status, amounts and tx hashes | `receipt.ts` |
 | Payments in USDC through NEAR Intents | USDC into 1Click; one USDC balance buys Solana coins with no bridge step and no SOL for gas, and a 5-coin basket is one approval | `plan.ts`, `docs/near-intents.md`, `docs/receipts/sol-basket5-20261113.json` |
 | An agent that earns, negotiates, hires or pays for APIs | No. YEET's assistant proposes and quotes; it has no wallet of its own and does no agent-to-agent commerce. | |

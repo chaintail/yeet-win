@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <b>YEET</b> buys. <b>SKEET</b> sells. Your own wallet approves every trade, and NEAR Intents does the swap.<br>
+  <b>YEET</b> buys. <b>SKEET</b> sells. Your own wallet signs every trade, by you or by an agent you authorize, and NEAR Intents does the swap.<br>
   Built by the Folio team. Powered by Folio's execution layer. In beta at <a href="https://yeet.win">yeet.win</a>.
 </p>
 
@@ -52,7 +52,7 @@ YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallet
 
 You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. You can't win if you don't YEET.
 
-- **Your own wallet approves every trade.** You press and hold the button on the card, and your own Privy embedded wallet signs. No server holds a key over anyone's funds.
+- **Your own wallet signs every trade.** You press and hold the button on the card, and your own Privy embedded wallet signs, unless you have authorized an agent to sign for you. YEET's server holds no key to your wallet.
 - **YEET pays the gas.** On Solana YEET's fee payer co-signs and pays the network fee; on Base a gas wallet tops up just in time. YEET adds no fee of its own.
 - **NEAR Intents does the swap**, chain to chain, through the 1Click API.
 - **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([docs/safety.md](docs/safety.md)).
@@ -416,7 +416,7 @@ It handles discovery and client registration for ChatGPT, PKCE, a consent screen
 
 **Security.**
 
-- **Your own wallet approves every trade**, with a press and hold on the card. No server holds a key over anyone's funds.
+- **Your own wallet signs every trade**, with a press and hold on the card, unless you have authorized an agent to sign for you. YEET's server holds no key to your wallet.
 - **YEET pays the gas.** The person's wallet needs no SOL or ETH for a trade.
 - **Caps while in beta:** 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin for new accounts ([Limits](#limits)).
 - The threat model and every check: [docs/safety.md](docs/safety.md).
