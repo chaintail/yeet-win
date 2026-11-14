@@ -77,6 +77,16 @@ function landOn(slices,drawXp){
  const hits=slices.reduce((a,w,i)=>(w&&w.xp===drawXp?[...a,i]:a),[]);
  return hits.length===1?hits[0]:null;
 }
+/** The fair wheel's reveal (docs/FAIR-WHEEL.md), checked: null when absent or malformed (an older server sends none). */
+const HEX64=/^[0-9a-f]{64}$/,FAIR_SPIN=/^s_[0-9a-f]{24}$/,FAIR_SEED=/^[0-9A-Za-z_-]{8,64}$/;
+function cleanFair(f){
+ if(!f||typeof f!=='object'||!FAIR_SPIN.test(f.spin_id||'')||!HEX64.test(f.commitment||'')||!HEX64.test(f.server_seed||'')||!FAIR_SEED.test(f.client_seed||''))return null;
+ if(!Array.isArray(f.coins)||!f.coins.length||f.coins.length>26||!f.coins.every(c=>SYMBOL.test(c))||!nat(f.draw_xp))return null;
+ return {version:typeof f.version==='string'?f.version:null,spin_id:f.spin_id,commitment:f.commitment,server_seed:f.server_seed,client_seed:f.client_seed,
+  client_seed_by:f.client_seed_by==='server'?'server':'card',coins:f.coins.slice(),draw_xp:f.draw_xp,streak_draw_xp:nat(f.streak_draw_xp)?f.streak_draw_xp:null};
+}
+/** The commitment of the next spin ({spin_id, commitment}), or null. */
+function cleanFairNext(f){return f&&typeof f==='object'&&FAIR_SPIN.test(f.spin_id||'')&&HEX64.test(f.commitment||'')?{spin_id:f.spin_id,commitment:f.commitment}:null}
 /** A daily_spin result, checked: null when it is not one. The stamp fields are optional (an older server omits them). */
 function normalizeSpin(v){
  if(!v||typeof v!=='object'||!nat(v.xp_won)||!nat(v.total)||!nat(v.streak_days)||typeof v.next_spin_at!=='string')return null;
@@ -88,7 +98,8 @@ function normalizeSpin(v){
   filled:isInt(st.filled)&&st.filled>=1&&st.filled<=slots?st.filled:((st.count_after-1)%slots)+1,set_completed:st.set_completed===true}:null;
  return {xp_won:v.xp_won,draw_xp:nat(v.draw_xp)?v.draw_xp:null,streak_xp:nat(v.streak_xp)?v.streak_xp:0,total:v.total,streak_days:v.streak_days,next_spin_at:v.next_spin_at,
   wheel,slice,stamp,set_bonus_xp:nat(v.set_bonus_xp)?v.set_bonus_xp:0,stamps:cleanStamps(v.stamps),sets_completed:nat(v.sets_completed)?v.sets_completed:null,
-  spin_kind:v.spin_kind==='extra'?'extra':'daily',spin_reason:cleanReason(v.spin_reason),spins_available:nat(v.spins_available)?v.spins_available:0,extra_spin_reason:cleanReason(v.extra_spin_reason)};
+  spin_kind:v.spin_kind==='extra'?'extra':'daily',spin_reason:cleanReason(v.spin_reason),spins_available:nat(v.spins_available)?v.spins_available:0,extra_spin_reason:cleanReason(v.extra_spin_reason),
+  fair:cleanFair(v.fair),fair_next:cleanFairNext(v.fair_next)};
 }
 /** The lucky wheel (docs/WHEEL-CARD.md, "Server additions needed"): {lucky_id, wheel:[{coin}] x5, slice|null, amount_usdc, claimed}. */
 function normalizeLucky(v){
@@ -167,7 +178,7 @@ function extraLine(m){
 /** Everything the card says and shows for a model, as plain data (the DOM layer only paints it). */
 function describe(m,now=Date.now()){
  const phase=phaseOf(m),last=m.last;
- const out={phase,hub:{main:'SPIN',sub:'',enabled:false},title:m.mode==='lucky'?'Lucky wheel':'Daily spin',say:[],award:null,rail:null,streak:null,offer:null};
+ const out={phase,hub:{main:'SPIN',sub:'',enabled:false},title:m.mode==='lucky'?'Lucky wheel':'Daily spin',say:[],award:null,rail:null,streak:null,offer:null,fair:null};
  if(phase==='ready'||phase==='extra'||phase==='lucky-ready')out.hub={main:'SPIN',sub:phase==='extra'?'AGAIN':'',enabled:true};
  else if(phase==='lucky-claimed')out.hub={main:m.lucky.coin??'',sub:'',enabled:false};
  else if(phase==='spinning')out.hub={main:'',sub:'',enabled:false};
@@ -184,6 +195,8 @@ function describe(m,now=Date.now()){
  }
  if(last){
   out.award=awardParts(last,m.base);
+  // The fair wheel's Verify disclosure: only once the spin has landed (never while it turns).
+  if(last.fair&&phase!=='spinning')out.fair=last.fair;
   if(last.stamp){
    const st=last.stamp;
    out.rail={coin:st.coin,slots:stampSlots(st.slots,st.filled,true),label:`${st.coin} stamp`,count:`${st.filled} of ${st.slots}`,card:st.card,
@@ -206,7 +219,15 @@ function colorsFor(n){
  for(let i=0;i<n;i+=1){let c=i%4;if(i===n-1&&n>1)while(c===out[0]||c===out[i-1])c=(c+1)%4;out.push(c)}
  return out.map(c=>PALETTE[c]);
 }
-const logic={geometry,landingFor,rotationAt,snapAt,BAND,isMilestone,nextMilestone,streakCells,normalizeSpin,normalizeLucky,landOn,sliceXp,awardParts,stampSlots,modelOf,phaseOf,timeLeft,describe,colorsFor,extraLine,plural};
+/** The words of the Verify disclosure for one check result ({ok, checks, outcome}) or its absence (null: still checking). */
+function fairLine(r){
+ if(r===null)return {ok:null,text:'Checking…'};
+ if(r&&r.unavailable)return {ok:null,text:'This browser cannot run the check. docs/FAIR-WHEEL.md shows how to run it anywhere.'};
+ if(r&&r.ok)return {ok:true,text:`Match: these seeds draw ${r.outcome.coin} and +${r.outcome.draw_xp} XP, where the wheel landed.`};
+ const bad=r&&Array.isArray(r.checks)?r.checks.filter(c=>!c.ok).map(c=>c.name):[];
+ return {ok:false,text:`No match${bad.length?` (${bad.join(', ')})`:''}.`};
+}
+const logic={geometry,landingFor,rotationAt,snapAt,BAND,isMilestone,nextMilestone,streakCells,normalizeSpin,normalizeLucky,cleanFair,cleanFairNext,fairLine,landOn,sliceXp,awardParts,stampSlots,modelOf,phaseOf,timeLeft,describe,colorsFor,extraLine,plural};
 if(!window||!window.document)return {logic};
 
 // ================= the card =================
@@ -225,8 +246,9 @@ const WINDUP_MS=300,WINDUP_DEG=10,V0=900,TARGET_S=5.2,HOLD_MS=520,SNAP_MS=640,TI
 let uid=0;
 
 /**
- * deps: {el, svg, cv(symbol), button(cls,text,onclick,icon), use(id,cls), logo(symbol)->data URI|null, REDUCED, Wheel (geometry math)}
- * cb:   {spin(mode)->Promise<{data}|{error}>, landed(data, mode), yeet(offer, button), canCall()}
+ * deps: {el, svg, cv(symbol), button(cls,text,onclick,icon), use(id,cls), logo(symbol)->data URI|null, REDUCED, Wheel (geometry math),
+ *        fair (packages/fair: verifySpin) or null}
+ * cb:   {spin(mode)->Promise<{data}|{error}>, landed(data, mode), yeet(offer, button), canCall(), fairSent(spin_id)->{commitment, client_seed}|null}
  * Returns {node, sync(model), state(), rotation(), view(name)}.
  */
 function createWheelCard(deps,cb){
@@ -256,10 +278,15 @@ function createWheelCard(deps,cb){
  // Under the wheel: the stamp rail, the streak, the lucky offer, the stamps view.
  const rail=el('div','wx-rail');const streak=el('div','wx-streak');const offer=el('div','wx-offer');const foot=el('div','wx-foot');
  const book=el('div','wx-book');book.hidden=true;
- root.append(stage,rail,offer,streak,book,foot);
+ // The fair wheel's Verify disclosure (filled once a spin with a reveal lands) and the line under the wheel.
+ const fairBox=el('details','wx-fair');fairBox.hidden=true;
+ const fine=el('p','wx-fine','*winning is not guaranteed.');
+ root.append(stage,rail,offer,streak,book,foot,fairBox,fine);
 
  let model=null,view='wheel',state='idle',R=0,plan=null,snap=null,pending=null,t0=0,windFrom=0,frame=0,slices=[],G=null,drawnKey='';
- let flap=0,flapV=0,counting=null,shownTotal=null,railKey='';
+ let flap=0,flapV=0,counting=null,shownTotal=null,railKey='',fairKey='';
+ /** The coins of the wheel as shown before each spin, by the spin_id its answer names (checked against the reveal). */
+ const coinsBefore={};
 
  // ---- drawing (once per set of slices; the spin only turns it) ----
  function draw(next){
@@ -323,11 +350,12 @@ function createWheelCard(deps,cb){
   const mode=d.phase==='lucky-ready'?'lucky':'daily';
   clearLanded();setState(REDUCED||!raf?'wait':'windup');windFrom=R;t0=perf.now();if(state==='windup')go();
   cb.busy(true);
+  const shown=slices.map(x=>x.coin);
   let r;try{r=await cb.spin(mode)}catch{r={error:'TEMPORARILY_UNAVAILABLE'}}
   if(r.error){cb.busy(false);if(state==='wait'){setState('idle')}else{coastV=V0;if(state==='windup'){R=windFrom}setState('coast');go()}cb.failed(r.error);return}
   const data=r.data;let target=null;
   if(mode==='lucky'){const L=normalizeLucky(data);target=L?L.slice:null}
-  else{const s=normalizeSpin(data);if(s&&s.wheel){model={...model,mode:'daily',slices:s.wheel};draw(s.wheel);target=s.slice}else if(s)target=landOn(slices,s.draw_xp)}
+  else{const s=normalizeSpin(data);if(s&&s.fair)coinsBefore[s.fair.spin_id]=shown;if(s&&s.wheel){model={...model,mode:'daily',slices:s.wheel};draw(s.wheel);target=s.slice}else if(s)target=landOn(slices,s.draw_xp)}
   landing={data,mode};
   if(state==='wait'){if(target!==null)R=G.restRotation(target);setRotation();finish();return}
   pending={slice:target};if(state==='free')begin(perf.now());
@@ -455,6 +483,32 @@ function createWheelCard(deps,cb){
   if(!model.stamps.length)rows.append(el('p','wx-hint','Spin the wheel to collect your first stamp.'));
   book.replaceChildren(head,rows);
  }
+ // The Verify disclosure: the commitment shown before the spin, both seeds, and the draw recomputed here (WebCrypto).
+ // Only the views that spin the daily wheel carry it (index.mjs forView); the lucky card has no reveal to check.
+//#if daily
+ function paintFair(d){
+  if(!d.fair||model.mode==='lucky'||view==='stamps'){fairBox.hidden=true;return}
+  fairBox.hidden=false;
+  const f=d.fair;if(f.spin_id===fairKey)return;fairKey=f.spin_id;
+  const sent=typeof cb.fairSent==='function'?cb.fairSent(f.spin_id):null;
+  const row=(k,v)=>{const r=el('div','wx-fair-row');r.append(el('dt',null,k),el('dd',null,v));return r};
+  const dl=el('dl','wx-fair-dl');
+  dl.append(row('Commitment, shown before the spin',f.commitment),row('Server seed, revealed after',f.server_seed),
+   row(f.client_seed_by==='server'?'Client seed (picked by the server)':'Client seed (from this card)',f.client_seed),row('Spin',f.spin_id));
+  const res=el('p','wx-fair-res');res.setAttribute('role','status');
+  const put=r=>{const l=fairLine(r);res.dataset.ok=l.ok===null?'':String(l.ok);
+   res.replaceChildren(...(l.ok===true?[el('span','wx-tick','✓')]:l.ok===false?[el('span','wx-cross','✗')]:[]),document.createTextNode(l.text))};
+  put(null);
+  const sum=el('summary',null,'Verify');
+  fairBox.replaceChildren(sum,dl,res);
+  const F=deps.fair;
+  if(!F||typeof F.verifySpin!=='function'||!window.crypto||!window.crypto.subtle){put({unavailable:true});return}
+  const expect={...(sent&&sent.commitment?{commitment:sent.commitment}:{}),...(sent&&sent.client_seed?{client_seed:sent.client_seed}:{}),...(coinsBefore[f.spin_id]?{wheel_before:coinsBefore[f.spin_id].map(coin=>({coin}))}:{})};
+  const key=f.spin_id;
+  Promise.resolve().then(()=>F.verifySpin({fair:f,wheel:model.last.wheel,slice:model.last.slice,draw_xp:model.last.draw_xp},expect))
+   .then(r=>{if(fairKey===key)put(r)},()=>{if(fairKey===key)put({ok:false,checks:[]})});
+ }
+//#end
  function setView(v){view=v;root.dataset.view=v;stage.hidden=v==='stamps';rail.hidden=v==='stamps'||model.mode==='lucky';streak.hidden=v==='stamps';paint();}
  function paint(){
   const d=describe(model);
@@ -467,6 +521,7 @@ function createWheelCard(deps,cb){
   const moving=state!=='idle'&&state!=='landed';
   hub.disabled=moving||!d.hub.enabled||!cb.canCall();hub.setAttribute('aria-label',d.hub.enabled?(model.mode==='lucky'&&d.phase==='lucky-ready'?'Spin the lucky wheel':'Spin the wheel'):d.hub.main?`${d.hub.main} ${d.hub.sub}`.trim():'Spinning');
   root.classList.toggle('can',!hub.disabled);
+  if(typeof paintFair==='function')paintFair(d);else fairBox.hidden=true;
   if(view==='stamps'&&model.mode!=='lucky'){paintFoot();paintBook();return}
   stage.hidden=false;book.hidden=true;
   paintRail(d);paintOffer(d);

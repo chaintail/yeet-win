@@ -1450,6 +1450,9 @@
         "sets_completed": {
           "type": "integer",
           "minimum": 0
+        },
+        "fair_next": {
+          "$ref": "#/$defs/fair_next"
         }
       },
       "required": [
@@ -1922,6 +1925,101 @@
         "networks"
       ],
       "additionalProperties": false
+    },
+    "fair_spin_id": {
+      "type": "string",
+      "pattern": "^s_[0-9a-f]{24}$",
+      "description": "One spin of the fair wheel (docs/FAIR-WHEEL.md)."
+    },
+    "fair_client_seed": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z_-]{8,64}$",
+      "description": "Set by the card only: its own random seed for the fair wheel."
+    },
+    "fair_next": {
+      "description": "The fair wheel: the next spin and the SHA-256 commitment of its server seed, published before the card sends its seed; null when no spin is left.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "spin_id": {
+              "$ref": "#/$defs/fair_spin_id"
+            },
+            "commitment": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "spin_id",
+            "commitment"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fair_reveal": {
+      "type": "object",
+      "description": "The fair wheel, after the spin: the commitment, the seed behind it, the client seed and the draw they give (docs/FAIR-WHEEL.md).",
+      "properties": {
+        "version": {
+          "const": "yeet-fair-1"
+        },
+        "spin_id": {
+          "$ref": "#/$defs/fair_spin_id"
+        },
+        "commitment": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "server_seed": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "client_seed": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z_-]{8,64}$"
+        },
+        "client_seed_by": {
+          "enum": [
+            "card",
+            "server"
+          ]
+        },
+        "coins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/symbol"
+          },
+          "minItems": 1,
+          "maxItems": 26
+        },
+        "draw_xp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "streak_draw_xp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "version",
+        "spin_id",
+        "commitment",
+        "server_seed",
+        "client_seed",
+        "client_seed_by",
+        "coins",
+        "draw_xp",
+        "streak_draw_xp"
+      ],
+      "additionalProperties": false
     }
   },
   "tools": {
@@ -1939,7 +2037,7 @@
           "app_version": {
             "type": "string",
             "enum": [
-              "tools-6"
+              "tools-8"
             ],
             "description": "The tools version this tool list was built for."
           },
@@ -3892,6 +3990,12 @@
         "properties": {
           "card_build": {
             "$ref": "#/$defs/card_build"
+          },
+          "spin_id": {
+            "$ref": "#/$defs/fair_spin_id"
+          },
+          "client_seed": {
+            "$ref": "#/$defs/fair_client_seed"
           }
         },
         "required": [],
@@ -4031,6 +4135,12 @@
           },
           "guidance": {
             "$ref": "#/$defs/guidance"
+          },
+          "fair": {
+            "$ref": "#/$defs/fair_reveal"
+          },
+          "fair_next": {
+            "$ref": "#/$defs/fair_next"
           }
         },
         "required": [
@@ -4363,13 +4473,15 @@
     "manage_url": "https://chatgpt.com/plugins",
     "refresh_label": "Refresh YEET in ChatGPT",
     "refresh_steps": "open YEET there, select Refresh, then start a new chat",
-    "tools_version": "tools-6",
+    "tools_version": "tools-8",
     "tools_versions_past": [
       "tools-3",
       "tools-4",
-      "tools-5"
+      "tools-5",
+      "tools-6",
+      "tools-7"
     ],
-    "tools_hash": "62d4cf64559dc91f9adfb53742f5d58a35c346f0f0ac77ff7155d246509627a4"
+    "tools_hash": "b713ee991ecdacd6f76a9e021e789348487ca2d8b23fb2742082de83badc705a"
   },
   "x-yeet-spin": {
     "base_xp": 5,
@@ -4388,7 +4500,21 @@
       24,
       31,
       40
-    ]
+    ],
+    "bonus_weights": [
+      23,
+      21,
+      15,
+      10,
+      8,
+      6,
+      5,
+      4,
+      2,
+      2,
+      4
+    ],
+    "fair_version": "yeet-fair-1"
   },
   "x-yeet-scopes": {
     "yeet:read": "See your YEET balance, coins, trades and XP.",

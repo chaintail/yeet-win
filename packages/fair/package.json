@@ -1,0 +1,22 @@
+{
+  "name": "@yeet/fair",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "YEET daily wheel: the commit-reveal draw and its check, in any browser or Node 24",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./fair.mjs"
+  },
+  "bin": {
+    "yeet-fair-verify": "./verify.mjs"
+  },
+  "scripts": {
+    "build": "node --check fair.mjs && node --check verify.mjs",
+    "typecheck": "node --check fair.mjs && node --check verify.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "SEE LICENSE IN LICENSE"
+}
