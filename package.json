@@ -11,9 +11,11 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "node --test contracts/*.test.mjs && npm test --workspaces",
+    "test": "node --test contracts/*.test.mjs examples/agent-mcp/*.test.mjs && node scripts/agents-page.mjs --check && npm test --workspaces",
     "verify": "node scripts/verify.mjs",
     "test:contract": "node --test contracts/*.test.mjs",
+    "agents-page": "node scripts/agents-page.mjs",
+    "agent:mcp": "node examples/agent-mcp/agent.mjs",
     "quote": "tsx packages/router/src/cli.ts quote --usdc 20 --legs WIF:6,BOME:4 --to 7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe --refund 0x8dc686928241e69d693a7a7a7270429e3c6c509c",
     "replay:example": "tsx packages/router/src/cli.ts replay examples/receipt/receipt.json --statuses examples/receipt/statuses.json",
     "cards": "npm run build -w @yeet/widget && node packages/widget/scripts/render-fixtures.mjs",

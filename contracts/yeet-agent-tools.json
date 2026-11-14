@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "YEET agent tool contract",
+  "version": "1.0.0",
+  "x-yeet-endpoint": {
+    "url": "https://mcp.yeet.win",
+    "transport": "streamable-http",
+    "auth": "oauth2-loopback",
+    "docs": "https://yeet.win/agents.md"
+  },
+  "$defs": {
+    "usdc": {
+      "type": "string",
+      "pattern": "^[0-9]{1,7}(\\.[0-9]{1,6})?$",
+      "description": "USDC amount as a decimal string, up to 6 decimals."
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^\\$?[A-Za-z0-9]{2,12}$",
+      "description": "Coin symbol, e.g. WIF."
+    },
+    "quote_id": {
+      "type": "string",
+      "pattern": "^p_[a-z0-9]{20}$"
+    },
+    "trade_id": {
+      "type": "string",
+      "pattern": "^t_[a-z0-9]{20}$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 120,
+      "description": "The request_id from agent_prepare_trade or agent_return_budget."
+    },
+    "public_key": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 120,
+      "description": "ed25519 public key: \"ed25519:<base58>\", base58, or 64 hex."
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 64,
+      "maxLength": 200,
+      "description": "64-byte ed25519 signature over the UTF-8 bytes of the message, base64 (88 characters) or hex (128 characters)."
+    },
+    "failure": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "A code from x-yeet-errors, or one of the account checks in yeet-tools.json x-yeet-errors."
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "error",
+        "message",
+        "retryable"
+      ]
+    }
+  },
+  "tools": {
+    "agent_overview": {
+      "title": "YEET agent status",
+      "scope": "yeet:read",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "agent_how_it_works": {
+      "title": "How YEET for agents works",
+      "scope": "yeet:read",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "agent_register_key": {
+      "title": "Register agent key",
+      "scope": "yeet:write",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "public_key": {
+            "$ref": "#/$defs/public_key"
+          },
+          "budget_usdc": {
+            "$ref": "#/$defs/usdc"
+          }
+        },
+        "required": [
+          "public_key",
+          "budget_usdc"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent_balance": {
+      "title": "Agent balance",
+      "scope": "yeet:read",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "agent_quote": {
+      "title": "Quote a trade",
+      "scope": "yeet:write",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          },
+          "coins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/symbol"
+            },
+            "minItems": 1,
+            "maxItems": 5
+          },
+          "amount_usdc": {
+            "$ref": "#/$defs/usdc",
+            "description": "buy: the USDC to spend."
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "sell: the share of each coin to sell (default 100)."
+          }
+        },
+        "required": [
+          "side",
+          "coins"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent_prepare_trade": {
+      "title": "Prepare a trade",
+      "scope": "yeet:prepare",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "quote_id": {
+            "$ref": "#/$defs/quote_id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "quote_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent_submit_signature": {
+      "title": "Submit a signature",
+      "scope": "yeet:prepare",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "#/$defs/request_id"
+          },
+          "signature": {
+            "$ref": "#/$defs/signature"
+          }
+        },
+        "required": [
+          "request_id",
+          "signature"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent_trade_status": {
+      "title": "Trade status",
+      "scope": "yeet:read",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "trade_id": {
+            "$ref": "#/$defs/trade_id"
+          }
+        },
+        "required": [
+          "trade_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent_positions": {
+      "title": "Agent positions",
+      "scope": "yeet:read",
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "agent_return_budget": {
+      "title": "Return budget",
+      "scope": "yeet:write",
+      "annotations": {
+        "readOnlyHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  },
+  "x-yeet-errors": [
+    "WRONG_ROUTE",
+    "AGENT_NOT_REGISTERED",
+    "AGENT_NOT_FUNDED",
+    "AGENT_KEY_INVALID",
+    "AGENT_KEY_TAKEN",
+    "AGENT_KEY_LINKED",
+    "LIMIT_EXCEEDED",
+    "QUOTE_NOT_FOUND",
+    "REQUOTE_REQUIRED",
+    "REQUEST_EXPIRED",
+    "REQUEST_CLOSED",
+    "SIGNATURE_INVALID",
+    "NOTHING_TO_RETURN",
+    "REAUTH_REQUIRED",
+    "INVALID_ARGUMENT",
+    "TEMPORARILY_UNAVAILABLE"
+  ],
+  "x-yeet-limits-default": {
+    "max_trade_usdc": "10",
+    "max_day_usdc": "50",
+    "max_budget_usdc": "100",
+    "max_coins": 5
+  }
+}
