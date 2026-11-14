@@ -91,7 +91,7 @@ function takeAccount(meta){
 // trade was finished there (how a later card notices that the email was confirmed on the page since). ----
 const viaPageAccount=()=>!!account&&!account.email;
 const pageMode=()=>viaPageAccount()&&!!signerCfg.page;
-const PAGE_HINT='Opens secure trading on the YEET page.';
+const PAGE_HINT='Opens the YEET page.';
 const PAGE_DEVICE='yeet.page-device.';
 function pageDevice(){try{return !!account?.user&&window.localStorage.getItem(PAGE_DEVICE+account.user)==='1'}catch{return false}}
 function markPageDevice(){try{if(account?.user&&!account.email)window.localStorage.setItem(PAGE_DEVICE+account.user,'1')}catch{/* without storage the card asks once more next time */}}
@@ -458,7 +458,7 @@ async function signinCode(){
   if(!(await sameAccount(g.s,u))){try{await g.s.logout?.()}catch{/* the session is not used either way */}
    g.stage='email';g.code='';g.error=otherAccount();g.wait=false;
    tell('signin','mismatch','device_trusted: false. The code was for a different YEET account than the one connected to ChatGPT. The card dropped that session and asks for the connected account, or the YEET page.');render();return}
-  signin=null;note='This device is trusted. Your trade is on its way.';tell('signin','unlocked-trade','device_trusted: true. The person added this device to their trusted devices with the emailed code, and their trade is continuing in the card.');g.resolve();return}
+  signin=null;note='Confirmed. Your trade is on its way.';tell('signin','unlocked-trade','device_trusted: true. The person added this device to their trusted devices with the emailed code, and their trade is continuing in the card.');g.resolve();return}
  catch{g.error='That didn’t work. Check the code, or use a different email.'}
  g.wait=false;render();
 }
@@ -481,20 +481,20 @@ function signinBox(){
  const g=signin,b=mark(el('div','signin'),`signin:${g.stage}`);b.dataset.role='signin';
  const code=g.stage==='code',known=!!account?.email,shown=known?(account.masked??'your email'):g.email;
  if(known)g.email=account.email;
- const offer=`${thisSurface()} isn’t on your trusted devices yet.`;
+ const offer=`${thisSurface()} needs a one-time check to trade right here.`;
  const acts=el('div','acts-row');
  const page=()=>{if(signerCfg.page){const o=button('ghost xs','Trade on the YEET page instead',signinPage);o.dataset.role='signin-other';acts.append(o)}};
  const cancel=()=>{const x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x)};
  const fail=()=>{if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}};
- b.append(el('strong',null,'Trusted devices'));
+ b.append(el('strong',null,'Trade right here'));
  // An account without an email (Google or Apple only): no code can be emailed here. The page trades, and trusts the device.
  if(!code&&account&&!known){
-  b.append(mark(el('p','next',`${offer} Trade on the YEET page, and add it there.`),'no-email'));
+  b.append(mark(el('p','next','Finish this trade on the YEET page.'),'no-email'));
   if(signerCfg.page){const go=button('ink sm','Open the YEET page',signinPage);go.dataset.role='signin-page';const row=el('div','signin-row');row.append(go);b.append(row)}
   cancel();b.append(acts);return b}
- b.append(mark(el('p','next',code?`Enter the code we emailed to ${shown}.`:known?`${offer} Add it to trade right in the chat?`:`${offer} Add it with the email of your YEET account.`),'unlock-lead'));
+ b.append(mark(el('p','next',code?`Enter the code we emailed to ${shown}.`:known?`${offer} We email you a code.`:`${offer} Use the email of your YEET account.`),'unlock-lead'));
  if(!code&&known){
-  const go=button('ink sm',g.wait?'Sending…':'Add this device',signinSend);go.disabled=g.wait;go.dataset.role='signin-send';const row=el('div','signin-row');row.append(go);b.append(row);
+  const go=button('ink sm',g.wait?'Sending…':'Email me a code',signinSend);go.disabled=g.wait;go.dataset.role='signin-send';const row=el('div','signin-row');row.append(go);b.append(row);
   fail();page();cancel();b.append(acts);return b}
  const f=el('input');f.id=code?'yc-device-code':'yc-device-email';
  const lab=el('label','signin-label',code?'6-digit code':'Your email');lab.htmlFor=f.id;b.append(lab);
@@ -502,7 +502,7 @@ function signinBox(){
  else{f.type='email';f.inputMode='email';f.autocomplete='email';f.setAttribute(HINT,'you@example.com');f.value=g.email;f.oninput=()=>{g.email=f.value}}
  f.dataset.role=code?'signin-code':'signin-email';f.disabled=g.wait;
  f.onkeydown=e=>{if(e.key==='Enter')code?signinCode():signinSend()};
- const go=button('ink sm',g.wait?(code?'Checking…':'Sending…'):(code?'Trust this device':'Email me a code'),code?signinCode:signinSend);go.disabled=g.wait;go.dataset.role=code?'signin-go':'signin-send';
+ const go=button('ink sm',g.wait?(code?'Checking…':'Sending…'):(code?'Confirm':'Email me a code'),code?signinCode:signinSend);go.disabled=g.wait;go.dataset.role=code?'signin-go':'signin-send';
  const row=el('div','signin-row');row.append(f,go);b.append(row);
  fail();
  if(code){const again=button('ghost xs','Send again',async()=>{if(g.wait)return;g.wait=true;g.error=null;render();try{await g.s.sendCode(g.email);note='We sent a new code.'}catch{g.error='The code couldn’t be sent. Try again.'}g.wait=false;render()});again.dataset.role='signin-again';again.disabled=g.wait;acts.append(again)}
@@ -789,7 +789,7 @@ function button(cls,text,onclick,iconId){
 }
 // Add funds: the host opens it (ui/open-link, then window.openai.openExternal); with neither, it is a plain link.
 function fundButton(url){
- const a=el('a','btn yeet md wide run cta');const bl=el('span','bl');bl.append(el('span',null,'Add funds'),use('i-arrow','ic'));a.append(bl);
+ const a=el('a','btn yeet md wide run cta');const bl=el('span','bl');bl.append(el('span',null,'Add funds'));a.append(bl);
  a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
  a.onclick=async e=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(url)}catch{note='This link couldn’t open here.';render()}};
  const box=el('div','acts-row');box.append(a);return mark(box,'fund');
@@ -1233,8 +1233,9 @@ function renderOverview(d){
  c.append(grid);
  const chips=mark(el('div','chips'),'chips'),w=d.top_winner;
  if(d.trading==='paused')chips.append(el('span','chip plain','Trading paused'));
- if(d.checkin_open===true)chips.append(el('span','chip plain','Daily check-in open'));
- if(w&&safeSymbol(w.symbol)&&typeof w.pct==='number'&&w.pct>0){const x=el('span','chip up');x.append(cv(w.symbol),document.createTextNode(`${w.symbol} +${pct(w.pct)}`));x.setAttribute('aria-label',`${w.symbol} is up ${pct(w.pct)} on your average YEET price`);chips.append(x)}
+ if(d.checkin_open===true){const x=el('span','chip plain checkin shine','Daily check-in ready');x.dataset.role='checkin';chips.append(x)}
+ else if(d.checkin_open===false){const x=el('span','chip plain checkin','Checked in today');x.dataset.role='checkin';chips.append(x)}
+ if(w&&safeSymbol(w.symbol)&&typeof w.pct==='number'&&w.pct>0){const x=el('span','chip up');x.append(cv(w.symbol),document.createTextNode(`Your top coin: ${w.symbol} +${pct(w.pct)}`));x.dataset.role='top-coin';x.setAttribute('aria-label',`Your top coin: ${w.symbol} is up ${pct(w.pct)} on your average YEET price`);chips.append(x)}
  if(chips.childElementCount)c.append(chips);
  if(note)c.append(noteLine(note));
  c.append(noGuarantee());
@@ -1345,7 +1346,7 @@ function trackSteps(w,d){
 }
 const fundSwap=(text,view)=>{const b=el('button','tx dep-swap',text);b.type='button';b.dataset.role=`to-${view}`;b.onclick=()=>fundGo(view);return b};
 function renderFund(d){
- const c=card('fund','Add funds',null);
+ const c=card('fund',fundView==='card'?null:'Add funds',null);
  // The view the tool was called for (method), once; after that the person's own choice in the card.
  const ways=fundWays(d),w=watchOf(d);
  const first=fundView===undefined;
@@ -1354,6 +1355,7 @@ function renderFund(d){
  if(ways.length===1||(fundView&&!ways.includes(fundView)))fundView=ways.length===1?ways[0]:null;
  if(first&&fundView==='crypto'&&fundDeposit&&w?.stage!=='ready')fundWatchFor(sendPolls());
  if(w?.other&&fundOther===null&&fundGot===null)fundOther=w.coin??'another coin';
+ c.append(el('p','dep-l bal-l','Your balance'));
  const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.usdc)??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
  const url=fundUrl(d.fund_url);
  if(!ways.length){c.append(mark(el('p','msg','Adding funds isn’t available here yet.'),'fund-none'));return c}
@@ -1400,26 +1402,26 @@ function renderFund(d){
  }else if(fundView==='card'){
   const presets=(Array.isArray(d.presets)?d.presets:[]).filter(v=>typeof v==='string'&&micro(v)!==null).slice(0,6);
   if(fundPick===null||!presets.includes(fundPick))fundPick=presets.includes('25')?'25':presets[0]??null;
+  c.append(el('h2','fund-h','Add funds'));
   if(presets.length){const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount to add');
    for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.dataset.preset=v;x.setAttribute('aria-pressed',String(v===fundPick));x.onclick=()=>{fundPick=v;render()};box.append(x)}c.append(box)}
   if(url){
-   const a=el('a','btn yeet lg wide run cta');const bl=el('span','bl');bl.append(el('span',null,fundPick?`Pay $${fundPick} by card`:'Pay by card'),use('i-arrow','ic'));a.append(bl);
+   const a=el('a','btn yeet lg wide run cta');const bl=el('span','bl');bl.append(el('span',null,fundPick?`Pay $${fundPick} by card`:'Pay by card'));a.append(bl);
    a.href=fundHref(url,fundPick);a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='fund';
    a.onclick=async e=>{if(host.canOpen||typeof window.openai?.openExternal==='function'){e.preventDefault();try{await openLink(a.href)}catch{note='This link couldn’t open here.';render();return}}fundOpened()};
-   c.append(a);
+   c.append(a,el('p','fine','Opens a page where you add funds through a third-party service.'));
   }
   if(!said&&fundWatch>0)said='Finish on the YEET page, then come back. This card updates when your USDC arrives.';
   else if(!said&&!url)said='Ask in the chat for the funding page.';
   sayNote();
-  c.append(el('p','fine','Opens the YEET page, where you pay by card.'));
-  if(ways.includes('crypto'))c.append(fundSwap('Send USDC instead','crypto'));
+  if(ways.includes('crypto'))c.append(fundSwap('Deposit USDC','crypto'));
  }else{
   const pick=mark(el('div',`fund-pick${fresh?' in':''}`),'pick');
-  const send=button('yeet lg wide run cta','Send USDC',()=>fundGo('crypto'),'i-send');send.dataset.role='pick-crypto';
-  const pay=button('skeet lg wide','Pay by card',()=>fundGo('card'),'i-arrow');pay.dataset.role='pick-card';
+  const send=button('yeet lg wide run cta','Deposit USDC',()=>fundGo('crypto'),'i-send');send.dataset.role='pick-crypto';
+  const pay=button('skeet lg wide','Pay by card',()=>fundGo('card'));pay.dataset.role='pick-card';
   pick.append(send,pay);c.append(pick);
   sayNote();
-  c.append(el('p','fine','Send USDC to your YEET deposit address, or pay by card on the YEET page.'));
+  c.append(el('p','fine','Deposit USDC to your YEET deposit address, or pay by card.'));
  }
  return c;
 }
@@ -1473,7 +1475,7 @@ function renderHome(h){
  if(fund)c.append(fundButton(fund));
  const wins=(Array.isArray(h.recent_wins)?h.recent_wins:[]).filter(w=>safeSymbol(w?.symbol)&&typeof w.pct==='number').slice(0,3);
  if(wins.length){const box=mark(el('div','chips'),'wins');for(const w of wins){const x=el('span',`chip ${w.pct>=0?'up':'dn'}`);x.append(cv(w.symbol),document.createTextNode(`${w.symbol} ${w.pct>=0?'+':'−'}${pct(Math.abs(w.pct))}`));box.append(x)}c.append(box)}
- const say=el('p','fine');say.append(document.createTextNode('Type '),el('span','mention','@yeet'),document.createTextNode(' me a win in the chat to start.'));c.append(say,noGuarantee());
+ const say=el('p','fine','You can type anything to ChatGPT at any time.');say.dataset.role='say';c.append(say,noGuarantee());
  // XP, streak, stamps and the daily spin live on the wheel card under the home card.
  const xp=h.xp&&Number.isInteger(h.xp.total)?h.xp:null;
  if(!xp){if(note)c.append(noteLine(note));return c}
@@ -1634,7 +1636,7 @@ function renderUpdate(){
  const [title,body]=ERRORS.APP_OUTDATED;
  const c=card('problem update',title,null);c.dataset.code='APP_OUTDATED';c.dataset.role='app-update';c.setAttribute('role','status');
  c.append(el('p','msg',body));
- const a=el('a','btn yeet md wide run cta');const bl=el('span','bl');bl.append(el('span',null,APP.refresh_label),use('i-arrow','ic'));a.append(bl);
+ const a=el('a','btn yeet md wide run cta');const bl=el('span','bl');bl.append(el('span',null,APP.refresh_label));a.append(bl);
  a.href=APP.manage_url;a.target='_blank';a.rel='noopener noreferrer';a.dataset.role='refresh-link';a.setAttribute('title',APP.refresh_steps);
  a.onclick=async e=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(APP.manage_url)}catch{note='This link couldn’t open here.';render()}};
  // data-role refresh-app: a card that is also from an older build adds no second refresh line under the button.

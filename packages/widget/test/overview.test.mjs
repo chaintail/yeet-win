@@ -23,7 +23,7 @@ for (const bridge of ['apps', 'openai']) {
       assert.equal(card.$('[data-k=xp]').textContent, '1,240');
       assert.equal(card.$('[data-k=streak]').textContent, '4');
       const text = card.text();
-      assert.match(text, /VIP/); assert.match(text, /days/); assert.match(text, /Daily check-in open/); assert.match(text, /WIF \+12%/);
+      assert.match(text, /VIP/); assert.match(text, /days/); assert.match(text, /Daily check-in ready/); assert.match(text, /Your top coin: WIF \+12%/);
       assert.doesNotMatch(text, /wallet|Base|Solana|network|chain|0x[0-9a-f]{4}/i);
       assert.equal(card.$$('button').length, 0, 'no action of its own: the chat offers the next steps');
       assert.equal(card.$('[data-role=signin]'), null, 'no signer named: no sign-in box');

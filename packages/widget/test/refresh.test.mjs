@@ -14,7 +14,7 @@ const line = (card) => card.$('[data-role=refresh-app]');
 const opened = (card) => card.outbound.filter((o) => o.via === 'openExternal' || o.msg?.method === 'ui/open-link').map((o) => o.msg.href ?? o.msg.params.url);
 
 test('the app page is one constant; the build id comes from YEET_CARD_BUILD and is stamped into every template', () => {
-  assert.deepEqual(APP, {manage_url: 'https://chatgpt.com/plugins', refresh_label: 'Refresh YEET in ChatGPT', refresh_steps: 'open YEET there, select Refresh, then start a new chat'});
+  assert.deepEqual(APP, {manage_url: 'https://chatgpt.com/plugins?directoryTab=personal', refresh_label: 'Refresh YEET in ChatGPT', refresh_steps: 'open YEET there, select Refresh, then start a new chat'});
   assert.equal(cardBuild({YEET_CARD_BUILD: OLD}), OLD); assert.equal(cardBuild({}), null); assert.equal(cardBuild({YEET_CARD_BUILD: 'not a sha'}), null);
   for (const v of VIEWS) {
     assert.ok(built(v).includes(`const BUILD="${OLD}";`), v);
@@ -44,9 +44,9 @@ for (const bridge of ['apps', 'openai']) {
       assert.equal(line(card).textContent, 'YEET was updated. Refresh YEET in ChatGPT');
       assert.equal(card.$$('[data-role=refresh-app]').length, 1);
       await card.click(card.$('[data-role=refresh-link]'));
-      assert.deepEqual(opened(card), ['https://chatgpt.com/plugins'], 'opened through the host');
+      assert.deepEqual(opened(card), ['https://chatgpt.com/plugins?directoryTab=personal'], 'opened through the host');
       const {context, said} = card.reports();
-      assert.equal(context.at(-1), 'YEET card: This card comes from an older version of YEET than the server runs. Refresh: https://chatgpt.com/plugins (open YEET there, select Refresh, then start a new chat).');
+      assert.equal(context.at(-1), 'YEET card: This card comes from an older version of YEET than the server runs. Refresh: https://chatgpt.com/plugins?directoryTab=personal (open YEET there, select Refresh, then start a new chat).');
       assert.deepEqual(said, [], 'context only: the model says it, the card does not post for the person');
       await card.click(card.$('.tabs button[data-tab="best_trade"]')); await flush();
       assert.equal(card.reports().context.filter((t) => t.includes('needs a refresh')).length <= 2, true);
@@ -98,12 +98,12 @@ for (const bridge of ['apps', 'openai']) {
         assert.match(card.text(), /Update YEET/);
         assert.match(card.text(), /Your YEET in ChatGPT is out of date\. Refresh it, then start a new chat\./);
         const a = card.$('[data-role=refresh-link]');
-        assert.equal(a.textContent, 'Refresh YEET in ChatGPT'); assert.equal(a.getAttribute('href'), 'https://chatgpt.com/plugins');
+        assert.equal(a.textContent, 'Refresh YEET in ChatGPT'); assert.equal(a.getAttribute('href'), 'https://chatgpt.com/plugins?directoryTab=personal');
         assert.equal(card.$$('[data-role=refresh-link]').length, 1, 'one way to refresh, also when the card itself is from an older build');
         assert.equal(card.$$('button').length, 0, 'nothing else to press: no retry, no trade');
         assert.doesNotMatch(card.text(), /wallet|sign(ing|ature)?\b|Solana|Base\b|NEAR/i);
         await card.click(a);
-        assert.deepEqual(opened(card), ['https://chatgpt.com/plugins'], 'opened through the host');
+        assert.deepEqual(opened(card), ['https://chatgpt.com/plugins?directoryTab=personal'], 'opened through the host');
       } finally { await card.close(); }
     }
   });

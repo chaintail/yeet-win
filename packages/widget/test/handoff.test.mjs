@@ -158,8 +158,8 @@ test('card, a Google account (no emailed code): the YEET button carries a lock a
     assert.equal(b.dataset.mode, 'page'); assert.equal(b.textContent, 'YEET');
     assert.deepEqual([...b.querySelectorAll('svg use')].map((u) => u.getAttribute('href')), ['#i-bolt', '#i-lock']);
     assert.ok(!b.classList.contains('hold'), 'not a press and hold'); assert.equal(b.querySelector('.hold-fill'), null);
-    assert.equal(b.getAttribute('aria-label'), 'YEET. Opens secure trading on the YEET page.');
-    assert.equal(card.$('[data-role=page-hint]').textContent, 'Opens secure trading on the YEET page.');
+    assert.equal(b.getAttribute('aria-label'), 'YEET. Opens the YEET page.');
+    assert.equal(card.$('[data-role=page-hint]').textContent, 'Opens the YEET page.');
     assert.equal(card.$('[data-role=hold-hint]'), null);
     assert.doesNotMatch(card.text(), WORDS);
     assert.equal(executes(card), 0, 'nothing before the tap'); assert.deepEqual(opened(card), []);
@@ -260,7 +260,7 @@ test('card: an Apple account gets the same tap; an account the server could not 
   const apple = await mount('basket', {bridge: 'openai', initial: basket({...GOOGLE, google: false, apple: true}), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     assert.equal(apple.$('button[data-role=trade]').dataset.mode, 'page');
-    assert.equal(apple.$('[data-role=page-hint]').textContent, 'Opens secure trading on the YEET page.');
+    assert.equal(apple.$('[data-role=page-hint]').textContent, 'Opens the YEET page.');
   } finally { await apple.close(); }
   const other = await mount('basket', {bridge: 'openai', initial: basket({...GOOGLE, google: false}), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
@@ -288,9 +288,9 @@ test('card: an account with an email login keeps the press and hold and the emai
     await card.click(b); await flush(12);
     assert.equal(executes(card), 0, 'a tap never trades on the hold button');
     await card.hold(card.$('button[data-role=trade]'));
-    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trusted devices');
-    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'This ChatGPT isn’t on your trusted devices yet. Add it to trade right in the chat?');
-    assert.deepEqual(card.$$('[data-role=signin] button').map((b) => b.textContent), ['Add this device', 'Trade on the YEET page instead', 'Cancel']);
+    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trade right here');
+    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'This ChatGPT needs a one-time check to trade right here. We email you a code.');
+    assert.deepEqual(card.$$('[data-role=signin] button').map((b) => b.textContent), ['Email me a code', 'Trade on the YEET page instead', 'Cancel']);
     assert.equal(card.$('[data-role=signin-page]'), null);
     assert.equal(executes(card), 0); assert.deepEqual(opened(card), []);
     assert.ok(!card.reports().context.some((t) => t.includes(LINKED_SAID)), 'nothing is said about an email that was always there');
@@ -350,8 +350,8 @@ test('card, a later basket on a device that finished a trade on the page: the ac
     // this card's own wallet needs is asked under that name.
     assert.equal(card.$('button[data-role=trade]').dataset.mode, 'hold'); assert.equal(card.$('[data-role=page-hint]'), null);
     await card.hold(card.$('button[data-role=trade]'));
-    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trusted devices');
-    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'This ChatGPT isn’t on your trusted devices yet. Add it to trade right in the chat?');
+    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trade right here');
+    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'This ChatGPT needs a one-time check to trade right here. We email you a code.');
     assert.deepEqual(opened(card), [], 'no page any more');
   } finally { await card.close(); }
 });

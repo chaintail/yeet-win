@@ -83,17 +83,17 @@ for (const bridge of ['apps', 'openai']) {
       await card.hold(card.$('button[data-role=trade]')); await flush();
       const box = card.$('[data-role=signin]');
       assert.ok(box, 'the step is in the trade card');
-      assert.equal(box.querySelector('strong').textContent, 'Trusted devices');
-      assert.equal(box.querySelector('[data-k=unlock-lead]').textContent, 'This ChatGPT isn’t on your trusted devices yet. Add it to trade right in the chat?');
+      assert.equal(box.querySelector('strong').textContent, 'Trade right here');
+      assert.equal(box.querySelector('[data-k=unlock-lead]').textContent, 'This ChatGPT needs a one-time check to trade right here. We email you a code.');
       assert.equal(box.querySelectorAll('input').length, 0); assert.doesNotMatch(box.textContent, /sign|log in|wallet|unlock/i);
-      assert.equal(card.$('[data-role=signin-send]').textContent, 'Add this device');
+      assert.equal(card.$('[data-role=signin-send]').textContent, 'Email me a code');
       assert.deepEqual(card.$$('.signin .acts-row button').map((b) => b.textContent), ['Trade on the YEET page instead', 'Cancel']);
       assert.equal(card.calls.filter((c) => c.name === 'execute_trade').length, 0, 'no trade before the step');
       await card.click(card.$('[data-role=signin-send]'));
       assert.deepEqual(signer.log, [['sendCode', 'player@yeet.example']]);
       assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'Enter the code we emailed to p•••@y•••.example.');
       {const f = card.$('[data-role=signin-code]'); assert.equal(card.$(`label[for=${f.id}]`).textContent, '6-digit code'); assert.equal(f.getAttribute('autocomplete'), 'one-time-code'); assert.equal(f.getAttribute('inputmode'), 'numeric');}
-      assert.equal(card.$('[data-role=signin-go]').textContent, 'Trust this device');
+      assert.equal(card.$('[data-role=signin-go]').textContent, 'Confirm');
       assert.deepEqual(card.$$('.signin .acts-row button').map((b) => b.textContent), ['Send again', 'Trade on the YEET page instead', 'Cancel']);
       assert.doesNotMatch(card.$('[data-role=signin]').textContent, /sign|wallet|unlock/i);
       type(card, '[data-role=signin-code]', '000000'); await card.click(card.$('[data-role=signin-go]'));
@@ -129,7 +129,7 @@ test('the host names the device when it can: this phone, this computer; otherwis
     try {
       if (type_) card.win.openai.userAgent = {device: {type: type_}};
       await card.hold(card.$('button[data-role=trade]')); await flush();
-      assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, `${words} isn’t on your trusted devices yet. Add it to trade right in the chat?`);
+      assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, `${words} needs a one-time check to trade right here. We email you a code.`);
     } finally { await card.close(); }
   }
 });

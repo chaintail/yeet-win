@@ -36,7 +36,7 @@ for (const bridge of ['apps', 'openai']) {
     const card = await mount('fund', {bridge, initial: fund('3.2'), tools: {yeet_fund: () => fund('3.2')}});
     try {
       assert.equal(card.$('[data-k=usdc]').textContent, '$3.20');
-      assert.deepEqual(card.$$('.fund-pick .btn').map((b) => b.textContent), ['Send USDC', 'Pay by card']);
+      assert.deepEqual(card.$$('.fund-pick .btn').map((b) => b.textContent), ['Deposit USDC', 'Pay by card']);
       assert.ok(!card.$('#root').innerHTML.includes(SOL.slice(0, 8)), 'no part of an address before the person asks for it');
       assert.doesNotMatch(card.text(), /Base|Solana|0x[0-9a-f]{4}|network/i); assert.doesNotMatch(card.text(), NEVER);
       assert.deepEqual(card.pendingDelays().filter((ms) => ms === 10000), []);
@@ -370,5 +370,5 @@ test('the ways the server names are the only ones shown: one way opens directly,
   // Both named, or none named: the two choices as before.
   const both = fixture('fund').result; both.structuredContent.methods = ['card', 'crypto'];
   card = await mount('fund', {bridge: 'openai', initial: both});
-  try { assert.deepEqual(card.$$('.fund-pick .btn').map((b) => b.textContent), ['Send USDC', 'Pay by card']); } finally { await card.close(); }
+  try { assert.deepEqual(card.$$('.fund-pick .btn').map((b) => b.textContent), ['Deposit USDC', 'Pay by card']); } finally { await card.close(); }
 });

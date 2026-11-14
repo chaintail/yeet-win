@@ -235,7 +235,7 @@ html[data-theme=light]{background:#fff}
 .lb .mv{font:700 11px var(--mono);color:var(--mint);margin-left:6px}
 .fine{margin:12px 2px 0;font-size:12.5px;color:var(--yc-mute);display:flex;gap:6px;align-items:center}
 .fine svg{width:14px;height:14px}
-.fine.no-guarantee{font-size:11px;margin-top:8px;opacity:.85}
+.fine.no-guarantee{font-size:11px;margin-top:8px;opacity:.85;justify-content:flex-end;text-align:right}
 .ok-line{display:flex;align-items:center;gap:8px;margin-top:10px;font:700 14px var(--mono);color:var(--mint)}
 .ok-line svg{width:16px;height:16px}
 
@@ -374,7 +374,12 @@ h1{margin:0}
 .ov dt{font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute)}
 .ov dd{margin:4px 0 0;font:800 19px/1.15 var(--mono);letter-spacing:-.02em;display:flex;flex-direction:column;gap:2px;overflow:hidden}
 .ov dd small{font:600 11.5px var(--mono);color:var(--yc-mute);letter-spacing:0}
-.yc.overview .chips:last-child,.yc.overview .ov:last-child{margin-bottom:0}/*#end*/
+.yc.overview .chips:last-child,.yc.overview .ov:last-child{margin-bottom:0}
+/* The check-in pill while today's spin is still there: a soft shine crosses it about every 5 s. */
+.chip.shine{position:relative;overflow:hidden;color:var(--yc-fg)}
+.chip.shine::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.38) 50%,transparent 70%);transform:translate3d(-120%,0,0);animation:pillShine 5s 1.6s ease-in-out infinite}
+@keyframes pillShine{0%{transform:translate3d(-120%,0,0)}24%,100%{transform:translate3d(120%,0,0)}}
+@media (prefers-reduced-motion:reduce){.chip.shine::after{animation:none;opacity:0}}/*#end*/
 .btn.hold{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .btn .hold-fill{position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.6);mix-blend-mode:overlay;transform-origin:0 50%;transform:scaleX(0);z-index:2;pointer-events:none;transition:transform .2s ease-out}
 .btn.holding .hold-fill{transform:scaleX(1);transition:transform var(--hold,800ms) linear}
@@ -419,7 +424,7 @@ h1{margin:0}
 .yc.coin .acts-row{margin-top:12px}
 .coin-foot{justify-content:center}
 /*#end*/
-/*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}
+/*#if fund*/.bal-l{margin:0 0 6px}.fund-h{margin:0 0 10px;font:800 17px var(--disp)}.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}
 /* Add funds: the two choices, then the deposit address (QR, the address in full, Copy, the one network line). */
 .fund-pick{display:grid;gap:10px}.fund-pick.in .btn{animation:popin .5s var(--spring,ease-out) both}.fund-pick.in .btn+.btn{animation-delay:.09s}
 .yc.fund .tabs{margin-bottom:10px}

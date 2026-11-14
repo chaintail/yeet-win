@@ -95,7 +95,7 @@ describe("createYeetClient against a local stub server", () => {
     expect(limit).toMatchObject({ code: "LIMIT_EXCEEDED", retryable: false, documented: true, tool: "yeet_propose" });
     const outdated = await client().callTool("yeet_overview", { app_version: TOOLS_VERSION }).catch((e: unknown) => e);
     expect(outdated).toMatchObject({ code: "APP_OUTDATED", failureMeta: { error: "APP_OUTDATED" } });
-    expect((outdated as YeetToolError).failure.app_refresh?.url).toBe("https://chatgpt.com/plugins");
+    expect((outdated as YeetToolError).failure.app_refresh?.url).toBe("https://chatgpt.com/plugins?directoryTab=personal");
   });
 
   it("callTool: a result that drifted from the contract is a validation error naming each field", async () => {
