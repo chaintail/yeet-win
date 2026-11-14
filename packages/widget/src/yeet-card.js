@@ -19,7 +19,8 @@ const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer',BUILD_KEY='yeet/build'
 const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,MAX_PARTS=99,AMOUNT_MAX=25,MORE_USDC='5';
 const FINAL=new Set(['success','partial','refunded','failed']);
 // Refusals whose message is the server's own sentence: the tier's numbers, or the USDC the person can trade with.
-const OWN_MESSAGE=new Set(['LIMIT_EXCEEDED','BALANCE_LOW']);
+// AMOUNT_TOO_SMALL: a sale under the sell minimum comes with the server's own sentence (the coin, the limit, what works).
+const OWN_MESSAGE=new Set(['LIMIT_EXCEEDED','BALANCE_LOW','AMOUNT_TOO_SMALL']);
 const SYMBOL=/^[A-Z0-9]{2,12}$/,DECIMAL=/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;
 const PROPOSAL_ID=/^p_[a-z0-9]{20}$/,TRADE_ID=/^t_[a-z0-9]{20}$/,CODE=/^[A-Za-z0-9_-]{43}$/;
 const EVM_TX=/^0x[0-9a-fA-F]{64}$/,SOL_TX=/^[1-9A-HJ-NP-Za-km-z]{43,90}$/;

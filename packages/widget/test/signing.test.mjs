@@ -351,6 +351,17 @@ test('card: LIMIT_EXCEEDED shows the server sentence with the tier and the numbe
   } finally { await card.close(); }
 });
 
+test('card: a sale that is too small shows the server sentence, never the buy wording; a buy keeps the catalogue sentence', async () => {
+  const sell = 'That much WIF is too small to sell right now: a sale has to bring in at least 0.5 USDC per coin. Sell 100% of it, or add to the position first.';
+  const refused = (message) => ({isError: true, content: [{type: 'text', text: JSON.stringify({error: 'AMOUNT_TOO_SMALL', message, retryable: false})}], _meta: {'yeet/failure': {error: 'AMOUNT_TOO_SMALL', message}}});
+  for (const bridge of ['apps', 'openai']) {
+    const card = await mount('basket', {bridge, initial: refused(sell)});
+    try { assert.equal(card.$('.msg').textContent, sell, bridge); assert.doesNotMatch(card.text(), /3 USDC|more parts/); } finally { await card.close(); }
+  }
+  const buy = await mount('basket', {bridge: 'apps', initial: fixture('error-AMOUNT_TOO_SMALL').result});
+  try { assert.equal(buy.$('.msg').textContent, contract['x-yeet-errors'].AMOUNT_TOO_SMALL.message); } finally { await buy.close(); }
+});
+
 // ---- One Solana transaction for the whole basket (sign_request.legs) -------------------------------------------
 const FIVE = ['WIF', 'MELANIA', 'TRUMP', 'SPX', 'NEARKAT'];
 const ALL = [0, 1, 2, 3, 4];
