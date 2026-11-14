@@ -108,9 +108,9 @@ ${s.body.map(b => `    ${block(b)}`).join('\n')}
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
 <link rel="alternate" type="text/markdown" href="/agents.md">
-<link rel="stylesheet" href="/tokens.css?v=15">
-<link rel="stylesheet" href="/ui.css?v=15">
-<link rel="stylesheet" href="/pages.css?v=15">
+<link rel="stylesheet" href="/tokens.css?v=16">
+<link rel="stylesheet" href="/ui.css?v=16">
+<link rel="stylesheet" href="/pages.css?v=16">
 <link rel="stylesheet" href="/agents.css?v=1">
 <script>document.documentElement.className = "js";</script>
 </head>
@@ -153,8 +153,8 @@ ${cards}
 </footer>
 </div>
 
-<script src="/type-data.js?v=15"></script>
-<script src="/ui.js?v=15"></script>
+<script src="/type-data.js?v=16"></script>
+<script src="/ui.js?v=16"></script>
 <script>
 (function () {
   var UI = window.YeetUI;

@@ -3,8 +3,12 @@
 //
 //   node examples/agent-mcp/agent.mjs                       dry mode: key, sign-in, budget link, a quote; signs nothing
 //   node examples/agent-mcp/agent.mjs --live --buy WIF --usdc 3
+//   node examples/agent-mcp/agent.mjs --account owner          the person's own YEET wallet signs (examples/agent-access)
 //
-// The agent keeps its own ed25519 key in --home (default ~/.yeet-agent, file mode 0600). YEET never sees it.
+// --account agent (the default): the agent keeps its own ed25519 key in --home (default ~/.yeet-agent, file mode 0600)
+// and trades from the budget the person sent it. YEET never sees that key.
+// --account owner: the agent trades in the person's own account; the signature comes from their YEET wallet through
+// examples/agent-access (run its login once). This script keeps no key of its own then.
 // Sign-in is the standard MCP OAuth flow with a loopback redirect: the script prints the sign-in link, the person
 // signs in in the browser, and the code comes back to 127.0.0.1 on this machine.
 import {createServer} from 'node:http';
@@ -33,6 +37,42 @@ export function loadKey(file) {
 
 /** The base64 ed25519 signature over the exact UTF-8 bytes of `message`. */
 export const signMessage = (key, message) => sign(null, Buffer.from(message, 'utf8'), key.privateKey).toString('base64');
+
+// ---------- the person's own wallet (--account owner) ----------
+
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+/** A Solana address (base58 of the 32-byte ed25519 public key) as 64 hex characters: its NEAR Intents ledger account. */
+export function solanaLedgerAccount(address) {
+  let n = 0n;
+  for (const ch of String(address)) {
+    const d = B58.indexOf(ch);
+    if (d < 0) throw new Error(`${address} is not a base58 address`);
+    n = n * 58n + BigInt(d);
+  }
+  const hex = n.toString(16).padStart(64, '0');
+  if (hex.length !== 64) throw new Error(`${address} is not a 32-byte key`);
+  return hex;
+}
+
+/**
+ * The person's own Solana wallet through examples/agent-access: {account, address, sign(message)}. `session` is an
+ * agent-access session (openSession); without one it opens a session from the stored login (YEET_PRIVY_APP_ID).
+ */
+export async function ownerSigner({session, walletId, env = process.env} = {}) {
+  if (!session) {
+    if (!env.YEET_PRIVY_APP_ID) throw new Error('--account owner needs YEET_PRIVY_APP_ID and a login: node examples/agent-access/src/cli.mjs login');
+    const {openSession} = await import('../agent-access/src/agent.mjs');
+    session = await openSession({appId: env.YEET_PRIVY_APP_ID, ...(env.YEET_PRIVY_AUTH_URL ? {base: env.YEET_PRIVY_AUTH_URL} : {})});
+  }
+  const solana = (await session.wallets()).filter(w => w.chain_type === 'solana');
+  const w = walletId ? solana.find(x => x.id === walletId) : solana.length === 1 ? solana[0] : null;
+  if (!w) throw new Error(walletId ? `No Solana wallet ${walletId}.` : solana.length ? 'More than one Solana wallet: pass --wallet <id>.' : 'No Solana wallet on this login.');
+  return {
+    address: w.address, account: solanaLedgerAccount(w.address),
+    // Solana signMessage over the exact UTF-8 bytes of `message`; the signature comes back as base64.
+    async sign(message) { return (await session.signMessage(Buffer.from(message, 'utf8').toString('base64'), w.id)).signature; },
+  };
+}
 
 // ---------- sign-in (MCP OAuth, loopback redirect) ----------
 
@@ -129,9 +169,11 @@ const min = (...xs) => xs.reduce((a, b) => (b < a ? b : a));
  */
 export async function run(o) {
   const log = o.log ?? console.log, wait = o.wait ?? (ms => new Promise(r => setTimeout(r, ms)));
+  const owner = o.account === 'owner';
   mkdirSync(o.home, {recursive: true, mode: 0o700});
-  const key = loadKey(join(o.home, 'key.json'));
-  log(`Agent key: ed25519 ${key.publicKeyHex}\nLedger account: ${key.ledgerAccount}`);
+  const key = owner ? null : loadKey(join(o.home, 'key.json'));
+  if (key) log(`Agent key: ed25519 ${key.publicKeyHex}\nLedger account: ${key.ledgerAccount}`);
+  else log('Account: owner (the person\'s own YEET wallet signs through examples/agent-access)');
 
   const tokenFile = join(o.home, 'token');
   let token = o.token ?? (existsSync(tokenFile) ? readFileSync(tokenFile, 'utf8').trim() : null);
@@ -145,6 +187,7 @@ export async function run(o) {
     mcp = mcpClient(o.endpoint, token); ov = await mcp.call('agent_overview');
   }
 
+  if (owner) return runOwner(o, mcp, ov, {log, wait});
   if (ov.state === 'not_registered' || (ov.state === 'awaiting_budget' && !ov.budget_url)) {
     const r = await mcp.call('agent_register_key', {public_key: key.publicKeyHex, budget_usdc: o.budget});
     log(`\nBudget link for the person (open for 24 h):\n  ${r.budget_url}\nThey sign in to YEET there and approve ${r.budget_usdc} USDC to this agent. Run the agent again after that.`);
@@ -178,9 +221,37 @@ export async function run(o) {
   return {state: 'active', traded: true, trade_id: x.trade_id, status: st.status};
 }
 
+/**
+ * --account owner: one buy in the person's own account. Dry mode quotes only and never opens the wallet; --live
+ * prepares with account owner, checks the message names the person's own ledger account, has their wallet sign it
+ * and submits the signature. The agent route's limits cap the amount; the person's balance is checked by YEET.
+ */
+async function runOwner(o, mcp, ov, {log, wait}) {
+  const l = ov.limits ?? {};
+  const amount = min(raw(o.usdc), raw(l.max_trade_usdc ?? o.usdc), raw(l.left_today_usdc ?? o.usdc));
+  if (l.coins && !l.coins.includes(o.coin)) throw new Error(`${o.coin} is not on the agent list: ${l.coins.join(', ')}`);
+  if (amount <= 0n) { log('\nNothing to spend within the limits: today\'s limit is used up.'); return {account: 'owner', traded: false}; }
+
+  const q = await mcp.call('agent_quote', {side: 'buy', coins: [o.coin], amount_usdc: text(amount), account: 'owner'});
+  if (raw(q.amount_usdc ?? text(amount)) > amount) throw new Error('The quote spends more than the agent asked for.');
+  log(`\nQuote ${q.quote_id} (your own account): ${q.amount_usdc ?? text(amount)} USDC into ${o.coin}` + (q.legs?.[0] ? `, at least ${q.legs[0].min_out} ${q.legs[0].symbol}` : ''));
+  if (!o.live) { log('Dry mode: nothing prepared, nothing signed, the wallet not opened. Add --live to trade.'); return {account: 'owner', traded: false, quote_id: q.quote_id}; }
+
+  const signer = o.ownerSigner ?? await ownerSigner({walletId: o.wallet});
+  log(`Signing wallet: ${signer.address} (ledger account ${signer.account})`);
+  const x = await mcp.call('agent_prepare_trade', {quote_id: q.quote_id, account: 'owner'});
+  if (!x.request?.message) throw new Error(`Nothing to sign: ${x.status}`);
+  if (x.request.signer_id !== signer.account) throw new Error('The message is not for your own ledger account. Not signing it.');
+  const s = await mcp.call('agent_submit_signature', {request_id: x.request.request_id, signature: await signer.sign(x.request.message)});
+  let st = s.trade ?? s;
+  for (let i = 0; i < (o.polls ?? 40) && !['success', 'failed'].includes(st.status); i++) { await wait(3000); st = await mcp.call('agent_trade_status', {trade_id: x.trade_id}); }
+  log(`Trade ${x.trade_id}: ${st.status}` + (st.received?.length ? `, received ${st.received.map(r => `${r.amount ?? r.amount_out ?? ''} ${r.symbol}`.trim()).join(', ')}` : ''));
+  return {account: 'owner', traded: true, trade_id: x.trade_id, status: st.status};
+}
+
 function args(argv) {
   const o = {endpoint: process.env.YEET_AGENT_ENDPOINT ?? DEFAULT_ENDPOINT, home: process.env.YEET_AGENT_HOME ?? join(homedir(), '.yeet-agent'),
-    token: process.env.YEET_AGENT_TOKEN || undefined, budget: '20', coin: 'WIF', usdc: '3', live: false};
+    token: process.env.YEET_AGENT_TOKEN || undefined, budget: '20', coin: 'WIF', usdc: '3', live: false, account: 'agent'};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--live') o.live = true;
@@ -189,12 +260,17 @@ function args(argv) {
     else if (a === '--budget') o.budget = v();
     else if (a === '--buy') o.coin = v().replace(/^\$/, '').toUpperCase();
     else if (a === '--usdc') o.usdc = v();
-    else if (a === '--help' || a === '-h') { console.log('usage: agent.mjs [--live] [--buy WIF] [--usdc 3] [--budget 20] [--endpoint URL] [--home DIR]'); process.exit(0); }
+    else if (a === '--account') o.account = v();
+    else if (a === '--wallet') o.wallet = v();
+    else if (a === '--help' || a === '-h') { console.log('usage: agent.mjs [--account agent|owner] [--live] [--buy WIF] [--usdc 3] [--budget 20] [--wallet ID] [--endpoint URL] [--home DIR]'); process.exit(0); }
     else throw new Error(`unknown option ${a}`);
   }
+  if (!['agent', 'owner'].includes(o.account)) throw new Error('--account is agent (the default) or owner');
   for (const k of ['budget', 'usdc']) if (!/^\d{1,7}(\.\d{1,6})?$/.test(o[k])) throw new Error(`--${k} is a USDC amount like 3 or 2.5`);
   return o;
 }
+
+export {args as parseArgs};
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   run(args(process.argv.slice(2))).catch(e => { console.error(`${e.code ? `${e.code}: ` : ''}${e.message}`); process.exit(1); });

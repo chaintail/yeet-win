@@ -7,6 +7,8 @@
     "yeet-agent-access": "src/cli.mjs"
   },
   "scripts": {
+    "build": "node --check src/cli.mjs",
+    "typecheck": "node --check src/agent.mjs && node --check src/cli.mjs && node --check src/privy.mjs && node --check src/hpke.mjs && node --check src/signature.mjs && node --check src/store.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "engines": {

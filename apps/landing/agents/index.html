@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI agent docs · YEET</title>
-<meta name="description" content="An MCP endpoint for coding agents: Claude Code, Codex or any MCP client. The agent trades meme coins with its own key, from a budget the person gives it. The person approves the budget once. The agent cannot spend more.">
+<meta name="description" content="An MCP endpoint for coding agents: Claude Code, Codex or any MCP client. There are two ways to trade. The first: the person approves the agent once in the browser, and the agent signs with the person's own YEET wallet, so ChatGPT and the agent share one wallet and one portfolio. The second: the agent trades with its own key, from a budget the person sends it.">
 <meta name="theme-color" content="#06071C">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
@@ -15,9 +15,9 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
 <link rel="alternate" type="text/markdown" href="/agents.md">
-<link rel="stylesheet" href="/tokens.css?v=15">
-<link rel="stylesheet" href="/ui.css?v=15">
-<link rel="stylesheet" href="/pages.css?v=15">
+<link rel="stylesheet" href="/tokens.css?v=16">
+<link rel="stylesheet" href="/ui.css?v=16">
+<link rel="stylesheet" href="/pages.css?v=16">
 <link rel="stylesheet" href="/agents.css?v=1">
 <script>document.documentElement.className = "js";</script>
 </head>
@@ -38,7 +38,7 @@
 
 <main class="doc">
   <h1 data-type>YEET for <em>agents.</em></h1>
-  <p class="lede">An MCP endpoint for coding agents: Claude Code, Codex or any MCP client. The agent trades meme coins with its own key, from a budget the person gives it. The person approves the budget once. The agent cannot spend more.</p>
+  <p class="lede">An MCP endpoint for coding agents: Claude Code, Codex or any MCP client. There are two ways to trade. The first: the person approves the agent once in the browser, and the agent signs with the person's own YEET wallet, so ChatGPT and the agent share one wallet and one portfolio. The second: the agent trades with its own key, from a budget the person sends it.</p>
 
   <div class="md-link">
     <button class="btn act" type="button" data-press data-copy-text="https://yeet.win/agents.md">Copy markdown link</button>
@@ -47,32 +47,24 @@
   <p class="copied sr" role="status" aria-live="polite"></p>
 
   <nav class="toc" aria-label="On this page">
-    <a href="#what-it-is">What it is</a>
     <a href="#connect">Connect</a>
-    <a href="#your-key">Your key</a>
-    <a href="#the-budget">The budget</a>
-    <a href="#trading">Trading</a>
+    <a href="#way-1-the-same-wallet">Way 1: the same wallet</a>
+    <a href="#way-2-its-own-key-and-a-budget">Way 2: its own key and a budget</a>
     <a href="#tools">Tools</a>
     <a href="#limits">Limits</a>
     <a href="#errors">Errors</a>
-    <a href="#what-an-agent-cannot-do">What an agent cannot do</a>
-    <a href="#example">Example</a>
   </nav>
 
-  <section class="card edge rise" id="what-it-is">
-    <h2 data-type>What it is</h2>
+  <section class="card edge rise" id="connect">
+    <h2 data-type>Connect</h2>
     <ul>
       <li><strong>Endpoint:</strong> <code>https://mcp.yeet.win</code>, MCP over Streamable HTTP.</li>
       <li><strong>Sign-in:</strong> standard MCP OAuth. The person signs in with their YEET account in the browser, once per connection.</li>
       <li><strong>Results:</strong> plain JSON in every tool result. There are no cards and no widgets.</li>
-      <li><strong>Settlement:</strong> every trade is a NEAR Intents message for the agent's own account in the NEAR Intents ledger (<code>intents.near</code>). It settles in one ledger call, or nothing moves.</li>
+      <li><strong>Settlement:</strong> every trade is a NEAR Intents message in the NEAR Intents ledger (<code>intents.near</code>). It settles in one ledger call, or nothing moves.</li>
       <li><strong>Fees:</strong> YEET charges no fee. The ledger's own cost is in the quote.</li>
     </ul>
     <p>The ChatGPT app keeps its own endpoint. A ChatGPT connection cannot call the agent tools, and an agent connection cannot call the ChatGPT tools.</p>
-  </section>
-
-  <section class="card edge rise" id="connect" style="--ed:-3s">
-    <h2 data-type>Connect</h2>
     <p>Claude Code:</p>
     <div class="snip"><pre data-lang="sh"><code>claude mcp add --transport http yeet https://mcp.yeet.win</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
     <p>Then run <code>/mcp</code> inside Claude Code, pick <code>yeet</code> and sign in.</p>
@@ -83,11 +75,49 @@ codex mcp login yeet</code></pre><button class="snip-copy" type="button" data-co
     <div class="snip"><pre data-lang="toml"><code>[mcp_servers.yeet]
 url = &quot;https://mcp.yeet.win&quot;</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
     <p>Any other MCP client works the same way: it registers itself with a loopback redirect (<code>http://127.0.0.1:&lt;port&gt;/...</code> or <code>http://localhost:&lt;port&gt;/...</code>), opens the sign-in page in the browser, and receives the code on its own machine. Agent connections accept loopback redirects only.</p>
-    <p>Start with <code>agent_how_it_works</code>, then <code>agent_overview</code>.</p>
+    <p>Start with <code>agent_how_it_works</code>, then <code>agent_overview</code>. Then pick one of the two ways below. Every trade names its way in <code>account</code>: <code>&quot;owner&quot;</code> for the first, <code>&quot;agent&quot;</code> (the default) for the second.</p>
   </section>
 
-  <section class="card edge rise" id="your-key" style="--ed:-1.5s">
-    <h2 data-type>Your key</h2>
+  <section class="card edge rise" id="way-1-the-same-wallet" style="--ed:-3s">
+    <h2 data-type>Way 1: the same wallet</h2>
+    <p>The agent signs with the person's own YEET wallet, the one they trade with in ChatGPT. ChatGPT and the agent share one wallet and one portfolio. The agent gets no key of its own and no YEET secret. The signature comes from the person's wallet, so YEET's server is not on the signing path: it receives the finished signature only.</p>
+    <p>Approval lets the agent sign anything with your wallet until you revoke it. YEET's trade limits apply to trades sent through this route only.</p>
+    <h3>Approve the agent once</h3>
+    <p>The approval uses Privy's CLI and agent access (YEET wallets are Privy wallets) through <a href="https://github.com/chaintail/yeet-win/tree/main/examples/agent-access"><code>examples/agent-access</code></a>, Node 20 or newer:</p>
+    <div class="snip"><pre data-lang="sh"><code>cd examples/agent-access
+npm ci
+export YEET_PRIVY_APP_ID=&lt;the YEET Privy app id&gt;
+node src/cli.mjs login</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
+    <ol>
+      <li><code>login</code> prints a link to <code>https://chatgpt.yeet.win/agent/approve</code> and a short code.</li>
+      <li>The person opens the link, signs in with their YEET account, checks that the page shows the same code, and presses Approve.</li>
+      <li><code>node src/cli.mjs wallets</code> lists the wallets the agent may use. The Solana wallet signs the trades. Its ledger account is the 64 hex characters of its 32-byte public key.</li>
+    </ol>
+    <p>Only approve a code your own agent printed.</p>
+    <h3>Trading</h3>
+    <ol>
+      <li><code>agent_quote</code> with <code>account: &quot;owner&quot;</code>, <code>side</code>, <code>coins</code> and <code>amount_usdc</code> (buy) or <code>percent</code> (sell). It returns <code>quote_id</code>.</li>
+      <li><code>agent_prepare_trade</code> with <code>quote_id</code> and <code>account: &quot;owner&quot;</code>. It checks the limits and returns <code>request</code>: <code>message</code> (the unsigned NEAR Intents <code>token_diff</code>, standard <code>raw_ed25519</code>), <code>request_id</code>, <code>signer_id</code>, <code>gives</code>, <code>receives</code> and <code>sign_before</code>.</li>
+      <li>The agent checks that <code>signer_id</code> is the ledger account of the person's Solana wallet, then has the wallet sign the exact UTF-8 bytes of <code>message</code>: <code>node src/cli.mjs sign-message &lt;message as base64&gt;</code> prints the signature as base64.</li>
+      <li><code>agent_submit_signature</code> with <code>request_id</code> and that signature.</li>
+      <li><code>agent_trade_status</code> with <code>trade_id</code> until <code>status</code> is <code>success</code> or <code>failed</code>.</li>
+    </ol>
+    <p>From Node, the same signature:</p>
+    <div class="snip"><pre data-lang="js"><code>import {openSession} from './examples/agent-access/src/agent.mjs';
+const wallet = await openSession({appId: process.env.YEET_PRIVY_APP_ID});
+const {signature} = await wallet.signMessage(Buffer.from(request.message, 'utf8').toString('base64'));</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
+    <p><a href="https://github.com/chaintail/yeet-win/tree/main/examples/agent-mcp"><code>examples/agent-mcp</code></a> does all of this with <code>--account owner</code>. It runs in dry mode by default: it quotes, opens no wallet and signs nothing. <code>--live</code> prepares, checks <code>signer_id</code>, signs and submits.</p>
+    <h3>Revoke it</h3>
+    <ul>
+      <li><strong>Everywhere:</strong> open <code>https://chatgpt.yeet.win/agent/approve</code>, sign in, and press <strong>Revoke</strong> next to the agent under <strong>Agents with access</strong>. The agent can still sign for at most 15 minutes with the access it already holds.</li>
+      <li><strong>On this computer:</strong> <code>node src/cli.mjs logout</code> forgets this agent's login here. The approval stays listed on the page until it is revoked there.</li>
+    </ul>
+  </section>
+
+  <section class="card edge rise" id="way-2-its-own-key-and-a-budget" style="--ed:-1.5s">
+    <h2 data-type>Way 2: its own key and a budget</h2>
+    <p>The agent trades with its own ed25519 key, from a budget the person sends it. The person approves the budget once. The agent cannot spend more. This is the default: <code>account: &quot;agent&quot;</code>, or <code>account</code> left out.</p>
+    <h3>Its key</h3>
     <ul>
       <li>The agent generates an ed25519 key pair on its own machine and keeps the private key there. YEET never asks for it and never holds it.</li>
       <li>The agent's account in the NEAR Intents ledger is the implicit account of its public key: the 64 hex characters of the 32 public key bytes. That account is the agent's balance.</li>
@@ -99,10 +129,7 @@ url = &quot;https://mcp.yeet.win&quot;</code></pre><button class="snip-copy" typ
 const {publicKey, privateKey} = generateKeyPairSync('ed25519');
 const raw = publicKey.export({format: 'jwk'}).x;           // base64url, 32 bytes
 const hex = Buffer.from(raw, 'base64url').toString('hex');  // the ledger account and public_key</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
-  </section>
-
-  <section class="card edge rise" id="the-budget" style="--ed:-6.5s">
-    <h2 data-type>The budget</h2>
+    <h3>The budget</h3>
     <ol>
       <li>The agent calls <code>agent_register_key</code> with its public key and a budget in USDC.</li>
       <li>The result carries <code>budget_url</code>. The agent gives that link to the person.</li>
@@ -116,10 +143,7 @@ const hex = Buffer.from(raw, 'base64url').toString('hex');  // the ledger accoun
       <li>What the agent already holds plus the new budget stays within the budget cap. A top-up is a new <code>agent_register_key</code> call with the same key. A new link closes the one before it.</li>
       <li>A budget is paid in Solana USDC from the person's YEET balance.</li>
     </ul>
-  </section>
-
-  <section class="card edge rise" id="trading" style="--ed:-4s">
-    <h2 data-type>Trading</h2>
+    <h3>Trading</h3>
     <ol>
       <li><code>agent_quote</code> with <code>side: &quot;buy&quot;</code>, <code>coins</code> and <code>amount_usdc</code>, or <code>side: &quot;sell&quot;</code>, <code>coins</code> and <code>percent</code>. It returns <code>quote_id</code>.</li>
       <li><code>agent_prepare_trade</code> with <code>quote_id</code>. It checks the limits and returns <code>request</code>: <code>message</code> (the unsigned NEAR Intents <code>token_diff</code>, standard <code>raw_ed25519</code>), <code>request_id</code>, <code>gives</code>, <code>receives</code> and <code>sign_before</code>.</li>
@@ -127,34 +151,41 @@ const hex = Buffer.from(raw, 'base64url').toString('hex');  // the ledger accoun
       <li><code>agent_submit_signature</code> with <code>request_id</code> and the signature (base64, 88 characters, or hex, 128 characters). YEET checks the signature against the key, simulates the message and settles it.</li>
       <li><code>agent_trade_status</code> with <code>trade_id</code> until <code>status</code> is <code>success</code> or <code>failed</code>.</li>
     </ol>
-    <p>Sign before <code>sign_before</code>. After it, prepare again.</p>
     <p>Signing with Node:</p>
     <div class="snip"><pre data-lang="js"><code>import {sign} from 'node:crypto';
 const signature = sign(null, Buffer.from(request.message, 'utf8'), privateKey).toString('base64');</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
     <p>To end, <code>agent_return_budget</code> returns the unsigned transfer of one token of the balance (USDC first) to the owner's YEET ledger account, the only receiver it can name. The agent signs it and sends it with <code>agent_submit_signature</code>. While <code>remaining_tokens</code> is above 0, it calls <code>agent_return_budget</code> again after the transfer settles.</p>
+    <h3>What the agent cannot do on this way</h3>
+    <ul>
+      <li><strong>Touch the person's wallet.</strong> The person's own wallet signs the budget transfer on the YEET page. The agent never sees their key.</li>
+      <li><strong>Spend more than the budget.</strong> The agent's account holds only what the person sent to it.</li>
+      <li><strong>Pay anyone else.</strong> A return names the owner's YEET ledger account as the only receiver. Trades settle inside the agent's own account.</li>
+      <li><strong>Open a budget link for the person.</strong> Only the signed-in owner can approve it.</li>
+    </ul>
+    <p><a href="https://github.com/chaintail/yeet-win/tree/main/examples/agent-mcp"><code>examples/agent-mcp</code></a> is a small Node script that generates a key, signs in, registers the key, prints the budget link, then quotes and trades within its budget. It runs in dry mode by default: it quotes and prints what it would sign, and moves nothing.</p>
   </section>
 
-  <section class="card edge rise" id="tools" style="--ed:-5s">
+  <section class="card edge rise" id="tools" style="--ed:-6.5s">
     <h2 data-type>Tools</h2>
     <div class="tbl"><table>
       <thead><tr><th>Tool</th><th>Parameters</th><th>What it does</th></tr></thead>
       <tbody>
         <tr><td><code>agent_overview</code></td><td>none</td><td>The registered key, the state (<code>not_registered</code>, <code>awaiting_budget</code>, <code>active</code>), the balance, the limits, the next step, and <code>budget_url</code> while one is open.</td></tr>
         <tr><td><code>agent_how_it_works</code></td><td>none</td><td>How keys, the budget, signing and the limits work. Reads no account data.</td></tr>
-        <tr><td><code>agent_register_key</code></td><td><code>public_key</code> (string), <code>budget_usdc</code> (decimal string, e.g. <code>&quot;20&quot;</code>)</td><td>Registers the key for this connection and returns <code>budget_url</code> for the person.</td></tr>
+        <tr><td><code>agent_register_key</code></td><td><code>public_key</code> (string), <code>budget_usdc</code> (decimal string, e.g. <code>&quot;20&quot;</code>)</td><td>Way 2: registers the key for this connection and returns <code>budget_url</code> for the person.</td></tr>
         <tr><td><code>agent_balance</code></td><td>none</td><td>The agent's ledger balance: USDC and the listed coins.</td></tr>
-        <tr><td><code>agent_quote</code></td><td><code>side</code> (<code>buy</code> or <code>sell</code>), <code>coins</code> (1 to 5 symbols), <code>amount_usdc</code> (buy), <code>percent</code> (sell, 1 to 100, default 100)</td><td>A firm quote. A buy splits <code>amount_usdc</code> evenly over the coins. Returns <code>quote_id</code>.</td></tr>
-        <tr><td><code>agent_prepare_trade</code></td><td><code>quote_id</code> (<code>p_</code> id), <code>revision</code> (optional integer)</td><td>Checks the limits and returns the unsigned message and <code>request_id</code>.</td></tr>
+        <tr><td><code>agent_quote</code></td><td><code>side</code> (<code>buy</code> or <code>sell</code>), <code>coins</code> (1 to 5 symbols), <code>amount_usdc</code> (buy), <code>percent</code> (sell, 1 to 100, default 100), <code>account</code> (<code>owner</code> or <code>agent</code>, default <code>agent</code>)</td><td>A firm quote. A buy splits <code>amount_usdc</code> evenly over the coins. Returns <code>quote_id</code>.</td></tr>
+        <tr><td><code>agent_prepare_trade</code></td><td><code>quote_id</code> (<code>p_</code> id), <code>revision</code> (optional integer), <code>account</code> (<code>owner</code> or <code>agent</code>, default <code>agent</code>)</td><td>Checks the limits and returns the unsigned message, the account that signs it (<code>signer_id</code>) and <code>request_id</code>.</td></tr>
         <tr><td><code>agent_submit_signature</code></td><td><code>request_id</code>, <code>signature</code> (base64 or hex)</td><td>Hands over the signature for a trade or a return.</td></tr>
         <tr><td><code>agent_trade_status</code></td><td><code>trade_id</code> (<code>t_</code> id)</td><td>One trade's status and what it received.</td></tr>
         <tr><td><code>agent_positions</code></td><td>none</td><td>USDC, the held coins with their USD value, the last 5 trades and what is left of today's limit.</td></tr>
-        <tr><td><code>agent_return_budget</code></td><td>none</td><td>The unsigned transfer of one token back to the owner's YEET ledger account. <code>remaining_tokens</code> says whether to call it again.</td></tr>
+        <tr><td><code>agent_return_budget</code></td><td>none</td><td>Way 2: the unsigned transfer of one token back to the owner's YEET ledger account. <code>remaining_tokens</code> says whether to call it again.</td></tr>
       </tbody>
     </table></div>
     <p>The input schemas are in <a href="https://github.com/chaintail/yeet-win/blob/main/contracts/yeet-agent-tools.json"><code>contracts/yeet-agent-tools.json</code></a>.</p>
   </section>
 
-  <section class="card edge rise" id="limits" style="--ed:-2s">
+  <section class="card edge rise" id="limits" style="--ed:-4s">
     <h2 data-type>Limits</h2>
     <div class="tbl"><table>
       <thead><tr><th>Limit</th><th>Value</th></tr></thead>
@@ -166,14 +197,16 @@ const signature = sign(null, Buffer.from(request.message, 'utf8'), privateKey).t
       </tbody>
     </table></div>
     <ul>
-      <li>These apply on top of the YEET account's own limits. <code>agent_overview</code> shows the values in force under <code>limits</code>, with <code>spent_today_usdc</code> and <code>left_today_usdc</code>.</li>
+      <li>These apply to trades sent through this endpoint, on top of the YEET account's own limits. On way 1 they do not cover anything else the approved agent signs with the wallet. The budget cap is for way 2 only.</li>
+      <li><code>agent_overview</code> shows the values in force under <code>limits</code>, with <code>spent_today_usdc</code> and <code>left_today_usdc</code>.</li>
       <li>Only the coins in <code>limits.coins</code> can be traded.</li>
-      <li>Sells are not capped and not counted. They turn coins back into USDC inside the agent's own account.</li>
+      <li>Sells are not capped and not counted. They turn coins back into USDC inside the same account.</li>
+      <li>The caps are set on the server and checked at quote and again at prepare. An agent cannot raise them.</li>
       <li>Agent trades earn no XP, do not spin the wheel and do not rank on the leaderboards.</li>
     </ul>
   </section>
 
-  <section class="card edge rise" id="errors" style="--ed:-7s">
+  <section class="card edge rise" id="errors" style="--ed:-5s">
     <h2 data-type>Errors</h2>
     <p>Every refusal is a tool error whose text is JSON:</p>
     <div class="snip"><pre data-lang="json"><code>{&quot;error&quot;: &quot;LIMIT_EXCEEDED&quot;, &quot;message&quot;: &quot;An agent trade is at most 10 USDC.&quot;, &quot;retryable&quot;: false}</code></pre><button class="snip-copy" type="button" data-copy>Copy</button></div>
@@ -188,8 +221,8 @@ const signature = sign(null, Buffer.from(request.message, 'utf8'), privateKey).t
     <h3>Codes</h3>
     <ul>
       <li><code>WRONG_ROUTE</code>: this connection belongs to the other endpoint.</li>
-      <li><code>AGENT_NOT_REGISTERED</code>: call <code>agent_register_key</code> first.</li>
-      <li><code>AGENT_NOT_FUNDED</code>: the budget has not landed yet. The person still has to approve <code>budget_url</code>.</li>
+      <li><code>AGENT_NOT_REGISTERED</code>: way 2: call <code>agent_register_key</code> first.</li>
+      <li><code>AGENT_NOT_FUNDED</code>: way 2: the budget has not landed yet. The person still has to approve <code>budget_url</code>.</li>
       <li><code>AGENT_KEY_INVALID</code>: the public key is not a valid ed25519 key.</li>
       <li><code>AGENT_KEY_TAKEN</code>: the key is linked to another connection.</li>
       <li><code>AGENT_KEY_LINKED</code>: this connection already has an active key. Return the budget first, or connect as a new agent.</li>
@@ -198,31 +231,14 @@ const signature = sign(null, Buffer.from(request.message, 'utf8'), privateKey).t
       <li><code>REQUOTE_REQUIRED</code>: the quote is stale. Quote again.</li>
       <li><code>REQUEST_EXPIRED</code>: <code>sign_before</code> has passed. Prepare again.</li>
       <li><code>REQUEST_CLOSED</code>: the request was already submitted or closed.</li>
-      <li><code>SIGNATURE_INVALID</code>: the signature does not verify against the agent's key.</li>
+      <li><code>SIGNATURE_INVALID</code>: the signature does not verify against the key of <code>signer_id</code>.</li>
       <li><code>NOTHING_TO_RETURN</code>: the balance is empty.</li>
       <li><code>REAUTH_REQUIRED</code>: the connection lacks the permission for that tool. Connect again and approve it.</li>
       <li><code>INVALID_ARGUMENT</code>: a parameter is malformed. The message names it.</li>
       <li><code>TEMPORARILY_UNAVAILABLE</code>: nothing moved. Try again in a minute.</li>
     </ul>
     <p>The YEET account's own checks can refuse too, with the codes in <a href="https://github.com/chaintail/yeet-win/blob/main/contracts/yeet-tools.json"><code>contracts/yeet-tools.json</code></a> (<code>x-yeet-errors</code>).</p>
-  </section>
-
-  <section class="card edge rise" id="what-an-agent-cannot-do" style="--ed:-0.5s">
-    <h2 data-type>What an agent cannot do</h2>
-    <ul>
-      <li><strong>Touch the person's wallet.</strong> The person's own wallet signs the budget transfer on the YEET page. The agent never sees their key, and YEET holds no key of anyone.</li>
-      <li><strong>Spend more than the budget.</strong> The agent's account holds only what the person sent to it.</li>
-      <li><strong>Pay anyone else.</strong> A return names the owner's YEET ledger account as the only receiver. Trades settle inside the agent's own account.</li>
-      <li><strong>Raise its limits.</strong> The caps are set on the server and checked at quote and again at prepare.</li>
-      <li><strong>Open a budget link for the person.</strong> Only the signed-in owner can approve it.</li>
-      <li><strong>Use the ChatGPT tools.</strong> An agent connection gets <code>WRONG_ROUTE</code> there.</li>
-      <li><strong>Trade coins off the list.</strong> Only <code>limits.coins</code>.</li>
-    </ul>
-  </section>
-
-  <section class="card edge rise" id="example" style="--ed:-3.5s">
-    <h2 data-type>Example</h2>
-    <p><a href="https://github.com/chaintail/yeet-win/tree/main/examples/agent-mcp"><code>examples/agent-mcp</code></a> is a small Node script that generates a key, signs in, registers the key, prints the budget link, then quotes and trades within its budget through this endpoint. It runs in dry mode by default: it quotes and prints what it would sign, and moves nothing.</p>
+    <p>On way 1, <code>examples/agent-access</code> exits with code 1 and a sentence when the approval was revoked or has ended (&quot;Run login again&quot;), and with code 2 on wrong usage.</p>
   </section>
 </main>
 
@@ -233,8 +249,8 @@ const signature = sign(null, Buffer.from(request.message, 'utf8'), privateKey).t
 </footer>
 </div>
 
-<script src="/type-data.js?v=15"></script>
-<script src="/ui.js?v=15"></script>
+<script src="/type-data.js?v=16"></script>
+<script src="/ui.js?v=16"></script>
 <script>
 (function () {
   var UI = window.YeetUI;

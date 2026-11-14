@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "YEET agent tool contract",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "x-yeet-endpoint": {
     "url": "https://mcp.yeet.win",
     "transport": "streamable-http",
@@ -64,6 +64,13 @@
         "message",
         "retryable"
       ]
+    },
+    "account": {
+      "enum": [
+        "owner",
+        "agent"
+      ],
+      "description": "Whose YEET ledger account the trade is for. agent (the default when left out): the agent's own account, funded by its budget and signed with its own key. owner: the person's own account, signed with their own YEET wallet after they approved this agent (yeet.win/agents)."
     }
   },
   "tools": {
@@ -158,6 +165,9 @@
             "minimum": 1,
             "maximum": 100,
             "description": "sell: the share of each coin to sell (default 100)."
+          },
+          "account": {
+            "$ref": "#/$defs/account"
           }
         },
         "required": [
@@ -182,6 +192,9 @@
           "revision": {
             "type": "integer",
             "minimum": 1
+          },
+          "account": {
+            "$ref": "#/$defs/account"
           }
         },
         "required": [

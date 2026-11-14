@@ -32,7 +32,12 @@ test('schemas take what the docs show and refuse the rest', () => {
   ok('agent_quote', {side: 'sell', coins: ['WIF'], percent: 50});
   no('agent_quote', {side: 'buy', coins: ['A', 'B', 'C', 'D', 'E', 'F'].map(c => c + c), amount_usdc: '5'});
   no('agent_quote', {side: 'sell', coins: ['WIF'], percent: 101});
+  ok('agent_quote', {side: 'buy', coins: ['WIF'], amount_usdc: '5', account: 'owner'});
+  ok('agent_quote', {side: 'sell', coins: ['WIF'], percent: 50, account: 'agent'});
+  no('agent_quote', {side: 'buy', coins: ['WIF'], amount_usdc: '5', account: 'person'});
   ok('agent_prepare_trade', {quote_id: 'p_' + 'a'.repeat(20)});
+  ok('agent_prepare_trade', {quote_id: 'p_' + 'a'.repeat(20), account: 'owner'});
+  no('agent_prepare_trade', {quote_id: 'p_' + 'a'.repeat(20), account: 'Owner'});
   no('agent_prepare_trade', {quote_id: 't_' + 'a'.repeat(20)});
   ok('agent_submit_signature', {request_id: 't_' + 'a'.repeat(20) + '.' + 'f'.repeat(64), signature: 'A'.repeat(88)});
   ok('agent_trade_status', {trade_id: 't_' + 'a'.repeat(20)});
@@ -61,9 +66,24 @@ test('the agent docs keep to the product voice and name no sign-in internals', (
   const page = readFileSync(PAGE, 'utf8');
   for (const text of [md, page]) {
     assert.doesNotMatch(text, /\b(demo|mock|sample|placeholder|unverified)\b/i);
-    assert.doesNotMatch(text, /introspect|extraTokenClaims|security-policy|yeet_route|confirm code|Privy/i);
+    assert.doesNotMatch(text, /introspect|extraTokenClaims|security-policy|yeet_route|confirm code|refresh token|access token|HPKE|authorization-signature|device_authorization/i);
   }
+  // Way 1 names its risk in these words, once.
+  assert.equal(md.split('Approval lets the agent sign anything with your wallet until you revoke it. YEET\'s trade limits apply to trades sent through this route only.').length, 2);
   assert.ok(page.includes('data-copy-text="https://yeet.win/agents.md"'));
   const home = readFileSync(new URL('../apps/landing/index.html', import.meta.url), 'utf8');
   assert.equal(home.match(/>AI agent docs</g)?.length, 2, 'the home page links the agent docs twice: top right and footer');
+});
+
+test('account: owner or agent on quote and prepare, agent when left out; the docs show both ways in order', () => {
+  assert.deepEqual(agent.$defs.account.enum, ['owner', 'agent']);
+  assert.match(agent.$defs.account.description, /agent \(the default when left out\)/);
+  for (const t of ['agent_quote', 'agent_prepare_trade']) {
+    assert.deepEqual(agent.tools[t].inputSchema.properties.account, {$ref: '#/$defs/account'}, t);
+    assert.ok(!agent.tools[t].inputSchema.required.includes('account'), t);
+  }
+  const h2 = md.split('\n').filter(l => l.startsWith('## ')).map(l => l.slice(3));
+  assert.deepEqual(h2, ['Connect', 'Way 1: the same wallet', 'Way 2: its own key and a budget', 'Tools', 'Limits', 'Errors']);
+  assert.ok(md.includes('https://chatgpt.yeet.win/agent/approve'));
+  assert.ok(md.includes('`account: "owner"`') && md.includes('`account: "agent"`'));
 });

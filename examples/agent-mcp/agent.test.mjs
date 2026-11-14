@@ -4,10 +4,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash, createPublicKey, verify} from 'node:crypto';
-import {mkdtempSync, statSync} from 'node:fs';
+import {existsSync, mkdtempSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {run, loadKey, signMessage} from './agent.mjs';
+import {run, loadKey, signMessage, solanaLedgerAccount, ownerSigner, parseArgs} from './agent.mjs';
+import {login, openSession} from '../agent-access/src/agent.mjs';
+import {fakePrivy} from '../agent-access/test/fake-privy.mjs';
 
 function endpoint() {
   const s = {clients: new Map(), codes: new Map(), token: 'tok_' + Math.random().toString(36).slice(2), key: null, state: 'not_registered',
@@ -55,10 +57,11 @@ function endpoint() {
         return out({state: 'awaiting_budget', agent_account: a.public_key, budget_usdc: a.budget_usdc, budget_url: 'https://as.test/sign?trade_id=a_' + 'a'.repeat(20)});
       case 'agent_quote': if (Number(a.amount_usdc) > 10) return refuse('LIMIT_EXCEEDED', 'An agent trade is at most 10 USDC.');
         return out({quote_id: 'p_' + 'q'.repeat(20), revision: 1, side: 'buy', amount_usdc: a.amount_usdc, legs: [{symbol: a.coins[0], min_out: '12.5'}]});
-      case 'agent_prepare_trade': s.message = JSON.stringify({signer_id: s.key, intents: [{intent: 'token_diff'}], nonce: 'n1'});
-        return out({trade_id: 't_' + 't'.repeat(20), status: 'awaiting_signature', request: {request_id: 't_' + 't'.repeat(20) + '.' + 'f'.repeat(64), standard: 'raw_ed25519', message: s.message, signer_id: s.key}});
+      case 'agent_prepare_trade': s.signer = a.account === 'owner' ? s.ownerAccount : s.key;
+        s.message = JSON.stringify({signer_id: s.signer, intents: [{intent: 'token_diff'}], nonce: 'n1'});
+        return out({trade_id: 't_' + 't'.repeat(20), status: 'awaiting_signature', request: {request_id: 't_' + 't'.repeat(20) + '.' + 'f'.repeat(64), standard: 'raw_ed25519', message: s.message, signer_id: s.signer}});
       case 'agent_submit_signature': {
-        const pub = createPublicKey({key: {kty: 'OKP', crv: 'Ed25519', x: Buffer.from(s.key, 'hex').toString('base64url')}, format: 'jwk'});
+        const pub = createPublicKey({key: {kty: 'OKP', crv: 'Ed25519', x: Buffer.from(s.signer, 'hex').toString('base64url')}, format: 'jwk'});
         if (!verify(null, Buffer.from(s.message, 'utf8'), pub, Buffer.from(a.signature, 'base64'))) return refuse('SIGNATURE_INVALID', 'Bad signature.');
         return out({request_id: a.request_id, kind: 'trade', trade_id: 't_' + 't'.repeat(20), status: 'pending'});
       }
@@ -135,5 +138,74 @@ test('a coin off the agent list is refused before any quote', async () => {
     s.state = 'active'; s.usdc = '20'; s.calls.length = 0;
     await assert.rejects(run({endpoint: url, home, budget: '20', coin: 'PEPE', usdc: '3', live: true, openUrl: assert.fail, log: quiet}), /not on the agent list/);
     assert.deepEqual(s.calls.map(c => c[0]), ['agent_overview']);
+  } finally { server.close(); }
+});
+
+// ---------- --account owner: the person's own wallet signs through examples/agent-access ----------
+
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function base58(bytes) {
+  let n = BigInt('0x' + (Buffer.from(bytes).toString('hex') || '0')), out = '';
+  while (n > 0n) { out = B58[Number(n % 58n)] + out; n /= 58n; }
+  for (const b of bytes) { if (b) break; out = '1' + out; }
+  return out;
+}
+
+test('owner account: a Solana address maps to the 64 hex of its key; --account takes agent or owner only', () => {
+  const key = Buffer.from('00' + 'ab'.repeat(31), 'hex');
+  assert.equal(solanaLedgerAccount(base58(key)), key.toString('hex'));
+  assert.equal(solanaLedgerAccount('11111111111111111111111111111111'), '0'.repeat(64));
+  assert.throws(() => solanaLedgerAccount('0OIl'), /not a base58/);
+  assert.equal(parseArgs([]).account, 'agent');
+  assert.equal(parseArgs(['--account', 'owner']).account, 'owner');
+  assert.throws(() => parseArgs(['--account', 'both']), /agent \(the default\) or owner/);
+});
+
+test('--account owner, dry (the default): quotes for the own account, makes no agent key and opens no wallet', async () => {
+  const {s, server, url} = await endpoint();
+  try {
+    const home = mkdtempSync(join(tmpdir(), 'yeet-agent-'));
+    const r = await run({endpoint: url, home, budget: '20', coin: 'WIF', usdc: '5', account: 'owner', openUrl: browser, log: quiet,
+      ownerSigner: {get account() { throw new Error('the wallet was opened'); }}});
+    assert.equal(r.traded, false);
+    assert.deepEqual(s.calls.map(c => c[0]), ['agent_overview', 'agent_quote']);
+    assert.equal(s.calls[1][1].account, 'owner');
+    assert.equal(s.calls[1][1].amount_usdc, '2', 'capped by what is left today on this route');
+    assert.equal(existsSync(join(home, 'key.json')), false);
+  } finally { server.close(); }
+});
+
+test('--account owner --live: the person\'s wallet signs through agent-access (login, wallets, sign-message) and YEET verifies it', async () => {
+  const {s, server, url} = await endpoint();
+  const privy = await fakePrivy();
+  try {
+    const sol = privy.state.wallets.find(w => w.chain_type === 'solana');
+    const pubHex = Buffer.from(privy.state.solPublicKey.export({format: 'jwk'}).x, 'base64url').toString('hex');
+    sol.address = base58(Buffer.from(pubHex, 'hex'));
+    s.ownerAccount = pubHex;
+    const path = join(mkdtempSync(join(tmpdir(), 'yeet-agent-access-')), 'agent-access.json');
+    const appId = privy.options.appId;
+    await login({appId, base: privy.url, path, say: quiet, sleep: async () => {}});
+    const signer = await ownerSigner({session: await openSession({appId, base: privy.url, path})});
+    assert.equal(signer.account, pubHex);
+    const home = mkdtempSync(join(tmpdir(), 'yeet-agent-'));
+    const r = await run({endpoint: url, home, budget: '20', coin: 'WIF', usdc: '1', account: 'owner', live: true, openUrl: browser, log: quiet, wait: async () => {}, ownerSigner: signer});
+    assert.equal(r.status, 'success');
+    assert.deepEqual(s.calls.map(c => c[0]), ['agent_overview', 'agent_quote', 'agent_prepare_trade', 'agent_submit_signature', 'agent_trade_status']);
+    assert.equal(s.calls[2][1].account, 'owner');
+    assert.equal(existsSync(join(home, 'key.json')), false);
+  } finally { server.close(); await privy.close(); }
+});
+
+test('--account owner --live: a message for any other account is not signed', async () => {
+  const {s, server, url} = await endpoint();
+  try {
+    s.ownerAccount = 'c'.repeat(64);
+    let signed = 0;
+    const home = mkdtempSync(join(tmpdir(), 'yeet-agent-'));
+    await assert.rejects(run({endpoint: url, home, budget: '20', coin: 'WIF', usdc: '1', account: 'owner', live: true, openUrl: browser, log: quiet,
+      ownerSigner: {address: 'x', account: 'd'.repeat(64), sign: async () => { signed++; return ''; }}}), /not for your own ledger account/);
+    assert.equal(signed, 0);
+    assert.deepEqual(s.calls.map(c => c[0]), ['agent_overview', 'agent_quote', 'agent_prepare_trade']);
   } finally { server.close(); }
 });
