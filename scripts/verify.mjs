@@ -219,7 +219,7 @@ npmCheck('contract tests: tool contract schema, hidden trade tools, spin table',
 npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 94);
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
 npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
-npmCheck('ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', '@yeet/ledger'], 95);
+npmCheck('ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95);
 npmCheck('tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32);
 npmCheck('typecheck: router, SDK, ledger (tsc) and widget sources', ['run', 'typecheck']);
 

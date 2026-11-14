@@ -1,5 +1,5 @@
 {
-  "name": "@yeet/ledger",
+  "name": "yeet-ledger",
   "version": "0.1.0",
   "private": true,
   "type": "module",

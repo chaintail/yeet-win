@@ -76,13 +76,13 @@ builders against the same transactions, byte for byte.
 Every command is dry unless it says otherwise: it reads public state, prints, and moves nothing.
 
 ```bash
-npm run cli -w @yeet/ledger -- balances 3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq
-npm run cli -w @yeet/ledger -- quote buy --usdc 3 --coins WIF --address <your solana wallet>
-npm run cli -w @yeet/ledger -- quote sell --coins WIF:20
-npm run cli -w @yeet/ledger -- check <sign request .json or receipt .jsonl>
-npm run cli -w @yeet/ledger -- status FqmMUreN2oCDW3nTiiEHfKbKWSxqXWfd5c7Pa5zkZVJu --sender <account that sent it>
-npm run cli -w @yeet/ledger -- deposit-addresses <your solana wallet>
-npm run cli -w @yeet/ledger -- withdraw --coin WIF --amount 5 --to <solana address> --address <your solana wallet>
+npm run cli -w yeet-ledger -- balances 3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq
+npm run cli -w yeet-ledger -- quote buy --usdc 3 --coins WIF --address <your solana wallet>
+npm run cli -w yeet-ledger -- quote sell --coins WIF:20
+npm run cli -w yeet-ledger -- check <sign request .json or receipt .jsonl>
+npm run cli -w yeet-ledger -- status FqmMUreN2oCDW3nTiiEHfKbKWSxqXWfd5c7Pa5zkZVJu --sender <account that sent it>
+npm run cli -w yeet-ledger -- deposit-addresses <your solana wallet>
+npm run cli -w yeet-ledger -- withdraw --coin WIF --amount 5 --to <solana address> --address <your solana wallet>
 ```
 
 Three commands commit or move something. Each needs its own `--confirm` word and refuses without it:
@@ -102,7 +102,7 @@ Environment: `NEAR_RPC_URL` (optional, tried before the public endpoints), `ONEC
 ## Tests
 
 ```bash
-npm test -w @yeet/ledger
+npm test -w yeet-ledger
 ```
 
 Offline, against recorded public data in `test/fixtures/` and the receipts under `docs/receipts/`:
