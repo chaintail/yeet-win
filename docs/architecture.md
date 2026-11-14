@@ -6,7 +6,7 @@
 |---|---|---|
 | Router | `packages/router` | Validates a request, splits USDC by parts in base units, quotes every leg on 1Click, tracks status, writes receipts |
 | Tool contract | `contracts/yeet-tools.json` | The one source of truth for tools, scopes, cards and errors; `contracts/validate.mjs` checks the schema subset |
-| Cards | `packages/widget` | Ten templates: overview, basket, receipt, portfolio, leaderboard, wheel, lucky, fund, referral, home ([CARDS.md](CARDS.md)); each a single HTML file styled from `brand/`, text rendered with `textContent` only. The cards that can run a trade load the Privy signer script from the connector ([CARD-SIGNING.md](CARD-SIGNING.md)) |
+| Cards | `packages/widget` | Eleven templates: overview, basket, receipt, portfolio, coin, leaderboard, wheel, lucky, fund, referral, home ([CARDS.md](CARDS.md)); each a single HTML file styled from `brand/`, text rendered with `textContent` only. The cards that can run a trade load the Privy signer script from the connector ([CARD-SIGNING.md](CARD-SIGNING.md)) |
 | Landing | `apps/landing` | Static page for yeet.win |
 | Connector host, sign-in | private repo | Issues the confirm code, enforces limits, hands the card its sign requests, relays the signed transfer; consumes this repo at a pinned commit |
 | Wallet | the person's Privy embedded wallet | Signs each transfer inside the card (`packages/widget/signer`) after a press and hold; YEET's fee payer co-signs and pays the Solana network fee, a gas wallet tops up Base. No server holds a signer on it |
