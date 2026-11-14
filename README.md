@@ -1,8 +1,4 @@
-<!--
-X POST: when the post is up, uncomment this line and add its link.
-
-<p align="center"><a href="https://x.com/">YEET on X</a></p>
--->
+<p align="center"><a href="https://x.com/ClaudeDotDo/status/2121747598432206915">YEET on X</a></p>
 
 <p align="center">
   <a href="https://yeet.win"><img src="brand/mark.svg" alt="YEET" width="88"></a>
@@ -99,15 +95,11 @@ chatgpt-1.png to chatgpt-3.png, write each alt text and caption, then uncomment 
 </table>
 -->
 
-<!--
-VIDEO: put the thumbnail in docs/readme/video-thumbnail.jpg, add the video link, then uncomment this block.
-
 <p align="center">
-  <a href="https://www.youtube.com/">
-    <img src="docs/readme/video-thumbnail.jpg" alt="Watch YEET on YouTube" width="720">
+  <a href="https://x.com/ClaudeDotDo/status/2121747630833152457">
+    <img src="docs/readme/video-thumbnail.jpg" alt="Watch the YEET video on X" width="720">
   </a>
 </p>
--->
 
 ## Status
 
