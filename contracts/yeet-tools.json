@@ -1604,7 +1604,11 @@
                   "holdings",
                   "discover",
                   "fund",
-                  "others"
+                  "others",
+                  "username",
+                  "how",
+                  "hot",
+                  "yeet"
                 ]
               },
               "label": {
