@@ -186,7 +186,7 @@ Every YEET and SKEET trade is a set of NEAR Intents swaps through the 1Click API
 
 Every response is validated with zod, 5xx and timeouts are retried once, and every `correlationId` is kept (`oneclick.ts`, tested in `packages/router/test/oneclick.test.ts`). Assets are the bridged NEP-141 tokens NEAR Intents settles on `intents.near`. The receipt keeps the origin, NEAR and destination tx hashes of each coin. Field by field: [docs/near-intents.md](docs/near-intents.md).
 
-The hosted server runs this router, compiled from the pinned commit. The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
+The hosted server reports at [`/version`](https://chatgpt.yeet.win/version) the commit of this repo its router was built from (`yeet_win_commit`). The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
 
 </details>
 
@@ -271,7 +271,7 @@ npm install
 | widget tests (262) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | SDK tests (93) | The generated schemas match `contracts/yeet-tools.json`, every card fixture validates against them, the error model, the MCP client against a local stand-in server |
 | agent tests (46) | The spending policy, each refusal rule, the daily budget and the receipts, against stored 1Click answers |
-| typecheck | The router and the SDK compile under `tsc`; the card sources parse |
+| typecheck | The router, the SDK and the agent example compile under `tsc`; the card sources parse |
 | `npm run replay:example` | Prints `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | contract counts | `contracts/yeet-tools.json` has 23 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
 | licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
@@ -319,7 +319,7 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
 | `npm run build` | Builds the router, the SDK and the cards |
-| `npm run typecheck` | The router and the SDK under `tsc`, and the card sources |
+| `npm run typecheck` | The router, the SDK and the agent example under `tsc`, and the card sources |
 | `npm run test:contract` | The contract suite alone |
 | `npm run test:live -w @yeet/router` | 3 tests against the real 1Click API: catalogue still listed, a YEET plan, a SKEET plan (dry quotes; needs network) |
 | `npm run yeet-router -- help` | The CLI: `quote`, `skeet`, `catalog`, `status`, `track`, `replay` |
@@ -452,9 +452,11 @@ yeet-win/
 ├── brand/               design tokens, logo, mark, app icon, parts sheet (kit.html)
 ├── contracts/           yeet-tools.json, the tool contract (23 tools, 11 cards), its validator and test
 ├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, receipts/
+├── examples/agent/      a headless agent with a written spending policy, and one run's receipts
 ├── examples/receipt/    a replayable receipt and its /status answers
 ├── packages/
 │   ├── router/          NEAR Intents trade router, the yeet-router CLI, the coin catalogue
+│   ├── sdk/             yeet-sdk: typed schemas, error model and MCP client for the server (MIT)
 │   └── widget/          the in-chat cards, the Privy signer source, fixtures, previews, tests
 └── scripts/verify.mjs   npm run verify
 ```
@@ -468,9 +470,11 @@ yeet-win/
 |---|---|
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
+| `packages/sdk` | `yeet-sdk` (MIT): Zod schemas and types generated from the tool contract (`src/generated.ts`), the typed error model (`src/errors.ts`), the MCP client `createYeetClient`, tests against a local stand-in server. See `packages/sdk/README.md` |
 | `contracts` | `yeet-tools.json`, the tool contract (23 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
+| `examples/agent` | The headless agent on `@yeet/router`: policy (`policy.json`), source, tests and the receipts of one run. See `examples/agent/README.md` |
 | `examples/receipt` | A replayable receipt and its `/status` answers |
 | `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, `judging.md`, `receipts/`, `screens/`, `readme/` |
 | `scripts/verify.mjs` | `npm run verify` |

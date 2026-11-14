@@ -222,7 +222,7 @@ npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)',
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
 npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
 npmCheck('agent tests: spending policy, refusals, receipts (stored 1Click answers)', ['run', 'test:agent'], 46);
-npmCheck('typecheck: router, SDK (tsc) and widget sources', ['run', 'typecheck']);
+npmCheck('typecheck: router, SDK, agent example (tsc) and widget sources', ['run', 'typecheck']);
 
 // Offline commands whose output the README quotes
 function npmOutput(args) {

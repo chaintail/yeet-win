@@ -12,13 +12,13 @@ Tracks: **Agent Economy** and **Memecoins With Mechanics**.
 | The MCP server at `https://chatgpt.yeet.win` (sign-in, accounts, the code issuer, limits, XP, the fee payer, the gas wallet) | a private repo | From outside: [`/version`](https://chatgpt.yeet.win/version) reports its commit (`server_commit`) and the commit of this repo it was built from (`yeet_win_commit`), the trading state and the limits. `npm run verify` reads it, prints `yeet_win_commit` and checks that it is a commit of this repo |
 | Trades | mainnet | Yes: every trade in [receipts/](receipts/README.md) names transactions on Solana, Base or NEAR |
 
-Trading on the live server is open to everyone in beta, with caps for new accounts: 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin on a buy. Sells start at 0.50 USDC and are never capped. The contract has 23 tools and 11 cards.
+Trading on the live server is open to everyone in beta, with caps for new accounts: 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin on a buy. Sells are never capped. The contract has 23 tools and 11 cards.
 
 ## Rules
 
 | Rule | Answer | Where |
 |---|---|---|
-| README says what it is, the problem, and "do X, see Y" steps | First screen of the README, then "What you can check" and "Verify it yourself" | `README.md` |
+| README says what it is, the problem, and "do X, see Y" steps | First screen of the README ("What it is", "Status", "How it works"), then "Quick start" with a command and its expected output per row, and "Measured results" | `README.md` |
 | Reproducible | `npm run verify` (45 checks), `npm test` (5 suites: 12, 104, 93, 262 and 46 tests, 517 passed), `npm run quote` (live dry quote), `npm run agent:example` (four tasks under a spending policy, live dry quotes), `npm run replay:example`, `npm run cards` (73 previews) | `package.json` scripts |
 | Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc., except the server SDK in `packages/sdk`, which is MIT | `LICENSE`, `packages/sdk/LICENSE` |
