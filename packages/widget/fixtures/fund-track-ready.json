@@ -16,13 +16,13 @@
       "watch": {
         "steps": [
           "waiting",
-          "found",
-          "preparing",
+          "detected",
           "ready"
         ],
         "stage": "ready",
         "arrived_usdc": "1"
-      }
+      },
+      "min_deposit_usdc": "5"
     },
     "_meta": {
       "yeet/deposit": {
