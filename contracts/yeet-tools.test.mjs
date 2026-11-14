@@ -47,7 +47,28 @@ test('every tool has the full shape: schemas, annotations, scope, card, visibili
     assert.ok(t.visible || t.widgetAccessible, `${name}: someone can call it`);
     assert.ok(t.errors.length && t.errors.every((c) => Object.hasOwn(errors, c)), `${name}: error codes in the catalogue`);
     for (const key of Object.keys(t.resultMeta ?? {})) assert.equal(key, contract['x-yeet-meta'].confirm);
+    // The status lines ChatGPT shows for a tool the model calls: short, plain, and never a claim that a trade is done.
+    if (t.visible) {
+      assert.deepEqual(Object.keys(t.invocation), ['invoking', 'invoked'], name);
+      for (const s of Object.values(t.invocation)) {
+        assert.ok(typeof s === 'string' && s.length >= 3 && s.length <= 64, `${name}: ${s}`);
+        assert.doesNotMatch(s, /\bsign|wallet|solana|base\b|near|ethereum|bought|sold|complete|done/i, `${name}: ${s}`);
+      }
+      assert.match(t.invocation.invoking, /…$/, name);
+    } else assert.equal(t.invocation, undefined, `${name}: a card-only tool has no status lines`);
   }
+  // Hints say what a call does, not what it is meant for (review 2026-11-14): a quote or a proposal saves a new
+  // revision each time, an earned spin is used up, the status and the lucky wheel may write, a rename overwrites.
+  const hints = (n) => { const a = tools[n].annotations; return `${+a.readOnlyHint}${+a.destructiveHint}${+a.openWorldHint}${+a.idempotentHint}`; };
+  for (const n of ['yeet_propose', 'skeet_propose', 'yeet_quote', 'daily_spin']) assert.equal(hints(n), '0000', n);
+  for (const n of ['trade_status', 'lucky_wheel', 'yeet_accept_terms']) assert.equal(hints(n), '0001', n);
+  assert.equal(hints('yeet_set_username'), '0101');
+  assert.equal(hints('execute_trade'), '0111'); assert.equal(hints('submit_trade_signature'), '0111');
+  // What a description promises is what the tool does: an amount is asked for, never assumed; the coin list has no prices.
+  assert.doesNotMatch(tools.yeet_propose.description, /default/i); assert.ok(deref(tools.yeet_propose.inputSchema).required.includes('amount_usdc'));
+  assert.doesNotMatch(tools.yeet_coins.description, /with prices/i);
+  // An outage says the result is unknown; it never promises that nothing was traded.
+  assert.equal(errors.TEMPORARILY_UNAVAILABLE.message, 'YEET could not confirm the result. If you started a trade, check its status before trying again.');
   // Only the person's tap runs money: the trade tool is hidden from the model and needs the trade scope.
   assert.equal(tools.execute_trade.visible, false);
   assert.equal(tools.execute_trade.scope, 'yeet:prepare');

@@ -5,7 +5,7 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"error\":\"TEMPORARILY_UNAVAILABLE\",\"message\":\"YEET couldn’t reach a service it needs and nothing was traded.\",\"retryable\":true}"
+        "text": "{\"error\":\"TEMPORARILY_UNAVAILABLE\",\"message\":\"YEET could not confirm the result. If you started a trade, check its status before trying again.\",\"retryable\":true}"
       }
     ]
   }

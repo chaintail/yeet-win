@@ -15,7 +15,7 @@ const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over sr
 const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
 const BUILD=__BUILD__;     // the yeet-win commit this template was built from; null for a local build
 const APP=__APP__;         // {manage_url,refresh_label,refresh_steps}: where the person refreshes the app in ChatGPT
-const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer',BUILD_KEY='yeet/build';
+const CONFIRM_KEY='yeet/confirm',SIGNER_KEY='yeet/signer',BUILD_KEY='yeet/build',FAILURE_KEY='yeet/failure';
 const POLL_MS=5000,POLL_MAX=360,SKEW_MS=2000,MAX_PARTS=99,AMOUNT_MAX=25,MORE_USDC='5';
 const FINAL=new Set(['success','partial','refunded','failed']);
 // Refusals whose message is the server's own sentence: the tier's numbers, or the USDC the person can trade with.
@@ -198,6 +198,12 @@ function errorEnvelope(r){
  if(v.error==='TERMS_REQUIRED'&&v.terms&&typeof v.terms==='object'){const page=fundUrl(v.terms.page_url);out.terms={mode:v.terms.mode==='page'&&page?'page':'chat',page_url:page}}
  // LIMIT_EXCEEDED names the person's tier and numbers: the server's sentence replaces the catalogue copy.
  if(OWN_MESSAGE.has(v.error)&&typeof v.message==='string'&&v.message.length>0&&v.message.length<=500)out.message=v.message;return out}catch{return null}
+}
+// An error result carries no structuredContent (the tools' output schemas describe successes only). The bridge that
+// hands the card just toolOutput and the result's _meta then shows the refusal from the card-only _meta copy.
+function metaFailure(meta){
+ const f=meta?.[FAILURE_KEY];if(!f||typeof f!=='object')return null;
+ try{const raw={content:[{type:'text',text:JSON.stringify(f)}]};return errorEnvelope(raw)?raw:null}catch{return null}
 }
 // A tool result from either bridge: {structuredContent,_meta,isError,content}. Returns {data,meta}.
 function unwrap(r){
@@ -1468,11 +1474,13 @@ window.addEventListener('message',event=>{
 });
 window.addEventListener('openai:set_globals',event=>{
  const g=event.detail?.globals;if(!g)return;if(g.safeArea)applyInsets(g.safeArea.insets);if(has(g,'theme'))applyTheme(g.theme);
- if(has(g,'toolOutput'))receive(g.toolOutput,g.toolResponseMetadata??window.openai?.toolResponseMetadata,false);
+ const meta=g.toolResponseMetadata??window.openai?.toolResponseMetadata;
+ if(has(g,'toolOutput')&&g.toolOutput!==null&&g.toolOutput!==undefined)receive(g.toolOutput,meta,false);
+ else if(has(g,'toolOutput')||has(g,'toolResponseMetadata')){const raw=metaFailure(meta);if(raw)receive(undefined,meta,true,raw);else if(has(g,'toolOutput'))receive(g.toolOutput,meta,false)}
 });
 if(typeof window.ResizeObserver==='function')new window.ResizeObserver(reportHeight).observe(root);
 applyTheme(window.openai?.theme);
-if(window.openai){if(window.openai.safeArea)applyInsets(window.openai.safeArea.insets);if(window.openai.toolOutput!==undefined&&window.openai.toolOutput!==null)receive(window.openai.toolOutput,window.openai.toolResponseMetadata,false)}
+if(window.openai){if(window.openai.safeArea)applyInsets(window.openai.safeArea.insets);if(window.openai.toolOutput!==undefined&&window.openai.toolOutput!==null)receive(window.openai.toolOutput,window.openai.toolResponseMetadata,false);else{const raw=metaFailure(window.openai.toolResponseMetadata);if(raw)receive(undefined,window.openai.toolResponseMetadata,true,raw)}}
 if(!current&&state.trade_id&&VIEW==='receipt'&&canCall()){current={kind:'receipt',data:{trade_id:state.trade_id,status:'submitted',legs:[]}};poll(0)}
 render();
 if(window.parent!==window)request('ui/initialize',{appInfo:{name:'YEET',version:'1.0.0'},appCapabilities:{availableDisplayModes:['inline']},protocolVersion:'2026-01-26'}).then(r=>{

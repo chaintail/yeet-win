@@ -131,7 +131,7 @@ test('no sentence in the card sources or in the contract texts a person can read
     for (const s of said) assert.doesNotMatch(s, SIGN, `${file}: ${s}`);
   }
   const c = JSON.parse(readFileSync(new URL('../../../contracts/yeet-tools.json', import.meta.url), 'utf8'));
-  const texts = [...Object.values(c.tools).flatMap((t) => [t.title, ...(t.visible ? [t.description] : [])]), ...Object.values(c['x-yeet-cards']).flatMap((k) => [k.title, k.description]),
+  const texts = [...Object.values(c.tools).flatMap((t) => [t.title, ...(t.visible ? [t.description, ...Object.values(t.invocation)] : [])]), ...Object.values(c['x-yeet-cards']).flatMap((k) => [k.title, k.description]),
     ...Object.values(c['x-yeet-scopes']), ...Object.values(c['x-yeet-errors']).flatMap((e) => [e.title, e.message]), ...c.$defs.proposal.properties.next.enum];
   for (const s of texts) assert.doesNotMatch(s, SIGN, s);
 });

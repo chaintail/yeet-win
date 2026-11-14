@@ -12,9 +12,11 @@ const TERMS = (mode = 'chat') => ({
   statements: [{id: 'terms', text: 'You agree to the YEET Terms and Conditions.', url: 'https://yeet.win/terms', required: true}],
 });
 const body = (mode) => ({error: 'TERMS_REQUIRED', message: 'Accept the YEET terms in the chat to continue.', retryable: false, terms: TERMS(mode)});
-// The server sends the refusal as an error result whose structuredContent repeats it: a card that only reads
-// window.openai.toolOutput (no isError there) still sees it.
-const refused = (mode) => ({isError: true, structuredContent: body(mode), content: [{type: 'text', text: JSON.stringify(body(mode))}]});
+// The server sends the refusal as an error result with no structuredContent (the tools' output schemas describe
+// successes only; an MCP client checks any structuredContent against them). The text carries the whole refusal; the
+// card-only _meta["yeet/failure"] repeats what a card draws, for the bridge that hands it only toolOutput and _meta.
+const refused = (mode) => ({isError: true, content: [{type: 'text', text: JSON.stringify(body(mode))}],
+  _meta: {[contract['x-yeet-meta'].failure]: {error: 'TERMS_REQUIRED', message: body(mode).message, terms: {mode, page_url: TERMS(mode).page_url}}}});
 const line = (card) => card.$('[data-role=terms-required]');
 const opened = (card) => card.outbound.filter((o) => o.via === 'openExternal' || o.msg?.method === 'ui/open-link').map((o) => o.msg.href ?? o.msg.params.url);
 
@@ -24,7 +26,10 @@ test('contract: TERMS_REQUIRED is a failure that carries the terms; every tool b
   for (const [name, t] of Object.entries(contract.tools)) assert.equal(t.errors.includes('TERMS_REQUIRED'), !['yeet_overview', 'yeet_terms'].includes(name), name);
   const accept = contract.tools.yeet_accept_terms;
   assert.equal(accept.visible, true); assert.equal(accept.widgetAccessible, false, 'a card can never accept for the person'); assert.equal(accept.card, null);
-  assert.deepEqual(accept.annotations, {readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false});
+  // It only adds a record, and a first acceptance stands: a write, not a destructive one.
+  assert.deepEqual(accept.annotations, {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false});
+  assert.equal(contract['x-yeet-meta'].failure, 'yeet/failure');
+  for (const mode of ['chat', 'page']) assert.equal(Object.hasOwn(refused(mode), 'structuredContent'), false, 'an error result has no structuredContent');
   assert.equal(contract.tools.yeet_terms.annotations.readOnlyHint, true); assert.equal(contract.tools.yeet_terms.card, null);
   for (const s of TERMS().statements) assert.deepEqual(validate(contract.$defs.terms_statement, s), []);
 });
