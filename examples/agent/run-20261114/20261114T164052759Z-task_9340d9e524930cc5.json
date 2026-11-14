@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "kind": "yeet-agent-receipt",
+  "taskId": "task_9340d9e524930cc5",
+  "createdAt": "2026-11-14T16:40:52.759Z",
+  "day": "2026-11-14",
+  "mode": "dry",
+  "task": {
+    "text": "buy 10 USDC of BOME",
+    "buys": [
+      {
+        "symbol": "BOME",
+        "usdc": "10"
+      }
+    ],
+    "slippageBps": 100
+  },
+  "policy": {
+    "file": "examples/agent/policy.json",
+    "sha256": "3f634b5737059b76d34f1e41447bac8ea889fb86d79f27d4ef036de2ea3ab9d5",
+    "rules": {
+      "version": 1,
+      "name": "meme-coin buyer",
+      "fundingChain": "solana",
+      "wallet": {
+        "solana": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe"
+      },
+      "budget": {
+        "perTaskUsdc": "10",
+        "perDayUsdc": "25"
+      },
+      "allowedCoins": [
+        "WIF",
+        "TRUMP",
+        "BOME"
+      ],
+      "maxCostPct": 8,
+      "maxSlippageBps": 100
+    }
+  },
+  "budget": {
+    "perTaskUsdc": "10",
+    "perDayUsdc": "25",
+    "taskUsdc": "10",
+    "approvedTodayBeforeUsdc": "10",
+    "approvedTodayAfterUsdc": "20",
+    "remainingTodayAfterUsdc": "5",
+    "countedReceipts": 1
+  },
+  "decision": "approved",
+  "brokenRules": [],
+  "checks": [
+    {
+      "rule": "task.readable",
+      "ok": true,
+      "limit": "a buy task in plain words",
+      "actual": "read",
+      "message": "task read"
+    },
+    {
+      "rule": "allowedCoins",
+      "ok": true,
+      "limit": "WIF, TRUMP, BOME",
+      "actual": "BOME",
+      "message": "every coin is allowed"
+    },
+    {
+      "rule": "budget.perTaskUsdc",
+      "ok": true,
+      "limit": "10",
+      "actual": "10",
+      "message": "inside the budget for one task"
+    },
+    {
+      "rule": "budget.perDayUsdc",
+      "ok": true,
+      "limit": "25",
+      "actual": "20",
+      "message": "inside the budget for the day"
+    },
+    {
+      "rule": "maxSlippageBps",
+      "ok": true,
+      "limit": "100",
+      "actual": "100",
+      "message": "slippage asked for is inside the ceiling"
+    },
+    {
+      "rule": "task.split",
+      "ok": true,
+      "limit": "amounts in a whole ratio of at most 99 parts a coin",
+      "actual": "10",
+      "message": "split 1"
+    },
+    {
+      "rule": "maxCostPct",
+      "ok": true,
+      "limit": "8",
+      "actual": "2.6613",
+      "message": "highest cost 2.6613% (BOME)"
+    },
+    {
+      "rule": "maxSlippageBps",
+      "ok": true,
+      "limit": "100",
+      "actual": "100",
+      "message": "widest quote allows 100 bps (BOME)"
+    }
+  ],
+  "planId": "yeet_1c527d6167155b10c1943368",
+  "quotes": [
+    {
+      "symbol": "BOME",
+      "usdcIn": "10.0",
+      "amountOut": "19372.234122",
+      "minAmountOut": "19178.51178",
+      "usdIn": "9.996320000000",
+      "usdOut": "9.730285754798",
+      "costPct": "2.6613",
+      "timeEstimate": 19,
+      "correlationId": "852e4235-b360-404b-82a0-c54eb3e6faec",
+      "signature": "ed25519:G8Awpa3ADKURTrpfgPzEBeb9weGAr2NU74TgaucmNrGT4j8N9rq5cgFqdFrBbDogGsQB34Y5geZDRPMYFWR6koi",
+      "quoteTimestamp": "2026-11-14T16:40:52.811Z"
+    }
+  ],
+  "plan": {
+    "id": "yeet_1c527d6167155b10c1943368",
+    "direction": "yeet",
+    "dry": true,
+    "createdAt": "2026-11-14T16:40:52.759Z",
+    "recipient": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
+    "refundTo": "7x3qiZtcsqC2paa7p7XnfUffedPDNP7GvZVuMD7VXvDe",
+    "slippageBps": 100,
+    "authenticated": false,
+    "legs": [
+      {
+        "index": 0,
+        "symbol": "BOME",
+        "origin": {
+          "symbol": "USDC",
+          "chain": "solana",
+          "assetId": "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near",
+          "decimals": 6
+        },
+        "destination": {
+          "symbol": "BOME",
+          "chain": "solana",
+          "assetId": "nep141:sol-57d087fd8c460f612f8701f5499ad8b2eec5ab68.omft.near",
+          "decimals": 6
+        },
+        "amountIn": "10000000",
+        "amountInFormatted": "10.0",
+        "amountInUsd": "9.996320000000",
+        "amountOut": "19372234122",
+        "amountOutFormatted": "19372.234122",
+        "amountOutUsd": "9.730285754798",
+        "minAmountOut": "19178511780",
+        "minAmountOutFormatted": "19178.51178",
+        "timeEstimate": 19,
+        "deadline": "2026-11-14T17:10:52.759Z",
+        "correlationId": "852e4235-b360-404b-82a0-c54eb3e6faec",
+        "signature": "ed25519:G8Awpa3ADKURTrpfgPzEBeb9weGAr2NU74TgaucmNrGT4j8N9rq5cgFqdFrBbDogGsQB34Y5geZDRPMYFWR6koi",
+        "quoteTimestamp": "2026-11-14T16:40:52.811Z",
+        "parts": 1
+      }
+    ],
+    "totals": {
+      "amountInUsd": "9.99632",
+      "amountOutUsd": "9.730285754798",
+      "timeEstimate": 19,
+      "amountIn": "10000000",
+      "amountInFormatted": "10",
+      "amountOut": "19372234122",
+      "amountOutFormatted": "19372.234122",
+      "minAmountOut": "19178511780",
+      "minAmountOutFormatted": "19178.51178"
+    }
+  },
+  "execution": {
+    "fundsMoved": false,
+    "depositAddresses": 0
+  },
+  "error": null
+}
