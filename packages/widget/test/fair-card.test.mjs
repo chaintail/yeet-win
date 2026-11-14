@@ -87,3 +87,18 @@ test('fair wheel: with no fairness fields the card calls as before and shows no 
   const lucky = await mount('lucky', {bridge: 'apps', initial: fixture('lucky').result});
   try { assert.equal(lucky.$('.wx-fine').textContent, '*winning is not guaranteed.'); } finally { await lucky.close(); }
 });
+
+test('fair wheel: a refused stale commitment is dropped, so the next tap spins without it', async () => {
+  const home = fixture('home').result;
+  home.structuredContent.xp.fair_next = {spin_id: SPIN_ID, commitment: await F.commitmentOf(SERVER_SEED)};
+  let n = 0;
+  const card = await mount('home', {bridge: 'apps', initial: home, tools: {daily_spin: () => (n++ === 0 ? {error: 'INVALID_ARGUMENT'} : future(fixture('spin').result))}});
+  try {
+    await card.click(hub(card)); await flush(); await land(card); await flush();
+    await card.click(hub(card)); await flush();
+    const spins = card.calls.filter((c) => c.name === 'daily_spin');
+    assert.equal(spins.length, 2, 'the second tap made a call');
+    assert.equal(spins[0].args.spin_id, SPIN_ID);
+    assert.deepEqual(spins[1].args, {}, 'no stale spin_id the second time');
+  } finally { await card.close(); }
+});

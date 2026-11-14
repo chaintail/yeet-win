@@ -675,9 +675,13 @@ function wheelCard(){
   busy(on){spinBusy=on;if(on)note=null;render()},
   async spin(mode){
    const lucky=mode==='lucky';
-   let u;try{u=unwrap(await callTool(lucky?'lucky_spin':'daily_spin',lucky?{lucky_id:luckyData?.lucky?.lucky_id}:fairArgs()))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
+   const args=lucky?{lucky_id:luckyData?.lucky?.lucky_id}:fairArgs();
+   let u;try{u=unwrap(await callTool(lucky?'lucky_spin':'daily_spin',args))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
    const k=kindOf(u.data);
    if(k===(lucky?'lucky':'spin'))return {data:u.data};
+   // A refused fair spin: the commitment this card holds is stale (used from the chat, or a new day). Drop it so the
+   // next tap spins without one (the server then commits, picks the seed and says so) instead of failing again.
+   if(!lucky&&args.spin_id){fairNext=null;fairFromSpin=true}
    return {error:typeof u.data?.error==='string'&&Object.hasOwn(ERRORS,u.data.error)?u.data.error:'TEMPORARILY_UNAVAILABLE'};
   },
   landed(data){spinBusy=false;tellSpin(data);show(data,null)},
