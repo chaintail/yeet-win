@@ -1,0 +1,20 @@
+{
+  "name": "@yeet/agent-access",
+  "private": true,
+  "description": "Lets an agent on your computer sign with your own YEET (Privy) wallet through Privy's device authorization: no app secret, no separate key.",
+  "type": "module",
+  "bin": {
+    "yeet-agent-access": "src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@hpke/chacha20poly1305": "1.8.1",
+    "@hpke/core": "1.10.1"
+  },
+  "license": "SEE LICENSE IN ../../LICENSE"
+}
