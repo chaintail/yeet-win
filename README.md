@@ -1,5 +1,8 @@
-<!-- VIDEO LINK: (one line, added before submission) -->
-<!-- X POST LINK: (one line, added before submission) -->
+<!--
+X POST: when the post is up, uncomment this line and add its link.
+
+<p align="center"><a href="https://x.com/">YEET on X</a></p>
+-->
 
 <p align="center">
   <a href="https://yeet.win"><img src="brand/mark.svg" alt="YEET" width="88"></a>
@@ -56,9 +59,10 @@ You connect once (sign in with Google, then a code sent to your email) and every
 - **YEET pays the gas.** On Solana YEET's fee payer co-signs and pays the network fee; on Base a gas wallet tops up just in time. YEET adds no fee of its own.
 - **NEAR Intents does the swap**, chain to chain, through the 1Click API.
 - **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([docs/safety.md](docs/safety.md)).
-- **A game around the trades.** XP, streaks, a daily wheel, a lucky wheel, stamps and leaderboards ([below](#xp-streaks-wheels-leaderboards)).
+- **A game around the trades.** XP, streaks, a daily wheel with a draw anyone can check, a lucky wheel, stamps and leaderboards ([below](#xp-streaks-wheels-leaderboards)).
+- **Agents too.** A second MCP server at `https://mcp.yeet.win` serves coding agents on the same account ([For AI agents](#for-ai-agents)).
 
-YEET is in a limited beta, capped at 140 accounts for the initial beta period. When the beta is full, new people join a waitlist and are told when a spot opens. Accounts in the beta trade with caps for new accounts: 25 USDC per trade, 100 USDC a day, at least 3 USDC per coin ([Limits](#limits)).
+**Limited beta.** YEET is capped at 140 accounts for the first beta period. When it is full, new people join a waitlist and hear when a spot opens. Every account accepts the [terms](https://yeet.win/terms/) (version 2026-11-15) before it trades. Access from sanctioned countries is blocked. The code is not audited. New accounts trade within 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin ([Limits](#limits)).
 
 ## Screenshots
 
@@ -83,24 +87,23 @@ YEET is in a limited beta, capped at 140 accounts for the initial beta period. W
 <p align="center"><sub>Cards rendered at 390 px from <code>packages/widget/fixtures</code> with <code>npm run cards</code>; the addresses and names in them are invented.</sub></p>
 
 <!--
-CHATGPT SCREENSHOTS: three screenshots from the ChatGPT app, side by side. Put the files in docs/readme/
-and uncomment this block.
+CHATGPT SCREENSHOTS: three approved screenshots from the ChatGPT app. Put them in docs/readme/ as
+chatgpt-1.png to chatgpt-3.png, write each alt text and caption, then uncomment this block.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/readme/chatgpt-1.png" alt="" width="100%"><br><sub>CAPTION 1</sub></td>
-    <td align="center" width="33%"><img src="docs/readme/chatgpt-2.png" alt="" width="100%"><br><sub>CAPTION 2</sub></td>
-    <td align="center" width="33%"><img src="docs/readme/chatgpt-3.png" alt="" width="100%"><br><sub>CAPTION 3</sub></td>
+    <td align="center" width="33%"><img src="docs/readme/chatgpt-1.png" alt="" width="100%"><br><sub></sub></td>
+    <td align="center" width="33%"><img src="docs/readme/chatgpt-2.png" alt="" width="100%"><br><sub></sub></td>
+    <td align="center" width="33%"><img src="docs/readme/chatgpt-3.png" alt="" width="100%"><br><sub></sub></td>
   </tr>
 </table>
 -->
 
 <!--
-YOUTUBE THUMBNAIL: the video thumbnail, linking to the video. Put the thumbnail in docs/readme/ and
-uncomment this block; set VIDEO_ID.
+VIDEO: put the thumbnail in docs/readme/video-thumbnail.jpg, add the video link, then uncomment this block.
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=VIDEO_ID">
+  <a href="https://www.youtube.com/">
     <img src="docs/readme/video-thumbnail.jpg" alt="Watch YEET on YouTube" width="720">
   </a>
 </p>
@@ -111,13 +114,20 @@ uncomment this block; set VIDEO_ID.
 | Piece | State |
 |---|---|
 | Landing page, [yeet.win](https://yeet.win) | Live. Source: `apps/landing` |
-| MCP server, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports its own commit (`server_commit`), the commit of this repo its cards, router and tool contract were built from (`yeet_win_commit`), whether trading is live, and the limits |
-| Trading | Live, in a limited beta of 140 accounts, within the [limits](#limits) of each account's tier |
+| MCP server for ChatGPT, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for the build of this repo's cards, router and tool contract (`yeet_win_commit`), whether trading is live, and the limits. The build can merge this repo at build time, so `yeet_win_commit` may not be in this history; `npm run verify` says whether it is and how far it trails |
+| MCP server for agents, `https://mcp.yeet.win` | Live. It answers 401 without sign-in. Agents sign in to the person's account and are refused with `TERMS_REQUIRED` until the person accepts the terms. Agents can quote. The page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) lets a person approve an agent; an approved agent has listed the person's wallets and made an ed25519 signature with the person's Solana wallet that verifies |
+| Agent trades | Built and tested against local stand-ins (`examples/agent-mcp`, `examples/agent-access`). No agent trade has settled live yet |
+| Trading in ChatGPT | Live, in a limited beta of 140 accounts with a waitlist, within the [limits](#limits) of each account's tier. Terms version 2026-11-15. Not audited |
 | Buys and sells through 1Click, chain to chain | Settled with real funds on Solana and on Base ([Measured results](#measured-results)) |
 | A 5-coin basket in one Solana transaction | Settled with real funds, one approval |
 | Balances held inside `intents.near` under the person's own key | Measured with real funds from a test wallet: a 3-coin buy with one approval in 28.6 s. The production cards use the 1Click chain-to-chain route |
 | EIP-7702 batch on Base | Measured with real funds: one type-4 transaction, two USDC transfers, gas paid by YEET's gas wallet |
 | XP, streaks, daily wheel, lucky wheel, stamps, leaderboards | Live on the server; the cards and the draw table are in this repo |
+| Fair daily wheel | Live. The server fixes its seed before the card picks its own, so neither side alone picks the slice; `node packages/fair/verify.mjs` checks a spin ([docs/FAIR-WHEEL.md](docs/FAIR-WHEEL.md)) |
+
+### What comes next
+
+The Folio team keeps building YEET after the hackathon. Our own solver is an active research area: held inventory, quote competition and faster settlement. We want a doctor command and a public health page, so anyone can see what works right now. We plan to open the beta to more people as the limits prove out. And we want `yeet-sdk` and `yeet-ledger` to be packages other builders can use for their own apps.
 
 ## How it works
 
@@ -187,7 +197,7 @@ Every YEET and SKEET trade is a set of NEAR Intents swaps through the 1Click API
 
 Every response is validated with zod, 5xx and timeouts are retried once, and every `correlationId` is kept (`oneclick.ts`, tested in `packages/router/test/oneclick.test.ts`). Assets are the bridged NEP-141 tokens NEAR Intents settles on `intents.near`. The receipt keeps the origin, NEAR and destination tx hashes of each coin. Field by field: [docs/near-intents.md](docs/near-intents.md).
 
-The hosted server reports at [`/version`](https://chatgpt.yeet.win/version) the commit of this repo its router was built from (`yeet_win_commit`). The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
+The hosted server reports at [`/version`](https://chatgpt.yeet.win/version) a commit id for the build of this repo's router (`yeet_win_commit`). The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
 
 </details>
 
@@ -274,7 +284,7 @@ npm install
 | Command | What you should see |
 |---|---|
 | `npm install` | `audited 77 packages`, `found 0 vulnerabilities` |
-| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  55 passed, 0 warned, 0 failed, 0 skipped` |
+| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  55 passed, 0 warned, 0 failed, 0 skipped`. When the server's `yeet_win_commit` is not in your clone, the server pin check is a `WARN` and the line reads `54 passed, 1 warned`; the run still passes |
 | `npm run verify -- --offline` | The 33 checks that need no network, the other 22 skipped: `verify: PASS  33 passed, 0 warned, 0 failed, 22 skipped` |
 | `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (273 tests) and the agent access suite (20 tests): 641 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
@@ -312,7 +322,7 @@ npm install
 | build, card sizes (11 lines) | The router, the SDK, the ledger, the cards, the fair check and agent-access build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
 | `npm run cards` | It renders 73 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
-| server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it), and how many commits this checkout is ahead of it and whether the tool contract changed since. The hosted server runs that pinned commit, so it can trail this branch |
+| server pin (live) | Whether `yeet_win_commit` from `/version` is a commit in your clone. If it is, how many commits this checkout is ahead of it and whether the tool contract changed since. If not, `WARN`: the server's build can merge this repo at build time, so its id may not be in this history |
 | server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` answers 401 without sign-in and offers the `yeet:prepare` OAuth scope |
 | landing (live) | [yeet.win](https://yeet.win) answers 200 |
 | receipt origin tx (live) | The [first settled trade](#measured-results)'s transfer is on Solana mainnet with no error, YEET's fee payer paid the fee, the wallet signed it, and the wallet's SOL balance did not change |
@@ -418,7 +428,8 @@ It handles discovery and client registration for ChatGPT, PKCE, a consent screen
 
 - **Your own wallet signs every trade**, with a press and hold on the card, unless you have authorized an agent to sign for you. YEET's server holds no key to your wallet.
 - **YEET pays the gas.** The person's wallet needs no SOL or ETH for a trade.
-- **Caps while in beta:** 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin for new accounts ([Limits](#limits)).
+- **Limits by tier.** XP sets the tier and the tier sets the caps: 25 USDC per trade and 100 USDC a day for new accounts, at least 3 USDC per coin ([Limits](#limits)). Agent trades have their own lower caps on top ([For AI agents](#for-ai-agents)).
+- **Limited beta.** At most 140 accounts, then a waitlist. Access from sanctioned countries is blocked. The terms must be accepted before a trade.
 - The threat model and every check: [docs/safety.md](docs/safety.md).
 
 **Privacy.** ChatGPT sees a display name, balances, XP, quotes and trade status. It never sees an email, a key, the Privy token or a deposit address. The full policy: [yeet.win/privacy](https://yeet.win/privacy/); the terms: [yeet.win/terms](https://yeet.win/terms/).
@@ -433,10 +444,14 @@ The server's code is private; its interface is not. [`packages/sdk`](packages/sd
 
 ## For AI agents
 
-Coding agents (Claude Code, Codex, any MCP client) trade through their own endpoint, `https://mcp.yeet.win`, with plain JSON results. The guide is [yeet.win/agents](https://yeet.win/agents/) ([markdown](https://yeet.win/agents.md), source [apps/landing/agents.md](apps/landing/agents.md)); the input schemas are [contracts/yeet-agent-tools.json](contracts/yeet-agent-tools.json). Two ways:
+Coding agents (Claude Code, Codex, any MCP client) use a second MCP server, `https://mcp.yeet.win`, on the same YEET account, with plain JSON results. The guide is [yeet.win/agents](https://yeet.win/agents/) ([markdown](https://yeet.win/agents.md), source [apps/landing/agents.md](apps/landing/agents.md)); the 10 tool schemas are in [contracts/yeet-agent-tools.json](contracts/yeet-agent-tools.json). There are two ways to hold signing power:
 
-- **The same wallet.** The person approves the agent once in the browser, and the agent signs with their own YEET wallet: ChatGPT and the agent share one wallet and one portfolio, and YEET's server is not on the signing path. Approval lets the agent sign anything with your wallet until you revoke it. YEET's trade limits apply to trades sent through this route only. [examples/agent-access](examples/agent-access/README.md) is the login, wallets and sign-message tool.
-- **Its own key and a budget.** The agent keeps its own ed25519 key and trades from a budget the person sends it, and cannot spend more. [examples/agent-mcp](examples/agent-mcp/README.md) runs this way by default and the first way with `--account owner`; it runs in dry mode unless given `--live`.
+- **The person's own wallet.** The person approves the agent once at [mcp.yeet.win/approve](https://mcp.yeet.win/approve), and the agent signs with their own YEET wallet. ChatGPT and the agent share one wallet and one portfolio, and YEET's server is not on the signing path. Approval lets the agent sign anything with that wallet until the person revokes it. YEET's trade limits cover only the trades sent through `mcp.yeet.win`. [examples/agent-access](examples/agent-access/README.md) is the tool with the `login`, `wallets` and `sign-message` commands.
+- **The agent's own key and a budget.** The agent keeps its own ed25519 key and trades from a budget the person sends it. It cannot spend more than that budget. [examples/agent-mcp](examples/agent-mcp/README.md) runs this way by default and the first way with `--account owner`; it runs in dry mode unless given `--live`.
+
+Agent trades are capped at 10 USDC per buy and 50 USDC per UTC day, and one agent holds at most 100 USDC of budget. The caps sit on top of the account's own tier limits and are checked at quote and again at prepare. The two servers refuse each other's clients with `WRONG_ROUTE`. An agent is refused with `TERMS_REQUIRED` until the person accepts the terms.
+
+Agents connect, are held at the terms guard, and quote on the live server today. The trade path is built and tested against local stand-ins; no agent trade has settled live yet.
 
 ## Limits
 
@@ -520,7 +535,7 @@ yeet-win/
 
 </details>
 
-Not in this repository: the hosted server at `chatgpt.yeet.win` (accounts, limits, XP, the fee payer, the gas wallet), a separate private repo that builds the router, the tool contract and the cards from a pinned commit of this repo and reports that commit at `/version`; Folio Auth; and the guidance layer that steers ChatGPT's replies, which is Folio's.
+Not in this repository: the hosted servers at `chatgpt.yeet.win` and `mcp.yeet.win` (accounts, limits, XP, the fee payer, the gas wallet); the private build that takes the router, the tool contract and the cards from this repo and reports a commit id for them at `/version`; Folio Auth; and the guidance layer that steers ChatGPT's replies, which is Folio's.
 
 ## Tracks
 
@@ -528,8 +543,8 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 | Track | What answers it |
 |---|---|
-| **Memecoins With Mechanics** (primary) | A daily wheel where every slice is a meme coin, streaks, stamps, XP tiers that set how much a person can YEET, a lucky wheel that leads into a trade, a coin card with a 24 h chart, and leaderboards. Nine Solana meme coins bought and sold through NEAR Intents |
-| **Agent Economy** | The assistant holds no keys: it prices and proposes, and cannot spend. Every buy stays inside the tier's per-trade and per-day caps, and every trade has a receipt with per-coin status, amounts and tx hashes |
+| **Agent Economy** | A second MCP server at `mcp.yeet.win` for coding agents, on the same account as ChatGPT. Two ways to hold signing power: the person approves the agent once and it signs with the person's own wallet, or the agent uses its own key and a budget the person funds. Per-trade and per-day caps for agent buys. Each server refuses the other's clients (`WRONG_ROUTE`), and agents are refused (`TERMS_REQUIRED`) until the person accepts the terms. Docs at [yeet.win/agents](https://yeet.win/agents/). In ChatGPT the model cannot trade at all |
+| **Memecoins With Mechanics** | YEET issues no coin. The mechanics sit around existing meme coins: a daily wheel where every slice is a coin, with a draw anyone can check; streaks; stamps; XP tiers that set how much a person can YEET; a lucky wheel that leads into a trade; leaderboards. Nine Solana meme coins bought and sold through NEAR Intents |
 
 ## Built by
 
@@ -562,7 +577,7 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 ## Licence
 
-All rights reserved by Chaintail Labs Inc., except `packages/sdk`; `packages/tx-guard` is all rights reserved under its own notice. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE). It may be released under the MIT License after the NEAR Hackathon judging period ends.
+All rights reserved by Chaintail Labs Inc., except `packages/sdk`, which is MIT. `packages/tx-guard` is all rights reserved under its own notice. You may read, clone, build and run this code to evaluate it; see [LICENSE](LICENSE). The repository and `packages/tx-guard` may be released under the MIT License after the NEAR Hackathon judging period ends.
 
 | Path | Licence |
 |---|---|
