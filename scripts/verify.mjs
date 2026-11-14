@@ -219,7 +219,8 @@ npmCheck('contract tests: tool contract schema, hidden trade tools, spin table',
 npmCheck('router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 94);
 npmCheck('widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262);
 npmCheck('SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93);
-npmCheck('typecheck: router, SDK (tsc) and widget sources', ['run', 'typecheck']);
+npmCheck('ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', '@yeet/ledger'], 95);
+npmCheck('typecheck: router, SDK, ledger (tsc) and widget sources', ['run', 'typecheck']);
 
 // Offline commands whose output the README quotes
 function npmOutput(args) {
@@ -254,7 +255,7 @@ function npmOutput(args) {
 }
 
 // (b) build, then every card template under 300 KB
-if (npmCheck('build: router, SDK and cards', ['run', 'build'])) {
+if (npmCheck('build: router, SDK, ledger and cards', ['run', 'build'])) {
   let templates;
   try {
     templates = readJson('packages/widget/dist/templates.json');
