@@ -156,7 +156,7 @@ describe('the words', () => {
   });
   it('lucky: names the coins, then offers the YEET with its amount from the server', () => {
     let d = say({lucky: lucky(null)});
-    assert.deepEqual(d.say, ['Today’s 5 hottest coins: WIF, BOME, PENGU, TRUMP, NEARKAT.', 'Tap the wheel to pick one.']);
+    assert.deepEqual(d.say, ['Today’s 5 lucky coins: WIF, BOME, PENGU, TRUMP, NEARKAT.', 'Tap the wheel to pick one.']);
     assert.equal(d.offer, null);
     d = say({lucky: lucky(2)});
     assert.deepEqual(d.offer, {coin: 'PENGU', amount_usdc: '5', lucky_id: 'l_7k2m9q4x8v1b', label: 'YEET $5 into PENGU', line: 'YEET $5 into PENGU and get a bonus spin: more XP and another stamp.'});

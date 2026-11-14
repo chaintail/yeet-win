@@ -3,7 +3,6 @@
   "result": {
     "structuredContent": {
       "solana": {
-        "address": "7Xq3vLmZp9RtYbW2cH5kNfJ8sD4gA6eU1oQzKxVnBr3T",
         "holdings": [
           {
             "symbol": "WIF",
@@ -28,7 +27,6 @@
         ]
       },
       "base": {
-        "address": "0x7a3f9c21b84e5d06c1a2f3e4d5b6a7980c1d2e3f",
         "usdc": "22.5"
       },
       "total_usd": "42.02",

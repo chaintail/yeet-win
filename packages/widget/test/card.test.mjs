@@ -470,12 +470,15 @@ test('the daily wheel carries meme coins only: no SOL slice in any fixture or in
 const CHAIN_WORDS = /\b(Base|Solana|NEAR|Ethereum|Arbitrum|Polygon|Bitcoin|Intents|network|chain)\b|0x[0-9a-fA-F]{4}|[0-9A-Za-z]{4,6}…[0-9A-Za-z]{4}/;
 const readable = (card) => [card.text(), ...card.$$('#root [aria-label], #root [title], #root [alt], #root [placeholder]')
   .flatMap((n) => ['aria-label', 'title', 'alt', 'placeholder'].map((a) => n.getAttribute(a) ?? ''))].join('\n');
-const FIXTURE_VIEW = {fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const FIXTURE_VIEW = {coin: 'coin', fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 
 test('no card names a chain or shows a wallet address, whatever the fixture', async () => {
   const names = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
   assert.ok(names.length >= 40);
-  for (const name of names) for (const bridge of BRIDGES) {
+  // The one exception: the Add funds card's Send USDC view shows the person's own deposit address and names its
+  // network (test/fund.test.mjs holds that view to its exact lines). The fixtures of a followed deposit open on it too.
+  const SEND_VIEW = new Set(['fund-crypto', 'fund-track', 'fund-track-ready']);
+  for (const name of names.filter((n) => !SEND_VIEW.has(n))) for (const bridge of BRIDGES) {
     const card = await mount(FIXTURE_VIEW[name.split('-')[0]], {bridge, initial: fixture(name).result});
     try { assert.doesNotMatch(readable(card), CHAIN_WORDS, `${name} on ${bridge}`); } finally { await card.close(); }
   }
@@ -491,8 +494,10 @@ test('one USDC number on home, and a route and receipt that name no network, whi
     assert.equal(card.$('[data-k=usdc]').textContent, '$54.75');
     assert.equal(card.$('[data-k="usdc:base"]'), null); assert.equal(card.$('[data-k="usdc:solana"]'), null);
     assert.doesNotMatch(readable(card), CHAIN_WORDS);
-    for (const w of Object.values(home.structuredContent.wallets)) assert.ok(!card.$('#root').innerHTML.includes(w.address.slice(0, 6)), 'no part of an address is in the card');
   } finally { await card.close(); }
+  // Without the per-network block the answer's own one number is shown.
+  card = await mount('home', {bridge: 'apps', initial: fixture('home').result});
+  try { assert.equal(card.$('[data-k=usdc]').textContent, '$42.50'); } finally { await card.close(); }
   // A balance that could not be read adds nothing; with neither read the number is a dash, never a zero.
   home.structuredContent.funding = {base_usdc: null, solana_usdc: '12.25', chosen: 'solana'};
   card = await mount('home', {bridge: 'apps', initial: home});
@@ -785,13 +790,14 @@ test('already spun: a reopened card shows today\'s spin at rest, from widget sta
   try { await left.frames(32); assert.equal(left.calls.length, 0); } finally { await left.close(); }
 });
 
-test('the lucky wheel: five hot coins, a spin picks one, the offer opens a 5 USDC YEET quote for it', async () => {
+test('the lucky wheel: five lucky coins, a spin picks one, the offer opens a 5 USDC YEET quote for it', async () => {
   const lucky = (slice) => ({structuredContent: {lucky: {lucky_id: 'l_7k2m9q4x8v1b', wheel: ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT'].map((coin) => ({coin})), slice, amount_usdc: '5', claimed: false}}});
   const card = await mount('lucky', {bridge: 'openai', initial: lucky(null), tools: {lucky_spin: () => lucky(2), yeet_propose: () => withExpiry(fixture('basket').result, VALID_MS)}});
   try {
     assert.equal(phase(card), 'lucky-ready');
     assert.deepEqual(coins(card), ['WIF', 'BOME', 'PENGU', 'TRUMP', 'NEARKAT']);
-    assert.match(card.text(), /Today’s 5 hottest coins: WIF, BOME, PENGU, TRUMP, NEARKAT\./);
+    assert.match(card.text(), /Today’s 5 lucky coins: WIF, BOME, PENGU, TRUMP, NEARKAT\./);
+    assert.doesNotMatch(card.text(), /\bhot(test)?\b/i, 'the coins are picked at random: the card never calls them hot');
     assert.equal(card.$('.wx-total').hidden, true, 'the lucky wheel shows coins, not the XP total');
     assert.ok(!card.$('[data-role=lucky-yeet]'), 'no offer before the spin');
     await card.click(hub(card));
@@ -998,3 +1004,15 @@ for (const bridge of BRIDGES) {
     } finally { await lost.close(); }
   });
 }
+
+// The amount row of the basket card on a narrow card (320 to 390 px, measured in Chrome): four chips share one row,
+// every chip may shrink, and the words of the fourth one ("$ Other") stay inside it. jsdom lays nothing out, so this
+// holds the rules that make it so.
+test('the amount chips fit a narrow card: each may shrink, and the "Other" chip keeps its words inside itself', async () => {
+  const {cardHtml} = await import('../index.mjs');
+  const html = cardHtml('basket');
+  assert.match(html, /\.amts>\*\{min-width:0;flex:1 1 0\}/);
+  assert.match(html, /@media \(max-width:400px\)\{\.amts\{gap:4px\}[^@]*\.amts label\{justify-content:flex-start;padding-left:8px;overflow:hidden\}[^@]*\.amts label \.hint\{left:19px\}\}/);
+  assert.match(html, /@media \(max-width:345px\)\{[^@]*font-size:13px[^@]*\.amts label \.hint\{left:16px\}\}/);
+  assert.doesNotMatch(html, /\.amts\{[^}]*flex-wrap/, 'one row, not two');
+});

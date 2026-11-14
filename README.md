@@ -2,41 +2,44 @@
 <!-- X POST LINK: (one line, added before submission) -->
 
 <p align="center">
+  <a href="https://yeet.win"><img src="brand/mark.svg" alt="YEET" width="88"></a>
+</p>
+
+<p align="center">
   <a href="https://yeet.win">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="brand/logo.svg">
       <source media="(prefers-color-scheme: light)" srcset="brand/logo-ink.svg">
-      <img alt="yeet.win" src="brand/logo-ink.svg" width="340">
+      <img alt="yeet.win" src="brand/logo-ink.svg" width="300">
     </picture>
   </a>
 </p>
 
-<h3 align="center">Meme-coin trading inside ChatGPT.</h3>
+<h3 align="center">Self-custody meme-coin trading inside ChatGPT, executed through NEAR Intents.</h3>
 
 <p align="center">
-  <b>YEET</b> buys. <b>SKEET</b> sells. Your own wallet approves every trade, and NEAR Intents does the swap.<br>
-  Powered by Folio's execution layer. In beta at <a href="https://yeet.win">yeet.win</a>.
+  <a href="docs/near-intents.md"><img alt="NEAR Intents" src="https://img.shields.io/badge/NEAR_Intents-000000?style=flat&logo=near&logoColor=white"></a>
+  <a href="docs/receipts/README.md"><img alt="Solana" src="https://img.shields.io/badge/Solana-9945FF?style=flat&logo=solana&logoColor=white"></a>
+  <a href="docs/receipts/README.md"><img alt="Base" src="https://img.shields.io/badge/Base-0052FF?style=flat"></a>
+  <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
+  <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
+  <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
+  <a href="#quick-start"><img alt="348 tests passing" src="https://img.shields.io/badge/348_tests_passing-22A35A?style=flat"></a>
+  <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
+  <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
 
 <p align="center">
-  <a href="docs/near-intents.md"><img alt="NEAR Intents 1Click" src="https://img.shields.io/badge/NEAR_Intents-1Click-000000?style=for-the-badge&logo=near&logoColor=white"></a>
-  <a href="docs/receipts/README.md"><img alt="Solana" src="https://img.shields.io/badge/Solana-coins_%26_USDC-9945FF?style=for-the-badge&logo=solana&logoColor=white"></a>
-  <a href="docs/receipts/README.md"><img alt="Base" src="https://img.shields.io/badge/Base-USDC-0052FF?style=for-the-badge"></a>
-  <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-embedded_wallets-1A1A1A?style=for-the-badge"></a>
-  <a href="contracts/yeet-tools.json"><img alt="ChatGPT Apps, MCP" src="https://img.shields.io/badge/ChatGPT_Apps-MCP-10A37F?style=for-the-badge&logo=modelcontextprotocol&logoColor=white"></a>
-  <br>
-  <a href=".nvmrc"><img alt="Node 24+" src="https://img.shields.io/badge/node-24%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="311 tests passing" src="https://img.shields.io/badge/tests-311_passing-22E27A?style=for-the-badge"></a>
-  <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=for-the-badge"></a>
-  <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/web-yeet.win-FFE03A?style=for-the-badge"></a>
+  <b>YEET</b> buys. <b>SKEET</b> sells. Your own wallet approves every trade, and NEAR Intents does the swap.<br>
+  Built by the Folio team. Powered by Folio's execution layer. In beta at <a href="https://yeet.win">yeet.win</a>.
 </p>
 
 <p align="center">
   <a href="https://yeet.win">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#authentication-security-and-privacy">Security</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
-  <a href="docs/safety.md">Safety</a> ·
   <a href="docs/receipts/README.md">Receipts</a>
 </p>
 
@@ -44,13 +47,39 @@
 
 ## What it is
 
-YEET is an MCP server that ChatGPT talks to, plus the cards it shows in the chat. You connect once (Google, Apple, or email and a code) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. You can't win if you don't YEET.
+YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is an MCP server that ChatGPT talks to, plus the cards it shows in the chat, and every trade is executed through NEAR Intents.
 
-<p align="center">
-  <img src="docs/screens/cards.png" alt="The four cards: basket, swapping, done, your coins" width="100%">
-  <br>
-  <sub>The in-chat cards: basket, swapping, done, your coins. Rendered from <code>packages/widget/fixtures</code>.</sub>
-</p>
+You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. You can't win if you don't YEET.
+
+- **Your own wallet approves every trade.** You press and hold the button on the card, and your own Privy embedded wallet signs. No server holds a key over anyone's funds.
+- **YEET pays the gas.** On Solana YEET's fee payer co-signs and pays the network fee; on Base a gas wallet tops up just in time. YEET adds no fee of its own.
+- **NEAR Intents does the swap**, chain to chain, through the 1Click API.
+- **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([docs/safety.md](docs/safety.md)).
+- **A game around the trades.** XP, streaks, a daily wheel, a lucky wheel, stamps and leaderboards ([below](#xp-streaks-wheels-leaderboards)).
+
+Trading is open to everyone in beta, with caps for new accounts: 25 USDC per trade, 100 USDC a day, at least 3 USDC per coin ([Limits](#limits)).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/card-basket.png" alt="The basket card: three coins, amounts, the 1Click quote and the YEET button" width="100%"><br><sub><b>Basket</b>: quote and press and hold</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/card-swapping.png" alt="The swapping card: one coin landed, two swapping" width="100%"><br><sub><b>Swapping</b>: one row per coin</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/card-done.png" alt="The receipt: every coin landed, XP earned" width="100%"><br><sub><b>Receipt</b>: coins landed, XP</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/card-your-coins.png" alt="Your bag: USDC and each coin with YEET more and SKEET" width="100%"><br><sub><b>Your bag</b>: YEET more or SKEET</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/readme/card-coin.png" alt="The coin card: WIF price, 24 hour chart and changes, YEET WIF" width="100%"><br><sub><b>Coin</b>: price and 24 h chart</sub></td>
+    <td align="center" valign="top"><img src="docs/readme/card-add-funds.png" alt="The Add funds card: a Solana deposit address with its QR code" width="100%"><br><sub><b>Add funds</b>: your own deposit address</sub></td>
+    <td align="center" valign="top"><img src="docs/readme/card-overview.png" alt="The overview card: USDC, XP with the tier, the streak" width="100%"><br><sub><b>Overview</b>: USDC, XP, streak</sub></td>
+    <td align="center" valign="top"><img src="docs/readme/card-lucky-wheel.png" alt="The lucky wheel landed on PENGU, with a press-and-hold YEET offer" width="100%"><br><sub><b>Lucky wheel</b>: YEET into the landed coin</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="4"><a href="https://yeet.win"><img src="docs/screens/landing.png" alt="The yeet.win landing page: Do you want to win? with YEET and SKEET buttons" width="100%"></a><br><sub><b><a href="https://yeet.win">yeet.win</a></b>: the landing page</sub></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Cards rendered at 390 px from <code>packages/widget/fixtures</code> with <code>npm run cards</code>; the addresses and names in them are invented.</sub></p>
 
 <!--
 CHATGPT SCREENSHOTS: three screenshots from the ChatGPT app, side by side. Put the files in docs/readme/
@@ -65,23 +94,24 @@ and uncomment this block.
 </table>
 -->
 
-## Highlights
+<!--
+YOUTUBE THUMBNAIL: the video thumbnail, linking to the video. Put the thumbnail in docs/readme/ and
+uncomment this block; set VIDEO_ID.
 
-- **Your own wallet approves every trade.** You press and hold the button on the card, and your own Privy embedded wallet signs. No server holds a signer on anyone's wallet.
-- **YEET pays the gas.** On Solana YEET's fee payer co-signs and pays the network fee; on Base a gas wallet tops up just in time. YEET adds no fee of its own.
-- **NEAR Intents does the swap**, chain to chain, through the 1Click API.
-- **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([Security](#security)).
-- **A game around the trades.** XP, streaks, a daily wheel, a lucky wheel, stamps and leaderboards ([Mechanics](#xp-streaks-wheels-leaderboards)).
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=VIDEO_ID">
+    <img src="docs/readme/video-thumbnail.jpg" alt="Watch YEET on YouTube" width="720">
+  </a>
+</p>
+-->
 
 ## Status
-
-YEET is in beta. Trading is open to every account, within the caps for new accounts: 25 USDC per trade, 100 USDC a day, at least 3 USDC per coin ([Limits](#limits)).
 
 | Piece | State |
 |---|---|
 | Landing page, [yeet.win](https://yeet.win) | Live. Source: `apps/landing` |
 | MCP server, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports its own commit (`server_commit`), the commit of this repo its cards, router and tool contract were built from (`yeet_win_commit`), whether trading is live, and the limits |
-| Trading | Live, in beta, within the [limits](#limits) of each account's tier |
+| Trading | Live, in beta, open to everyone within the [limits](#limits) of each account's tier |
 | Buys and sells through 1Click, chain to chain | Settled with real funds on Solana and on Base ([Measured results](#measured-results)) |
 | A 5-coin basket in one Solana transaction | Settled with real funds, one approval |
 | Balances held inside `intents.near` under the person's own key | Measured with real funds from a test wallet: a 3-coin buy with one approval in 28.6 s. The production cards use the 1Click chain-to-chain route |
@@ -124,15 +154,15 @@ sequenceDiagram
 ```
 
 1. **You ask for coins.** The model calls `yeet_propose`; the server quotes each coin on 1Click (a dry quote, no deposit address) and the basket card shows it.
-2. **You press and hold YEET** (0.8 s; letting go cancels). The card sends the one-time code it alone holds, the server takes a live quote with a 1Click deposit address per coin and answers with the transfers to sign.
-3. **Your own Privy embedded wallet signs inside the card** ([docs/CARD-SIGNING.md](docs/CARD-SIGNING.md), `packages/widget/src/trade-signing.js`). The first trade on a device asks once for a code sent to your email ("Trust this device"). An account that connected with Google or Apple finishes its trade on a YEET page that the card opens, with the same press and hold, until it has confirmed an email once ([docs/CARDS.md](docs/CARDS.md)).
+2. **You press and hold YEET** (0.8 s; letting go cancels). The card sends the one-time code it alone holds; the server takes a live quote with a 1Click deposit address per coin and answers with the transfers to sign.
+3. **Your own Privy embedded wallet signs inside the card** ([docs/CARD-SIGNING.md](docs/CARD-SIGNING.md), `packages/widget/src/trade-signing.js`). Trusting the device only comes up at the first trade in a ChatGPT surface.
 4. **The server sends the signed transfer.** On Solana, YEET's fee payer co-signs and pays the network fee, so the wallet needs no SOL, and a basket of up to 5 coins is one transaction with one approval. On Base a gas wallet tops up the wallet for the transfer.
 5. **NEAR Intents solvers swap**, and each coin lands in your own wallet. The card follows 1Click `/status` per coin and becomes the receipt.
 
 USDC can be on Solana or on Base; the coins are on Solana. Components, the leg state machine, the receipt format and the failure cases are in [docs/architecture.md](docs/architecture.md).
 
 <!--
-OPTIONAL GIF: a short loop of a press and hold turning into a receipt. Put the file in docs/readme/ and
+GIF: a short loop of a press and hold turning into a receipt. Put the file in docs/readme/ and
 uncomment this block.
 
 <p align="center">
@@ -140,41 +170,62 @@ uncomment this block.
 </p>
 -->
 
-<!--
-YOUTUBE THUMBNAIL: the video thumbnail, linking to the video. Put the thumbnail in docs/readme/ and
-uncomment this block; set VIDEO_ID.
+<details>
+<summary><b>NEAR Intents integration: endpoints and code</b></summary>
 
-## Watch
+<br>
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=VIDEO_ID">
-    <img src="docs/readme/video-thumbnail.jpg" alt="Watch YEET on YouTube" width="720">
-  </a>
-</p>
--->
+Every YEET and SKEET trade is a set of NEAR Intents swaps through the 1Click API at `https://1click.chaindefuser.com/v0`. Docs: [docs.near-intents.org](https://docs.near-intents.org).
 
-## Authentication, security and privacy
+| What we call | Endpoint | Code (`packages/router/src`) |
+|---|---|---|
+| Quote, one per coin (`EXACT_INPUT`; dry for the card's preview, live with a deposit address for the trade) | `POST /quote` | `OneClickClient.quote`, `quoteLegs` in `plan.ts` |
+| Deposit notice: tell 1Click the deposit tx hash so the swap starts at once | `POST /deposit/submit` | `OneClickClient.submitDeposit` |
+| Status, polled per coin until final | `GET /status` | `OneClickClient.status`, `trackPlan`, `replay` in `receipt.ts` |
+| Token list (asset ids, decimals) | `GET /tokens` | `OneClickClient.getTokens` |
 
-### Authentication: Folio Auth
+Every response is validated with zod, 5xx and timeouts are retried once, and every `correlationId` is kept (`oneclick.ts`, tested in `packages/router/test/oneclick.test.ts`). Assets are the bridged NEP-141 tokens NEAR Intents settles on `intents.near`. The receipt keeps the origin, NEAR and destination tx hashes of each coin. Field by field: [docs/near-intents.md](docs/near-intents.md).
 
-Sign-in runs on **Folio Auth**, the Folio team's own authorization server for ChatGPT apps. It was built before this hackathon for Folio's own ChatGPT app and is reused here; its source is Folio's and is not in this repository. It speaks OAuth 2.1 with OpenID Connect, the standard [OpenAI's Apps SDK asks for](https://developers.openai.com/plugins/build/auth).
+The hosted server runs this router, compiled from the pinned commit. The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
 
-Why Folio built its own: in October 2026 the team built and tested four candidates against one brief (Node `oidc-provider`, Ory Hydra, an Elixir/Phoenix server on AshAuthentication's OAuth 2 server with Boruta evaluated, and Better Auth's MCP plugin), plus OpenAI's reference example. The ready-made options each fell short on at least one of: the way ChatGPT registers itself as a client, binding a token to exactly one server, safe refresh-token rotation when several requests race, or carrying a Privy sign-in through to the person's account. Folio Auth builds on the open-source `oidc-provider` library with Folio's own storage, consent and account layer.
+</details>
 
-It handles discovery and client registration for ChatGPT, PKCE, a consent screen with three plain permissions (read, write, prepare), tokens checked with the server on every call, refresh-token rotation with replay detection, disconnect and revocation, and one YEET account per ChatGPT connection. ChatGPT never receives the person's Privy token.
+<details>
+<summary><b>The 23 tools in <code>contracts/yeet-tools.json</code></b></summary>
 
-### Security
+<br>
 
-- **Your own wallet approves every trade**, with a press and hold on the card. No server holds a key over anyone's funds, and the router in this repo holds no keys.
-- **The model cannot trade.** `execute_trade` and `submit_trade_signature` have `visible: false` in `contracts/yeet-tools.json`; `contracts/yeet-tools.test.mjs` asserts it and that no tool's model-visible output mentions `confirm`. Only the card holds the one-time code that starts a trade: `packages/widget/src/yeet-card.js` keeps it in one closure variable and clears it on use or change.
-- **YEET pays the gas.** The fee payer and the gas wallet pay network fees only; they cannot move a person's funds.
-- **Caps for new accounts while in beta:** 25 USDC per trade, 100 USDC a day, at least 3 USDC per coin ([Limits](#limits)).
+"Model" means the model can see and call the tool; "Card" means the card can call it.
 
-Details and the threat model: [docs/safety.md](docs/safety.md).
+| Tool | Model | Card | Scope | Card shown | Title |
+|---|:-:|:-:|---|---|---|
+| `yeet_overview` | yes | yes | `yeet:read` | overview | YEET overview |
+| `yeet_terms` | yes | no | `yeet:read` | none | YEET terms |
+| `yeet_accept_terms` | yes | no | `yeet:write` | none | Accept the YEET terms |
+| `yeet_referral` | yes | yes | `yeet:read` | referral | Win code |
+| `apply_referral` | no | yes | `yeet:write` | referral | Apply win code |
+| `yeet_home` | yes | yes | `yeet:read` | home | YEET home |
+| `yeet_coins` | yes | no | `yeet:read` | none | YEET coins |
+| `yeet_coin` | yes | no | `yeet:read` | coin | YEET coin |
+| `yeet_propose` | yes | yes | `yeet:write` | basket | Quote a YEET basket |
+| `yeet_quote` | yes | yes | `yeet:write` | basket | Refresh a YEET quote |
+| `execute_trade` | no | yes | `yeet:prepare` | receipt | Run a confirmed trade |
+| `submit_trade_signature` | no | yes | `yeet:prepare` | receipt | Send a trade transfer |
+| `trade_status` | yes | yes | `yeet:read` | receipt | Trade status |
+| `yeet_portfolio` | yes | yes | `yeet:read` | portfolio | YEET portfolio |
+| `yeet_fund` | yes | yes | `yeet:read` | fund | Fund your YEET account |
+| `skeet_propose` | yes | yes | `yeet:write` | basket | Quote a SKEET |
+| `yeet_leaderboard` | yes | yes | `yeet:read` | leaderboard | YEET leaderboard |
+| `yeet_checkin` | yes | yes | `yeet:read` | wheel | Daily check-in |
+| `daily_spin` | no | yes | `yeet:write` | wheel | Daily XP spin |
+| `yeet_profile` | yes | no | `yeet:read` | none | YEET profile |
+| `yeet_set_username` | yes | no | `yeet:write` | none | Set YEET username |
+| `lucky_wheel` | yes | yes | `yeet:read` | lucky | Lucky wheel |
+| `lucky_spin` | no | yes | `yeet:write` | lucky | Spin the lucky wheel |
 
-### Privacy
+Schemas, the error catalogue and the 11 cards: [contracts/README.md](contracts/README.md) and [docs/CARDS.md](docs/CARDS.md).
 
-ChatGPT sees what the cards need: a display name, balances, XP, quotes and trade status. It never sees the person's email, keys or Privy token. The full policy: [yeet.win/privacy](https://yeet.win/privacy/); the terms: [yeet.win/terms](https://yeet.win/terms/).
+</details>
 
 ## Quick start
 
@@ -182,10 +233,10 @@ ChatGPT sees what the cards need: a display name, balances, XP, quotes and trade
 
 1. In ChatGPT, open **Settings**, then **Apps**, and turn on **Developer mode** under **Advanced settings**.
 2. Choose **Create app**, name it YEET, set the MCP server URL to `https://chatgpt.yeet.win`, keep OAuth as the authentication, and create it.
-3. Sign in when ChatGPT asks.
+3. Sign in when ChatGPT asks: Google, then a code sent to your email.
 4. In any chat, say **@yeet me a win**.
 
-With sign-in you get the overview, the terms, quotes and baskets, the daily wheel and the lucky wheel, the leaderboards, your wallets and the funding card, and trades within your tier's limits.
+With sign-in you get the overview, the terms, quotes and baskets, coin prices, the daily wheel and the lucky wheel, the leaderboards, your account and the Add funds card, and trades within your tier's limits.
 
 ### Check it from this repo
 
@@ -193,19 +244,20 @@ Needs Node 24 or newer (`.nvmrc`, `engines`) and npm. No keys, no wallet, no fun
 
 ```bash
 git clone https://github.com/chaintail/yeet-win && cd yeet-win
-npm ci
+npm install
 ```
 
 | Command | What you should see |
 |---|---|
-| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  25 passed, 0 warned, 0 failed, 0 skipped` |
-| `npm run verify -- --offline` | The 15 checks that need no network, the other 10 skipped: `verify: PASS  15 passed, 0 warned, 0 failed, 10 skipped` |
-| `npm test` | The contract suite (10 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (224 tests) |
+| `npm install` | `audited 64 packages`, `found 0 vulnerabilities` |
+| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  26 passed, 0 warned, 0 failed, 0 skipped` |
+| `npm run verify -- --offline` | The 16 checks that need no network, the other 10 skipped: `verify: PASS  16 passed, 0 warned, 0 failed, 10 skipped` |
+| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (259 tests) |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
-| `npm run cards` | `65 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
+| `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
 
-`npm run verify` exits non-zero if any check fails. CI runs `npm run verify -- --offline` on every push ([.github/workflows/verify.yml](.github/workflows/verify.yml)); the script is [scripts/verify.mjs](scripts/verify.mjs).
+`npm run verify` exits non-zero if any check fails. CI runs `npm ci` and `npm run verify -- --offline` on every push ([.github/workflows/verify.yml](.github/workflows/verify.yml)); the script is [scripts/verify.mjs](scripts/verify.mjs).
 
 <details>
 <summary><b>Every check in <code>npm run verify</code></b></summary>
@@ -214,11 +266,11 @@ npm ci
 
 | Check | What it proves |
 |---|---|
-| contract tests (10) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed |
+| contract tests (12) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed |
 | router tests (77) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
-| widget tests (224) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
+| widget tests (259) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | typecheck | The router compiles under `tsc`; the card sources parse |
-| build, card sizes (10 lines) | The router and the cards build; each of the 10 card templates in `packages/widget/dist` is under 300 KB |
+| build, card sizes (11 lines) | The router and the cards build; each of the 11 card templates in `packages/widget/dist` is under 300 KB |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
 | server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it) |
 | server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` answers 401 without sign-in and offers the `yeet:prepare` OAuth scope |
@@ -243,10 +295,10 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (10 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (224 tests) |
+| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (259 tests) |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses in the command are random and well formed. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
-| `npm run cards` | 65 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
+| `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
 | `npm run build` | Builds the router and the cards |
 | `npm run typecheck` | The router under `tsc`, and the card sources |
 | `npm run test:contract` | The contract suite alone |
@@ -298,20 +350,22 @@ The code that ran these two results (the `intents.near` balance route and the 77
 
 </details>
 
-## NEAR Intents integration
+## Authentication, security and privacy
 
-Every YEET and SKEET trade is a set of NEAR Intents swaps through the 1Click API at `https://1click.chaindefuser.com/v0`. Docs: [docs.near-intents.org](https://docs.near-intents.org).
+**Authentication: Folio Auth.** Sign-in runs on **Folio Auth**, the Folio team's own authorization server for ChatGPT apps. It was built before this hackathon for Folio's own ChatGPT app and is reused here; its source is Folio's and is not in this repository. It speaks OAuth 2.1 with OpenID Connect, the standard [OpenAI's Apps SDK asks for](https://developers.openai.com/plugins/build/auth).
 
-| What we call | Endpoint | Code (`packages/router/src`) |
-|---|---|---|
-| Quote, one per coin (`EXACT_INPUT`; dry for the card's preview, live with a deposit address for the trade) | `POST /quote` | `OneClickClient.quote`, `quoteLegs` in `plan.ts` |
-| Deposit notice: tell 1Click the deposit tx hash so the swap starts at once | `POST /deposit/submit` | `OneClickClient.submitDeposit` |
-| Status, polled per coin until final | `GET /status` | `OneClickClient.status`, `trackPlan`, `replay` in `receipt.ts` |
-| Token list (asset ids, decimals) | `GET /tokens` | `OneClickClient.getTokens` |
+In October 2026 the team built and tested four candidates against one brief: Node `oidc-provider`, Ory Hydra, an Elixir/Phoenix server (AshAuthentication's OAuth 2 server, with Boruta evaluated) and Better Auth's MCP plugin, plus OpenAI's reference example. The ready-made options each fell short on at least one of: the way ChatGPT registers itself as a client, binding a token to exactly one server, safe refresh-token rotation when several requests race, or carrying a Privy sign-in through to the person's account. Folio Auth builds on the open-source `oidc-provider` library with Folio's own storage, consent and account layer.
 
-Every response is validated with zod, 5xx and timeouts are retried once, and every `correlationId` is kept (`oneclick.ts`, tested in `packages/router/test/oneclick.test.ts`). Assets are the bridged NEP-141 tokens NEAR Intents settles on `intents.near`. The receipt keeps the origin, NEAR and destination tx hashes of each coin. Field by field: [docs/near-intents.md](docs/near-intents.md).
+It handles discovery and client registration for ChatGPT, PKCE, a consent screen with three plain permissions (read, write, prepare), tokens checked with the server on every call, refresh-token rotation with replay detection, disconnect and revocation, and one YEET account per ChatGPT connection. ChatGPT never receives the person's Privy token.
 
-The hosted server runs this router, compiled from the pinned commit. The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
+**Security.**
+
+- **Your own wallet approves every trade**, with a press and hold on the card. No server holds a key over anyone's funds.
+- **YEET pays the gas.** The person's wallet needs no SOL or ETH for a trade.
+- **Caps while in beta:** 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin for new accounts ([Limits](#limits)).
+- The threat model and every check: [docs/safety.md](docs/safety.md).
+
+**Privacy.** ChatGPT sees a display name, balances, XP, quotes and trade status. It never sees an email, a key, the Privy token or a deposit address. The full policy: [yeet.win/privacy](https://yeet.win/privacy/); the terms: [yeet.win/terms](https://yeet.win/terms/).
 
 ## Limits
 
@@ -332,24 +386,22 @@ Served by [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) (`limits.
 
 ## XP, streaks, wheels, leaderboards
 
-<table>
+<table align="center">
   <tr>
-    <td align="center" width="25%"><img src="docs/readme/card-overview.png" alt="The overview card: USDC, XP with the tier, the streak" width="100%"><br><sub>Overview</sub></td>
-    <td align="center" width="25%"><img src="docs/readme/card-daily-wheel.png" alt="The daily wheel: every slice is a meme coin, with the streak days under it" width="100%"><br><sub>Daily wheel</sub></td>
-    <td align="center" width="25%"><img src="docs/readme/card-lucky-wheel.png" alt="The lucky wheel landed on PENGU, with a press-and-hold YEET offer" width="100%"><br><sub>Lucky wheel</sub></td>
-    <td align="center" width="25%"><img src="docs/readme/card-leaderboard.png" alt="The leaderboard by XP, with your own row" width="100%"><br><sub>Leaderboard</sub></td>
+    <td align="center" valign="top"><img src="docs/readme/card-daily-wheel.png" alt="The daily wheel: every slice is a meme coin, with the streak days under it" width="300"><br><sub><b>Daily wheel</b>: XP, streak, stamps</sub></td>
+    <td align="center" valign="top"><img src="docs/readme/card-leaderboard.png" alt="The leaderboard by XP, with your own row" width="300"><br><sub><b>Leaderboard</b></sub></td>
   </tr>
 </table>
-
-<p align="center"><sub>Rendered from <code>packages/widget/fixtures</code> with <code>npm run cards</code>.</sub></p>
 
 - **XP** for every trade and every spin. XP sets your tier, and the tier sets how much you can YEET.
 - **Streaks.** Consecutive days build a streak. Day 3 and day 7 are milestones, and they repeat; each gives an extra spin.
 - **Daily wheel.** Every slice is a meme coin. A spin pays XP and adds a stamp of that coin; stamps fill cards of 7.
-- **Lucky wheel.** Five hot coins. YEET 5 USDC into the coin it lands on for a bonus spin and a stamp.
+- **Lucky wheel.** Today's 5 lucky coins, picked at random. YEET 5 USDC into the coin it lands on for a bonus spin and a stamp.
 - **Leaderboards** rank players by XP, by USDC won and lost on SKEETs, by best percent win, and by coin.
 
-The server draws; the card lands on the slice the server names. The draw table is `x-yeet-spin` in `contracts/yeet-tools.json`. Defined in `contracts/yeet-tools.json` and [contracts/README.md](contracts/README.md); the cards and how they read each field are in `packages/widget/src` and [docs/WHEEL-CARD.md](docs/WHEEL-CARD.md).
+The server draws; the card lands on the slice the server names. The draw table is `x-yeet-spin` in `contracts/yeet-tools.json` ([contracts/README.md](contracts/README.md)); the cards and how they read each field are in `packages/widget/src` and [docs/WHEEL-CARD.md](docs/WHEEL-CARD.md).
+
+**Coins.** `packages/router/src/catalog.json` (at most 25 entries, enforced by `CatalogSchema` in `catalog.ts`). Tradable on Solana: USDC, SOL, and the meme coins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`; `npm run verify` checks they still match.
 
 ## Repo layout
 
@@ -357,7 +409,7 @@ The server draws; the card lands on the slice the server names. The draw table i
 yeet-win/
 ├── apps/landing/        the yeet.win pages: home, /docs/, /privacy/, /terms/
 ├── brand/               design tokens, logo, mark, app icon, parts sheet (kit.html)
-├── contracts/           yeet-tools.json, the tool contract (22 tools), its validator and test
+├── contracts/           yeet-tools.json, the tool contract (23 tools, 11 cards), its validator and test
 ├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, receipts/
 ├── examples/receipt/    a replayable receipt and its /status answers
 ├── packages/
@@ -375,20 +427,16 @@ yeet-win/
 |---|---|
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
-| `contracts` | `yeet-tools.json`, the tool contract (22 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
+| `contracts` | `yeet-tools.json`, the tool contract (23 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |
 | `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, `judging.md`, `receipts/`, `screens/`, `readme/` |
 | `scripts/verify.mjs` | `npm run verify` |
 
-The hosted server at `chatgpt.yeet.win` (sign-in, accounts, limits, XP, the fee payer, the gas wallet) is a separate private repo. It builds the router, the tool contract and the cards from a pinned commit of this repo and reports that commit at `/version`.
-
 </details>
 
-## Coins
-
-`packages/router/src/catalog.json` (at most 25 entries, enforced by `CatalogSchema` in `catalog.ts`). Tradable on Solana: USDC, SOL, and the meme coins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`; `npm run verify` checks they still match, and `npm run refresh-catalog -w @yeet/router` re-fetches `/tokens`, reports drift and exits 1 on it.
+Not in this repository: the hosted server at `chatgpt.yeet.win` (accounts, limits, XP, the fee payer, the gas wallet), a separate private repo that builds the router, the tool contract and the cards from a pinned commit of this repo and reports that commit at `/version`; Folio Auth; and the guidance layer that steers ChatGPT's replies, which is Folio's.
 
 ## Tracks
 
@@ -396,7 +444,7 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 | Track | What answers it |
 |---|---|
-| **Memecoins With Mechanics** (primary) | A daily wheel where every slice is a meme coin, streaks, stamps, XP tiers that set how much a person can YEET, a lucky wheel that leads into a trade, and leaderboards. Nine Solana meme coins bought and sold through NEAR Intents |
+| **Memecoins With Mechanics** (primary) | A daily wheel where every slice is a meme coin, streaks, stamps, XP tiers that set how much a person can YEET, a lucky wheel that leads into a trade, a coin card with a 24 h chart, and leaderboards. Nine Solana meme coins bought and sold through NEAR Intents |
 | **Agent Economy** | The assistant holds no keys: it prices and proposes, and cannot spend. Every buy stays inside the tier's per-trade and per-day caps, and every trade has a receipt with per-coin status, amounts and tx hashes |
 
 ## Built by
@@ -416,11 +464,17 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
   </tr>
 </table>
 
-- The guidance layer that steers ChatGPT's replies is Folio's and lives outside this repository.
+<details>
+<summary><b>Credits and earlier work</b></summary>
+
+<br>
+
 - Earlier work: the wheel engine started from the prize wheel in Folio's event app; the server is Folio's ChatGPT connector adapted to YEET. Commit dates: `git log --reverse`; see [docs/judging.md](docs/judging.md).
 - Swaps: [NEAR Intents](https://docs.near-intents.org) 1Click. Wallets: Privy embedded wallets.
 - Type: the logo and display headings are outlines of Archivo Italic (SIL Open Font License 1.1), built by `brand/tools/outline.py`; no font file ships.
 - Libraries: zod, TypeScript, tsx, vitest, happy-dom, esbuild; versions in `package-lock.json`. The code was written with AI coding agents.
+
+</details>
 
 ## Licence
 

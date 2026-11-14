@@ -94,3 +94,22 @@ test('tool _meta follows the contract: the trade tool is card-only', () => {
   assert.equal(toolMeta('yeet_propose')['openai/widgetAccessible'], true);
   assert.deepEqual(toolMeta('yeet_coins'), {ui: {visibility: ['model', 'app']}, 'openai/widgetAccessible': false});
 });
+
+// ChatGPT never types an address. What the model reads of a result is `structuredContent` and `content`; `_meta` is
+// card-only. No fixture of a tool the model can call carries an EVM or a Solana address there (a transaction id on a
+// receipt is longer than either and is not an address).
+test('no result the model reads carries an address: every fixture of a model-visible tool, content and structuredContent', () => {
+  const EVM = /(?<![0-9a-fA-F])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/, SOL = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/;
+  assert.match('to 0x7a3f9c21b84e5d06c1a2f3e4d5b6a7980c1d2e3f.', EVM); assert.match('"7Xq3vLmZp9RtYbW2cH5kNfJ8sD4gA6eU1oQzKxVnBr3T"', SOL);
+  let seen = 0, withMeta = 0;
+  for (const f of readdirSync(fixtureDir).filter((x) => x.endsWith('.json'))) {
+    const {tool, result} = fixture(f.slice(0, -5));
+    if (!contract.tools[tool].visible) continue;
+    seen += 1;
+    const read = JSON.stringify([result.structuredContent ?? null, result.content ?? null]);
+    assert.doesNotMatch(read, EVM, `${f}: an EVM address where the model reads`);
+    assert.doesNotMatch(read, SOL, `${f}: a Solana address where the model reads`);
+    if (result._meta?.['yeet/deposit']) withMeta += 1;
+  }
+  assert.ok(seen >= 30, `${seen} fixtures`); assert.equal(withMeta, 5, 'the deposit addresses ride in _meta of the five yeet_fund fixtures only');
+});

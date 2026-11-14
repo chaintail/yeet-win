@@ -1223,7 +1223,7 @@
     },
     "lucky": {
       "type": "object",
-      "description": "The lucky wheel: the server’s hottest coins today; YEET amount_usdc into the landed coin for one bonus daily spin and a stamp of that coin.",
+      "description": "The lucky wheel: the coins the server picked at random for today, not by popularity; YEET amount_usdc into the landed coin for one bonus daily spin and a stamp of that coin.",
       "properties": {
         "lucky_id": {
           "$ref": "#/$defs/lucky_id"
@@ -1777,6 +1777,151 @@
         "suggestions"
       ],
       "additionalProperties": false
+    },
+    "change_pct": {
+      "type": "object",
+      "description": "Price change in percent over the last 1 hour, 6 hours and 24 hours (1.5 is +1.5%). A window the price source does not have is null.",
+      "properties": {
+        "h1": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "h6": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "h24": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "h1",
+        "h6",
+        "h24"
+      ],
+      "additionalProperties": false
+    },
+    "deposit_watch": {
+      "type": "object",
+      "description": "How far a deposit to the person’s YEET deposit address is, when the server follows it. steps: the stages this account’s card shows, in order (only stages the server can really observe are listed). stage: where it is now; other_coin: a coin that is not USDC arrived, named in coin. arrived_usdc: the USDC that arrived, once stage is ready. No address is ever in here.",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "waiting",
+              "found",
+              "preparing",
+              "ready"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "stage": {
+          "enum": [
+            "waiting",
+            "found",
+            "preparing",
+            "ready",
+            "other_coin"
+          ]
+        },
+        "arrived_usdc": {
+          "$ref": "#/$defs/usdc"
+        },
+        "coin": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9$.]{1,16}$",
+          "description": "The coin that arrived when stage is other_coin, as its symbol."
+        }
+      },
+      "required": [
+        "steps",
+        "stage"
+      ],
+      "additionalProperties": false
+    },
+    "deposit": {
+      "type": "object",
+      "description": "Card only (result _meta, never structuredContent or content): the connected account’s own YEET deposit addresses, one per network it can be funded on today. default is the network a first YEET spends from; the Add funds card opens on it. The model never reads an address.",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/network"
+        },
+        "networks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "network": {
+                    "const": "solana"
+                  },
+                  "address": {
+                    "$ref": "#/$defs/solana_address"
+                  }
+                },
+                "required": [
+                  "network",
+                  "address"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "network": {
+                    "const": "base"
+                  },
+                  "address": {
+                    "$ref": "#/$defs/base_address"
+                  }
+                },
+                "required": [
+                  "network",
+                  "address"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "default",
+        "networks"
+      ],
+      "additionalProperties": false
     }
   },
   "tools": {
@@ -1794,7 +1939,7 @@
           "app_version": {
             "type": "string",
             "enum": [
-              "tools-3"
+              "tools-6"
             ],
             "description": "The tools version this tool list was built for."
           },
@@ -2053,50 +2198,16 @@
       "outputSchema": {
         "type": "object",
         "properties": {
-          "wallets": {
-            "type": "object",
-            "properties": {
-              "base": {
-                "type": "object",
-                "properties": {
-                  "address": {
-                    "$ref": "#/$defs/base_address"
-                  },
-                  "usdc": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/$defs/usdc"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "address",
-                  "usdc"
-                ],
-                "additionalProperties": false
+          "usdc": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/usdc"
               },
-              "solana": {
-                "type": "object",
-                "properties": {
-                  "address": {
-                    "$ref": "#/$defs/solana_address"
-                  }
-                },
-                "required": [
-                  "address"
-                ],
-                "additionalProperties": false
+              {
+                "type": "null"
               }
-            },
-            "required": [
-              "base",
-              "solana"
             ],
-            "additionalProperties": false
+            "description": "All the USDC the person can YEET with, as one number. null: it could not be read just now."
           },
           "funding": {
             "$ref": "#/$defs/funding"
@@ -2111,7 +2222,7 @@
           },
           "fund_url": {
             "$ref": "#/$defs/https_url",
-            "description": "Where the person adds USDC: a transfer on Base or on Solana, or by card. The card opens it from its Add funds button while ready is needs_funds."
+            "description": "The YEET funding page. The card opens it from its Add funds button while ready is needs_funds."
           },
           "xp": {
             "anyOf": [
@@ -2158,7 +2269,7 @@
           }
         },
         "required": [
-          "wallets",
+          "usdc",
           "ready",
           "xp",
           "recent_wins"
@@ -2224,18 +2335,33 @@
                       "type": "null"
                     }
                   ]
+                },
+                "change_pct": {
+                  "$ref": "#/$defs/change_pct"
                 }
               },
               "required": [
                 "symbol",
                 "name",
                 "kind",
-                "price_usd"
+                "price_usd",
+                "change_pct"
               ],
               "additionalProperties": false
             },
             "minItems": 0,
             "maxItems": 25
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the prices were read; null when no price could be read just now."
           },
           "limits": {
             "type": "object",
@@ -2269,6 +2395,7 @@
         },
         "required": [
           "coins",
+          "as_of",
           "limits"
         ],
         "additionalProperties": false
@@ -2289,6 +2416,295 @@
         "TEMPORARILY_UNAVAILABLE",
         "TERMS_REQUIRED"
       ]
+    },
+    "yeet_coin": {
+      "priority": "P1",
+      "title": "YEET coin",
+      "description": "Shows the coin card for one coin: its USD price, its change over 1, 6 and 24 hours, the person's holding and the basket limits.",
+      "invocation": {
+        "invoking": "Looking up the coin…",
+        "invoked": "Coin looked up"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "The coin's symbol as yeet_coins lists it, for example WIF."
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "$ref": "#/$defs/symbol"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "kind": {
+            "enum": [
+              "meme",
+              "major"
+            ]
+          },
+          "price_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/amount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change_pct": {
+            "$ref": "#/$defs/change_pct"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the price was read; null when no price could be read just now."
+          },
+          "market_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Market value in USD, or null."
+          },
+          "volume_24h_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "USD traded in the last 24 hours, or null."
+          },
+          "liquidity_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "USD in the coin's trading pools, or null."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 280
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Third-party text about the coin from its listing on a market data site: the coin's own project's claims, not YEET's."
+          },
+          "website": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/https_url"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The coin's own website as a market data site lists it (third-party), or null; the card does not show it."
+          },
+          "x": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/https_url"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The coin's profile on X as a market data site lists it (third-party), or null; the card does not show it."
+          },
+          "holding": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "$ref": "#/$defs/amount"
+                  },
+                  "usd": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/usdc"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "usd"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person holds of this coin; null when they hold none or it could not be read just now."
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "min_leg_usdc": {
+                "$ref": "#/$defs/usdc"
+              },
+              "max_trade_usdc": {
+                "$ref": "#/$defs/usdc"
+              },
+              "max_legs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "default_usdc": {
+                "$ref": "#/$defs/usdc"
+              }
+            },
+            "required": [
+              "min_leg_usdc",
+              "max_trade_usdc",
+              "max_legs",
+              "default_usdc"
+            ],
+            "additionalProperties": false
+          },
+          "suggestions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "Next actions, in order.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "enum": [
+                    "research",
+                    "yeet",
+                    "moving"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                },
+                "say": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "What the person would say to pick it."
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "say"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "guidance": {
+            "$ref": "#/$defs/guidance"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "kind",
+          "price_usd",
+          "change_pct",
+          "as_of",
+          "market_cap_usd",
+          "volume_24h_usd",
+          "liquidity_usd",
+          "description",
+          "website",
+          "x",
+          "holding",
+          "limits",
+          "suggestions"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "scope": "yeet:read",
+      "card": "coin",
+      "visible": true,
+      "widgetAccessible": false,
+      "errors": [
+        "INVALID_ARGUMENT",
+        "COIN_NOT_SUPPORTED",
+        "REAUTH_REQUIRED",
+        "TEMPORARILY_UNAVAILABLE",
+        "TERMS_REQUIRED"
+      ],
+      "resultMeta": {
+        "yeet/chart": {
+          "type": "object",
+          "description": "Card only: the coin's price over the last 24 hours, oldest first, about one point an hour. Left out when no history could be read.",
+          "properties": {
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 48
+            }
+          },
+          "required": [
+            "points"
+          ],
+          "additionalProperties": false
+        }
+      }
     },
     "yeet_propose": {
       "priority": "P0",
@@ -2948,9 +3364,6 @@
           "solana": {
             "type": "object",
             "properties": {
-              "address": {
-                "$ref": "#/$defs/solana_address"
-              },
               "holdings": {
                 "type": "array",
                 "items": {
@@ -2985,7 +3398,6 @@
               }
             },
             "required": [
-              "address",
               "holdings"
             ],
             "additionalProperties": false
@@ -2993,9 +3405,6 @@
           "base": {
             "type": "object",
             "properties": {
-              "address": {
-                "$ref": "#/$defs/base_address"
-              },
               "usdc": {
                 "anyOf": [
                   {
@@ -3008,7 +3417,6 @@
               }
             },
             "required": [
-              "address",
               "usdc"
             ],
             "additionalProperties": false
@@ -3066,6 +3474,13 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "method": {
+            "enum": [
+              "crypto",
+              "card"
+            ],
+            "description": "How the person wants to add money: crypto (send USDC to their YEET deposit address) or card (pay by card on the YEET page). Leave it out when they have not chosen: the card then shows both choices."
+          },
           "card_build": {
             "$ref": "#/$defs/card_build"
           }
@@ -3095,11 +3510,33 @@
             "minItems": 1,
             "maxItems": 6,
             "uniqueItems": true,
-            "description": "Amounts the funding page offers, in USDC."
+            "description": "Amounts the card payment offers, in USDC."
+          },
+          "method": {
+            "enum": [
+              "crypto",
+              "card"
+            ],
+            "description": "The view the card opens on: the method the tool was called with. Left out: the card shows both choices."
           },
           "fund_url": {
             "$ref": "#/$defs/https_url",
-            "description": "The YEET funding page. The card opens it; with ?amount= it starts on that preset."
+            "description": "The YEET funding page, for a card payment. The card opens it; with ?amount= it starts on that preset."
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "crypto",
+                "card"
+              ]
+            },
+            "maxItems": 2,
+            "uniqueItems": true,
+            "description": "The ways this account can add money right now. Left out: both. One entry: the card shows that one alone. Empty: adding funds is not available for this account yet, and the card says so."
+          },
+          "watch": {
+            "$ref": "#/$defs/deposit_watch"
           },
           "guidance": {
             "$ref": "#/$defs/guidance"
@@ -3110,6 +3547,11 @@
           "presets"
         ],
         "additionalProperties": false
+      },
+      "resultMeta": {
+        "yeet/deposit": {
+          "$ref": "#/$defs/deposit"
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -3860,7 +4302,7 @@
     "home": {
       "uri": "ui://yeet/home-v1.html",
       "title": "YEET home",
-      "description": "Wallet readiness, USDC balance, XP, streak and the daily spin."
+      "description": "Account readiness, USDC balance, XP, streak and the daily spin."
     },
     "basket": {
       "uri": "ui://yeet/basket-v1.html",
@@ -3890,17 +4332,22 @@
     "lucky": {
       "uri": "ui://yeet/lucky-v1.html",
       "title": "Lucky wheel",
-      "description": "A trading offer: five hot coins, the wheel picks one, and a YEET of the offered amount into it."
+      "description": "A trading offer: five coins picked at random, the wheel picks one, and a YEET of the offered amount into it."
     },
     "fund": {
       "uri": "ui://yeet/fund-v1.html",
       "title": "Add funds",
-      "description": "The person’s USDC as one number, amount presets and one button that opens the YEET funding page."
+      "description": "Add funds: two choices. Send USDC shows the person’s YEET deposit address in full with a Copy button, a QR code and the one network to send on; Pay by card has amount presets and the button that opens the YEET funding page. The card reports back when USDC arrives."
     },
     "referral": {
       "uri": "ui://yeet/referral-v1.html",
       "title": "Win code",
       "description": "One input for a win code, starting with WIN, with Apply and Skip."
+    },
+    "coin": {
+      "uri": "ui://yeet/coin-v1.html",
+      "title": "YEET coin",
+      "description": "One coin: its logo, ticker and name, the price, a small chart of the last 24 hours, the change over 1 hour, 6 hours and 24 hours, what the person holds of it, and one YEET button that asks the chat for a basket of it."
     }
   },
   "x-yeet-meta": {
@@ -3908,15 +4355,21 @@
     "card": "yeet/card",
     "build": "yeet/build",
     "account": "yeet/account",
-    "failure": "yeet/failure"
+    "failure": "yeet/failure",
+    "chart": "yeet/chart",
+    "deposit": "yeet/deposit"
   },
   "x-yeet-app": {
     "manage_url": "https://chatgpt.com/plugins",
     "refresh_label": "Refresh YEET in ChatGPT",
     "refresh_steps": "open YEET there, select Refresh, then start a new chat",
-    "tools_version": "tools-3",
-    "tools_versions_past": [],
-    "tools_hash": "0b5c12071afc0c1d2e12694e571a5a56de47d9d33cf54137771dd6d2e872d0ad"
+    "tools_version": "tools-6",
+    "tools_versions_past": [
+      "tools-3",
+      "tools-4",
+      "tools-5"
+    ],
+    "tools_hash": "62d4cf64559dc91f9adfb53742f5d58a35c346f0f0ac77ff7155d246509627a4"
   },
   "x-yeet-spin": {
     "base_xp": 5,

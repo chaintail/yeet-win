@@ -140,6 +140,8 @@ html[data-theme=light]{background:#fff}
 .yc-h .meta{margin-left:auto;font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute);text-align:right}
 .yc-sub{margin:-6px 0 14px;font-size:15px;color:var(--yc-mute)}
 .amts{display:flex;gap:6px;margin-bottom:12px}
+/* Four in one row at any card width from 320 px: every chip may shrink (min-width 0), and the row gets tighter when narrow. */
+.amts>*{min-width:0;flex:1 1 0}
 .amts button{flex:1;height:38px;border:0;border-radius:12px;background:var(--yc-raise);color:var(--yc-fg);font:700 15px var(--mono);cursor:pointer;box-shadow:inset 0 0 0 1px var(--yc-line);transition:background .25s,color .25s,transform .3s var(--spring)}
 .amts button[aria-pressed=true]{background:var(--yc-fg);color:var(--yc-bg);transform:scale(1.04)}
 .rows{display:grid;gap:8px}
@@ -261,6 +263,9 @@ h1{margin:0}
 .amts label.on{background:var(--yc-fg);color:var(--yc-bg);transform:scale(1.04)}
 .amts label:focus-within{box-shadow:inset 0 0 0 2px var(--yc-accent)}
 .amts button:disabled,.amts label:has(input:disabled){opacity:.5;cursor:default}
+/* Narrow cards (320 to 400 px): the fourth chip ("$ Other") keeps its words inside itself and inside the card. */
+@media (max-width:400px){.amts{gap:4px}.amts button,.amts label,.amts label input{font-size:14px}.amts label{justify-content:flex-start;padding-left:8px;overflow:hidden}.amts label input{width:100%;flex:1}.amts label .hint{left:19px}}
+@media (max-width:345px){.amts button,.amts label,.amts label input{font-size:13px}.amts label{padding-left:6px}.amts label .hint{left:16px}}
 .stp button:disabled{opacity:.35;cursor:default}
 .row .est{font:600 13px var(--mono);color:var(--yc-mute);text-align:right;white-space:nowrap}
 .row .est b{display:block;color:var(--yc-fg);font:800 15px var(--mono)}
@@ -382,7 +387,63 @@ h1{margin:0}
 .signin-label{display:block;margin:10px 0 4px;font-size:12.5px;font-weight:600;color:var(--yc-mute)}.ov-lead{margin:6px 0 10px;font-size:14.5px;line-height:1.4}
 /*#if referral*/.ref-row{display:flex;gap:8px;margin:10px 0 4px}.ref-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--yc-bg);color:var(--yc-fg);font:700 16px var(--mono);letter-spacing:.12em;text-transform:uppercase;box-sizing:border-box}.ref-row input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--yc-accent)}.ref-row .btn{flex:0 0 auto}/*#end*/
 .yc.terms .msg{margin:0}.yc.terms .tx{display:inline-block;margin-top:8px}
-/*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}/*#end*/
+/*#if coin*/
+/* The coin card: the logo lands (popin) and keeps a slow beat, the chips arrive one after another, the 24 hour line
+   draws itself once (a clip that opens from the left) and its last point keeps breathing. */
+.coin-h{display:flex;align-items:center;gap:14px;margin:0 0 16px}
+.coin-logo{flex:none;width:76px;height:76px;border-radius:20px;overflow:hidden;background:var(--yc-raise);box-shadow:0 0 0 1px var(--yc-line),0 12px 28px -14px rgba(106,72,255,.8);animation:popin .6s .15s var(--spring) both,beat 4.8s 1.2s ease-in-out infinite}
+.coin-logo .cv,.coin-logo .cv img{width:100%;height:100%;border-radius:0}
+.coin-logo .cv.nologo{font-size:36px}
+.coin-nm{min-width:0;display:grid;gap:4px}
+.coin-sym{margin:0;font:800 40px/1 var(--disp);font-stretch:75%;letter-spacing:-.01em;overflow-wrap:anywhere}
+.coin-name{font-size:16px;line-height:1.2;color:var(--yc-mute);overflow-wrap:anywhere}
+.yc.coin .coin-px{margin:0 0 10px}
+.yc.coin .coin-px .v{overflow-wrap:anywhere}
+.coin-chart{position:relative;height:56px;margin:0 0 12px;color:var(--mint)}
+.coin-chart.dn{color:var(--rose)}
+.gpt[data-theme=light] .coin-chart.up{color:#05935F}.gpt[data-theme=light] .coin-chart.dn{color:#D62F5F}
+.coin-chart svg{width:100%;height:100%;overflow:visible;animation:sparkDraw 1.1s .35s var(--ease-out) both}
+.coin-chart .line{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.coin-chart .area{fill:currentColor;stroke:none;opacity:.12}
+.coin-chart .dot{position:absolute;width:8px;height:8px;margin:-4px 0 0 -6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent);animation:popin .4s 1.3s var(--spring) both,breathe 2.8s 1.8s ease-in-out infinite}
+@keyframes sparkDraw{from{clip-path:inset(-8px 100% -8px 0)}to{clip-path:inset(-8px -8px -8px 0)}}
+.coin-chg .chip{font-size:14px;padding:5px 11px;gap:7px;animation:popin .45s var(--spring) both}
+.coin-chg .chip:nth-child(1){animation-delay:.35s}.coin-chg .chip:nth-child(2){animation-delay:.43s}.coin-chg .chip:nth-child(3){animation-delay:.51s}
+.coin-chg .chip b{font-weight:600;color:var(--yc-mute);letter-spacing:.06em}
+.coin-chg .chip.up{background:rgba(46,240,166,.12);box-shadow:inset 0 0 0 1px rgba(46,240,166,.4)}
+.coin-chg .chip.dn{background:rgba(255,92,138,.12);box-shadow:inset 0 0 0 1px rgba(255,92,138,.42)}
+.gpt[data-theme=light] .coin-chg .chip.dn{color:#C8204F}
+.coin-held{margin:0 0 4px;font-size:15px;color:var(--yc-mute)}
+.coin-held b{color:var(--yc-fg);font:700 14.5px var(--mono)}
+.yc.coin .acts-row{margin-top:12px}
+.coin-foot{justify-content:center}
+/*#end*/
+/*#if fund*/.yc.fund .amts{margin-bottom:14px}.yc.fund .btn.cta{text-decoration:none}.yc.fund .note{margin-top:12px}
+/* Add funds: the two choices, then the deposit address (QR, the address in full, Copy, the one network line). */
+.fund-pick{display:grid;gap:10px}.fund-pick.in .btn{animation:popin .5s var(--spring,ease-out) both}.fund-pick.in .btn+.btn{animation-delay:.09s}
+.yc.fund .tabs{margin-bottom:10px}
+.dep{display:flex;gap:12px;align-items:center;padding:12px;margin-bottom:12px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
+.dep.in{animation:arrive .7s both}.dep.in .dep-qr{animation:popin .5s .18s var(--spring,ease-out) both}
+.dep-qr{flex:none;width:112px;height:112px;border-radius:12px;background:#fff}
+.dep-side{min-width:0;display:grid;gap:6px}
+.dep-l{font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute)}
+.dep-a{font:700 14.5px/1.4 var(--mono);color:var(--yc-fg);overflow-wrap:anywhere;word-break:break-all;-webkit-user-select:all;user-select:all}
+.dep-only{margin:12px 2px 0;font-size:13.5px;line-height:1.45;color:var(--yc-mute)}.dep-only strong{color:var(--yc-fg);font-weight:800}
+.yc.fund .note::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--yc-accent);animation:breathe 1.6s ease-in-out infinite}
+.yc.fund .note[data-role=arrived]::before{background:var(--mint);animation:none}
+.dep-swap{display:block;margin:14px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer}
+/* A followed deposit: its stages as rows, like the coins of a running trade. Done is mint, the one it is at breathes. */
+.yc.fund .steps{margin-top:12px;gap:6px}
+.steps .row{grid-template-columns:26px minmax(0,1fr);gap:10px;padding:9px 12px}
+.steps .row .tk{font-size:17px}.steps .row .sub{margin-top:3px}
+.steps .row[data-state=todo]{opacity:.5}
+.step-dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--yc-line)}
+.step-dot svg{width:12px;height:12px}
+.steps .row[data-state=done] .step-dot{background:var(--mint);color:var(--night);box-shadow:none}
+.steps .row[data-state=now] .step-dot{box-shadow:inset 0 0 0 2px var(--yc-accent);animation:breathe 1.6s ease-in-out infinite}
+.yc.fund .note[data-role=other-coin]::before,.yc.fund .note[data-role=late]::before{animation:none}
+@media (prefers-reduced-motion:reduce){.fund-pick.in .btn,.dep.in,.dep.in .dep-qr,.yc.fund .note::before{animation:none}}
+@media (prefers-reduced-motion:reduce){.steps .row[data-state=now] .step-dot{animation:none}}/*#end*/
 .fine.refresh{flex-wrap:wrap}.fine.refresh .tx{color:var(--yc-accent);font-weight:700}
 .signin{display:grid;gap:8px;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line)}
 .signin strong{font:700 15px var(--disp);color:var(--yc-fg)}.signin .next{text-align:left}.signin .reason{color:var(--rose);font:600 12.5px var(--mono)}
