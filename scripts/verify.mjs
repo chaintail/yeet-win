@@ -30,12 +30,15 @@ const README_PREVIEWS = 73;
 // The test suites `npm test` runs, in its order, with the counts README.md and docs/judging.md give for them.
 // [README name, verify label, npm args, passed, live tests skipped, README check-table row]
 const SUITES = [
-  ['contract', 'contract tests: tool contract schema, hidden trade tools, spin table', ['run', 'test:contract'], 12, 0, 'contract tests'],
+  ['contract', 'contract tests: tool contract schema, hidden trade tools, spin table, agent tool contract and the agent docs', ['run', 'test:contract'], 18, 0, 'contract tests'],
+  ['agent example', 'agent example tests: examples/agent-mcp against a local endpoint, both accounts, dry mode', ['run', 'test:agent-mcp'], 9, 0, 'agent example tests'],
+  ['fair wheel', 'fair wheel tests: commit-reveal vectors, rejection sampling, weights against the contract', ['test', '-w', '@yeet/fair'], 6, 0, 'fair wheel tests'],
   ['ledger', 'ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95, 0, 'ledger tests'],
   ['router', 'router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95, 3, 'router tests'],
   ['server SDK', 'SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93, 2, 'SDK tests'],
   ['tx-guard', 'tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32, 0, 'tx-guard tests'],
-  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 269, 0, 'widget tests'],
+  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 273, 0, 'widget tests'],
+  ['agent access', 'agent access tests: examples/agent-access against a local Privy stand-in', ['test', '-w', '@yeet/agent-access'], 20, 0, 'agent access tests'],
 ];
 let serverPin;
 
@@ -226,7 +229,7 @@ console.log(`YEET verify${offline ? ' (offline: live checks skipped)' : ''}, nod
 
 // (a) tests and typecheck
 for (const [, label, args, passed] of SUITES) npmCheck(label, args, passed);
-npmCheck('typecheck: router, SDK, ledger (tsc) and widget sources', ['run', 'typecheck']);
+npmCheck('typecheck: router, SDK, ledger (tsc), widget, fair and agent-access sources', ['run', 'typecheck']);
 
 // Offline commands whose output the README quotes
 function npmOutput(args) {
@@ -237,6 +240,24 @@ function npmOutput(args) {
   const want = 'plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json';
   const r = npmOutput(['run', '-s', 'replay:example']);
   report(r.status === 0 && r.out.includes(want) ? 'PASS' : 'FAIL', 'npm run replay:example: the stored receipt matches its stored 1Click statuses', r.status === 0 ? want.split(':')[0] : `exit ${r.status}`);
+}
+{
+  const r = spawnSync(process.execPath, ['scripts/agents-page.mjs', '--check'], {cwd: root, encoding: 'utf8'});
+  report(r.status === 0 ? 'PASS' : 'FAIL', 'agents page: apps/landing/agents/index.html is the render of apps/landing/agents.md', r.status === 0 ? 'node scripts/agents-page.mjs --check' : `${r.stderr}`.trim().slice(0, 160));
+}
+{
+  // docs/FAIR-WHEEL.md: the one command that checks the stored spin
+  const r = spawnSync(process.execPath, ['packages/fair/verify.mjs', 'packages/fair/examples/spin.json'], {cwd: root, encoding: 'utf8'});
+  const last = `${r.stdout}`.trim().split('\n').at(-1);
+  report(r.status === 0 && last === 'MATCH' ? 'PASS' : 'FAIL', 'fair wheel: node packages/fair/verify.mjs packages/fair/examples/spin.json prints MATCH', `exit ${r.status}, ${last}`);
+}
+{
+  // The agent tool contract: ten tools, and the account choice on quote and prepare
+  const a = readJson('contracts/yeet-agent-tools.json');
+  const names = Object.keys(a.tools);
+  const acct = ['agent_quote', 'agent_prepare_trade'].every((t) => a.tools[t].inputSchema.properties.account?.$ref === '#/$defs/account' && !a.tools[t].inputSchema.required.includes('account'));
+  const ok = names.length === 10 && acct && JSON.stringify(a.$defs.account?.enum) === '["owner","agent"]';
+  report(ok ? 'PASS' : 'FAIL', 'agent contract: 10 agent tools; account owner|agent (agent when left out) on agent_quote and agent_prepare_trade', `${names.length} tools, version ${a.version}`);
 }
 {
   // The counts the README gives for the contract, the fixtures and the catalogue
@@ -269,6 +290,12 @@ function npmOutput(args) {
   report(ok ? 'PASS' : 'FAIL', 'licences: packages/ledger is yeet-ledger under the repo licence, packages/tx-guard is folio-tx-guard under its own all-rights-reserved LICENSE', `${ledger.name}, ${guard.name}`);
 }
 {
+  const fair = readJson('packages/fair/package.json');
+  const access = readJson('examples/agent-access/package.json');
+  const ok = fair.name === '@yeet/fair' && fair.license === 'SEE LICENSE IN LICENSE' && access.name === '@yeet/agent-access' && access.license === 'SEE LICENSE IN ../../LICENSE';
+  report(ok ? 'PASS' : 'FAIL', 'licences: packages/fair and examples/agent-access are under the repo licence', `${fair.name}, ${access.name}`);
+}
+{
   // Every relative link in a tracked .md file points at a file or folder that exists (code and HTML comments skipped).
   const files = spawnSync('git', ['ls-files', '*.md'], {cwd: root, encoding: 'utf8'}).stdout.split('\n').filter(Boolean);
   const broken = [];
@@ -288,7 +315,7 @@ function npmOutput(args) {
 }
 
 // (b) build, then every card template under 300 KB
-if (npmCheck('build: router, SDK, ledger and cards', ['run', 'build'])) {
+if (npmCheck('build: router, SDK, ledger, cards, fair and agent-access', ['run', 'build'])) {
   let templates;
   try {
     templates = readJson('packages/widget/dist/templates.json');

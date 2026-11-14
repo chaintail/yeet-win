@@ -48,3 +48,13 @@ Cards, views, states and what a card reports to the chat: [docs/CARDS.md](../doc
 a tool names exists (and, once the card runtime is present, that it renders exactly those cards), the error
 catalogue matches the failure enum, and no internal words leak into the text. `validate.mjs` is a small
 validator for the same subset; the card tests use it to check every fixture against the output schemas.
+
+## The agent contract
+
+`yeet-agent-tools.json` holds the input schemas of the agent endpoint (`https://mcp.yeet.win`, guide at
+[yeet.win/agents](https://yeet.win/agents/), source `apps/landing/agents.md`): the 10 agent tools, their scopes, the
+agent error codes and the default limits. It uses the same schema subset. `agent_quote` and `agent_prepare_trade`
+take `account` (`$defs.account`): `owner` trades in the person's own account, signed by their own YEET wallet after
+they approved the agent; `agent` trades in the agent's own account with its own key. The subset has no `default`
+keyword, so the default (`agent`, when `account` is left out) is stated in the description.
+`yeet-agent-tools.test.mjs` checks the schemas and that the guide lists every tool with exactly its parameters.

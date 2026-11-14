@@ -24,7 +24,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="596 tests passing" src="https://img.shields.io/badge/596_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="641 tests passing" src="https://img.shields.io/badge/641_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -189,6 +189,8 @@ Every response is validated with zod, 5xx and timeouts are retried once, and eve
 
 The hosted server reports at [`/version`](https://chatgpt.yeet.win/version) the commit of this repo its router was built from (`yeet_win_commit`). The CLI in this repo plans the Base-funded route (`buildYeetPlan`, `buildSkeetPlan`); for USDC on Solana the server builds the same legs with the same client and leg shape.
 
+</details>
+
 ### Our solver
 
 Trades from a NEAR ledger balance settle against a solver we wrote and run ourselves. Today it is deliberately simple: it holds only USDC, buys each coin just in time through 1Click, and settles with the trader in one atomic step on the NEAR Intents verifier, with 0 margin. It does not take part in the solver network's message bus yet. It is the first version of Folio's own solver, and an active area of our research: held inventory for deeper liquidity, quote competition for better prices, and faster settlement.
@@ -210,8 +212,6 @@ sequenceDiagram
 ```
 
 The client side of this route (balances, the signed `token_diff`, quotes, status, withdrawals) is [packages/ledger](packages/ledger/README.md); the measured trades are under [Measured results](#measured-results).
-
-</details>
 
 <details>
 <summary><b>The 24 tools in <code>contracts/yeet-tools.json</code></b></summary>
@@ -273,10 +273,10 @@ npm install
 
 | Command | What you should see |
 |---|---|
-| `npm install` | `audited 70 packages`, `found 0 vulnerabilities` |
-| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  48 passed, 0 warned, 0 failed, 0 skipped` |
-| `npm run verify -- --offline` | The 26 checks that need no network, the other 22 skipped: `verify: PASS  26 passed, 0 warned, 0 failed, 22 skipped` |
-| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (269 tests): 596 passed |
+| `npm install` | `audited 77 packages`, `found 0 vulnerabilities` |
+| `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  55 passed, 0 warned, 0 failed, 0 skipped` |
+| `npm run verify -- --offline` | The 33 checks that need no network, the other 22 skipped: `verify: PASS  33 passed, 0 warned, 0 failed, 22 skipped` |
+| `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (273 tests) and the agent access suite (20 tests): 641 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -290,19 +290,26 @@ npm install
 
 | Check | What it proves |
 |---|---|
-| contract tests (12) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed |
+| contract tests (18) | `contracts/yeet-tools.json` is valid, `execute_trade` and `submit_trade_signature` are hidden from the model, no model-visible output mentions `confirm`, the spin table is well formed; `contracts/yeet-agent-tools.json` is in the same schema subset, `account` is `owner` or `agent` on quote and prepare, and `apps/landing/agents.md` lists every agent tool with exactly its parameters, every error code and the limits |
+| agent example tests (9) | `examples/agent-mcp` against a local endpoint: loopback sign-in with PKCE, the budget link, dry mode, a live trade signed with its own key, and with `--account owner` a live trade signed through `examples/agent-access`; a message for another account is never signed |
+| fair wheel tests (6) | `packages/fair`: the commitment and draw against fixed vectors and an independent HMAC, no modulo bias, the weights equal the contract's, a tampered reveal is refused |
 | router tests (95) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
-| widget tests (269) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
+| widget tests (273) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | SDK tests (93) | The generated schemas match `contracts/yeet-tools.json`, every card fixture validates against them, the error model, the MCP client against a local stand-in server |
 | ledger tests (95) | `yeet-ledger`: the `token_diff` and withdraw payloads byte for byte against recorded mainnet transactions, quotes, status, the CLI in dry mode. See `packages/ledger/README.md` |
+| agent access tests (20) | `examples/agent-access` against a local Privy stand-in: login polling (pending, slow down, approve, deny, expiry), refresh rotation, the encrypted signing key, the request signature, Solana signMessage checked with Ed25519, revoked access, logout |
 | tx-guard tests (32) | The checks that run before anything is signed: a Solana leg or basket with an extra instruction, another program, another recipient, amount, mint or signer, or a fee over the cap is refused; signatures cover the unchanged message; a Base batch must equal the one rebuilt from the stored legs; a deposit set must pay and refund to the person's own account; slippage stays in 50..300 bps. See `packages/tx-guard/README.md` |
-| typecheck | The router, the SDK and the ledger compile under `tsc`; the card and tx-guard sources parse |
+| typecheck | The router, the SDK and the ledger compile under `tsc`; the card, tx-guard, fair and agent-access sources parse |
 | `npm run replay:example` | Prints `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
+| agents page | `apps/landing/agents/index.html` is the render of `apps/landing/agents.md` (`node scripts/agents-page.mjs --check`) |
+| fair wheel command | `node packages/fair/verify.mjs packages/fair/examples/spin.json` ends with `MATCH` ([docs/FAIR-WHEEL.md](docs/FAIR-WHEEL.md)) |
+| agent contract | `contracts/yeet-agent-tools.json` has the 10 agent tools, and `agent_quote` and `agent_prepare_trade` take `account` (`owner` or `agent`, optional) |
 | contract counts | `contracts/yeet-tools.json` has 24 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
 | licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
+| licences, fair and agent-access | `packages/fair` and `examples/agent-access` are under the repo licence |
 | licences, ledger and tx-guard | `packages/ledger/package.json` is `yeet-ledger` (CLI `yeet-ledger`) under the repo licence; `packages/tx-guard` is `folio-tx-guard` under its own all-rights-reserved `LICENSE` |
 | docs links | Every relative link in the tracked `.md` files points at a file or folder that exists |
-| build, card sizes (11 lines) | The router, the SDK, the ledger and the cards build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
+| build, card sizes (11 lines) | The router, the SDK, the ledger, the cards, the fair check and agent-access build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
 | `npm run cards` | It renders 73 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
 | server pin (live) | `yeet_win_commit` from `/version` is a commit of this repo (WARN if your clone does not have it), and how many commits this checkout is ahead of it and whether the tool contract changed since. The hosted server runs that pinned commit, so it can trail this branch |
@@ -341,13 +348,16 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (12 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests) and the cards suite (269 tests): 596 passed |
+| `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (273 tests) and the agent access suite (20 tests): 641 passed |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses are fixed in `package.json` and well formed; a dry quote sends nothing to them. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
-| `npm run build` | Builds the router, the SDK, the ledger and the cards |
-| `npm run typecheck` | The router, the SDK and the ledger under `tsc`, and the card and tx-guard sources |
+| `npm run build` | Builds the router, the SDK, the ledger and the cards, and syntax-checks `packages/fair` and `examples/agent-access` |
+| `npm run typecheck` | The router, the SDK and the ledger under `tsc`, and the card, tx-guard, fair and agent-access sources |
 | `npm run test:contract` | The contract suite alone |
+| `npm run test:agent-mcp` | The agent example suite alone |
+| `npm run agents-page` | Writes `apps/landing/agents/index.html` from `apps/landing/agents.md` |
+| `node packages/fair/verify.mjs packages/fair/examples/spin.json` | Checks a daily wheel spin from its reveal: every check, then `MATCH` ([docs/FAIR-WHEEL.md](docs/FAIR-WHEEL.md)) |
 | `npm run test:live -w @yeet/router` | 3 tests against the real 1Click API: catalogue still listed, a YEET plan, a SKEET plan (dry quotes; needs network) |
 | `npm run yeet-router -- help` | The CLI: `quote`, `skeet`, `catalog`, `status`, `track`, `replay` |
 | `npm run refresh-catalog -w @yeet/router` | Re-fetches 1Click `/tokens`, reports drift and exits 1 on it |
@@ -421,6 +431,13 @@ The server's code is private; its interface is not. [`packages/sdk`](packages/sd
 - The live server's public surface matches it, `/version` and the 401 with the advertised scopes: `npm run test:live -w yeet-sdk`.
 - What it proves about the server and what it does not: [packages/sdk/README.md](packages/sdk/README.md#what-this-proves-and-what-it-does-not).
 
+## For AI agents
+
+Coding agents (Claude Code, Codex, any MCP client) trade through their own endpoint, `https://mcp.yeet.win`, with plain JSON results. The guide is [yeet.win/agents](https://yeet.win/agents/) ([markdown](https://yeet.win/agents.md), source [apps/landing/agents.md](apps/landing/agents.md)); the input schemas are [contracts/yeet-agent-tools.json](contracts/yeet-agent-tools.json). Two ways:
+
+- **The same wallet.** The person approves the agent once in the browser, and the agent signs with their own YEET wallet: ChatGPT and the agent share one wallet and one portfolio, and YEET's server is not on the signing path. Approval lets the agent sign anything with your wallet until you revoke it. YEET's trade limits apply to trades sent through this route only. [examples/agent-access](examples/agent-access/README.md) is the login, wallets and sign-message tool.
+- **Its own key and a budget.** The agent keeps its own ed25519 key and trades from a budget the person sends it, and cannot spend more. [examples/agent-mcp](examples/agent-mcp/README.md) runs this way by default and the first way with `--account owner`; it runs in dry mode unless given `--live`.
+
 ## Limits
 
 Served by [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) (`limits.tiers`); `npm run verify` checks this table against it. Limits apply to buys only; sells are never capped. A basket counts as one trade ([docs/safety.md](docs/safety.md), the tier description in `contracts/yeet-tools.json`).
@@ -463,17 +480,20 @@ The server draws; the card lands on the slice the server names. The draw table i
 yeet-win/
 ├── apps/landing/        the yeet.win pages: home, /docs/, /agents/ (from agents.md), /privacy/, /terms/
 ├── brand/               design tokens, logo, mark, app icon, parts sheet (kit.html)
-├── contracts/           yeet-tools.json, the tool contract (24 tools, 11 cards), its validator and test
-├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, timeline, receipts/
-├── examples/receipt/    a replayable receipt and its /status answers
-├── examples/agent-mcp/  an agent that trades from its own key and budget through mcp.yeet.win
+├── contracts/           yeet-tools.json (24 tools, 11 cards), yeet-agent-tools.json (10 agent tools), validator, tests
+├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, fair wheel, judging, timeline, receipts/
+├── examples/
+│   ├── receipt/         a replayable receipt and its /status answers
+│   ├── agent-access/    an agent signs with the person's own YEET wallet after one approval in the browser
+│   └── agent-mcp/       an agent over mcp.yeet.win: its own key and budget, or --account owner
 ├── packages/
+│   ├── fair/            the daily wheel's commit-reveal draw and its check (yeet-fair-verify)
 │   ├── ledger/          yeet-ledger: the client side of the NEAR Intents ledger route, its CLI
 │   ├── router/          NEAR Intents trade router, the yeet-router CLI, the coin catalogue
 │   ├── sdk/             yeet-sdk: typed schemas, error model and MCP client for the server (MIT)
 │   ├── tx-guard/        the checks a prepared transaction passes before it is signed
 │   └── widget/          the in-chat cards, the Privy signer source, fixtures, previews, tests
-└── scripts/verify.mjs   npm run verify
+└── scripts/             verify.mjs (npm run verify), agents-page.mjs (agents.md to /agents/)
 ```
 
 <details>
@@ -483,18 +503,20 @@ yeet-win/
 
 | Path | What it is |
 |---|---|
+| `packages/fair` | The daily wheel's commit-reveal draw (`fair.mjs`: `commitmentOf`, `outcome`, `verify`, `verifySpin`), the command `node packages/fair/verify.mjs <spin.json>`, a spin in `examples/spin.json`, vectors and tests. The home and check-in cards inline `fair.mjs` for their Verify disclosure. See [docs/FAIR-WHEEL.md](docs/FAIR-WHEEL.md) |
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
 | `packages/ledger` | `yeet-ledger`: balances inside `intents.near`, permanent deposit addresses, signed `token_diff` buys and sells, quote, status, withdraw to Solana, and its CLI. See `packages/ledger/README.md` |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
 | `packages/sdk` | `yeet-sdk` (MIT): Zod schemas and types generated from the tool contract (`src/generated.ts`), the typed error model (`src/errors.ts`), the MCP client `createYeetClient`, tests against a local stand-in server. See `packages/sdk/README.md` |
 | `packages/tx-guard` | The pre-signing checks (`folio-tx-guard`): a strict Solana wire reader (`src/solana-wire.mjs`), the sponsored leg and basket guard (`src/solana-guard.mjs`), Ed25519 signature checks (`src/solana-signatures.mjs`), the Base 7702 batch check (`src/evm-batch.mjs`), the 1Click deposit request and slippage checks (`src/intent-request.mjs`), tests and a runnable example. Its own LICENSE |
-| `contracts` | `yeet-tools.json`, the tool contract (24 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test. See `contracts/README.md` |
-| `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
+| `contracts` | `yeet-tools.json`, the tool contract (24 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test; `yeet-agent-tools.json`, the 10 tools of the agent endpoint, and its test against the agent docs. See `contracts/README.md` |
+| `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/agents/` (rendered from `agents.md` by `scripts/agents-page.mjs`), `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |
-| `examples/agent-mcp` | An agent with its own ed25519 key: sign-in, budget link, quote and trade through `mcp.yeet.win` ([guide](https://yeet.win/agents/)) |
-| `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, `judging.md`, [`TIMELINE.md`](docs/TIMELINE.md), `receipts/`, `screens/`, `readme/` |
-| `scripts/verify.mjs` | `npm run verify` |
+| `examples/agent-access` | `yeet-agent-access`: the person approves an agent once in the browser, then `login`, `wallets` and `sign-message` let it sign with their own YEET wallet; tests against a local stand-in. See [examples/agent-access/README.md](examples/agent-access/README.md) |
+| `examples/agent-mcp` | An agent over `mcp.yeet.win`: sign-in, then its own ed25519 key and budget (the default) or `--account owner` (signs through `examples/agent-access`); dry mode unless `--live` ([guide](https://yeet.win/agents/)) |
+| `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, [`FAIR-WHEEL.md`](docs/FAIR-WHEEL.md), `judging.md`, [`TIMELINE.md`](docs/TIMELINE.md), `receipts/`, `screens/`, `readme/` |
+| `scripts` | `verify.mjs` (`npm run verify`), `agents-page.mjs` (writes `/agents/` from `agents.md`; `--check` in `npm test`) |
 
 </details>
 
