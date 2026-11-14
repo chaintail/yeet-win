@@ -461,11 +461,12 @@ The server draws; the card lands on the slice the server names. The draw table i
 
 ```text
 yeet-win/
-├── apps/landing/        the yeet.win pages: home, /docs/, /privacy/, /terms/
+├── apps/landing/        the yeet.win pages: home, /docs/, /agents/ (from agents.md), /privacy/, /terms/
 ├── brand/               design tokens, logo, mark, app icon, parts sheet (kit.html)
 ├── contracts/           yeet-tools.json, the tool contract (24 tools, 11 cards), its validator and test
 ├── docs/                architecture, safety, NEAR Intents, cards, card signing, wheel card, judging, timeline, receipts/
 ├── examples/receipt/    a replayable receipt and its /status answers
+├── examples/agent-mcp/  an agent that trades from its own key and budget through mcp.yeet.win
 ├── packages/
 │   ├── ledger/          yeet-ledger: the client side of the NEAR Intents ledger route, its CLI
 │   ├── router/          NEAR Intents trade router, the yeet-router CLI, the coin catalogue
@@ -491,6 +492,7 @@ yeet-win/
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/privacy/`, `/terms/` |
 | `brand` | Design tokens, logo, mark and app icon as SVG, the brand rules and a parts sheet (`kit.html`) |
 | `examples/receipt` | A replayable receipt and its `/status` answers |
+| `examples/agent-mcp` | An agent with its own ed25519 key: sign-in, budget link, quote and trade through `mcp.yeet.win` ([guide](https://yeet.win/agents/)) |
 | `docs` | `architecture.md`, `near-intents.md`, `safety.md`, `CARDS.md`, `CARD-SIGNING.md`, `WHEEL-CARD.md`, `judging.md`, [`TIMELINE.md`](docs/TIMELINE.md), `receipts/`, `screens/`, `readme/` |
 | `scripts/verify.mjs` | `npm run verify` |
 
