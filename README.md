@@ -24,7 +24,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="348 tests passing" src="https://img.shields.io/badge/348_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="441 tests passing" src="https://img.shields.io/badge/441_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -249,10 +249,10 @@ npm install
 
 | Command | What you should see |
 |---|---|
-| `npm install` | `audited 64 packages`, `found 0 vulnerabilities` |
+| `npm install` | `audited 66 packages`, `found 0 vulnerabilities` |
 | `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  26 passed, 0 warned, 0 failed, 0 skipped` |
 | `npm run verify -- --offline` | The 16 checks that need no network, the other 10 skipped: `verify: PASS  16 passed, 0 warned, 0 failed, 10 skipped` |
-| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (259 tests) |
+| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped) and the cards suite (259 tests) |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `73 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -295,7 +295,7 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped) and the cards suite (259 tests) |
+| `npm test` | The contract suite (12 tests), the router suite (77 passed, 3 live tests skipped), the server SDK suite (93 passed, 2 live tests skipped) and the cards suite (259 tests) |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses in the command are random and well formed. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
@@ -366,6 +366,14 @@ It handles discovery and client registration for ChatGPT, PKCE, a consent screen
 - The threat model and every check: [docs/safety.md](docs/safety.md).
 
 **Privacy.** ChatGPT sees a display name, balances, XP, quotes and trade status. It never sees an email, a key, the Privy token or a deposit address. The full policy: [yeet.win/privacy](https://yeet.win/privacy/); the terms: [yeet.win/terms](https://yeet.win/terms/).
+
+## Server SDK
+
+The server's code is private; its interface is not. [`packages/sdk`](packages/sdk/README.md) (`@yeet/sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 23 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`) that validates every call before it is sent and every answer when it returns.
+
+- All 57 card fixtures validate against it, and it agrees with `contracts/validate.mjs` on each of them: `npm test -w @yeet/sdk` (93 tests).
+- The live server's public surface matches it, `/version` and the 401 with the advertised scopes: `npm run test:live -w @yeet/sdk`.
+- What it proves about the server and what it does not: [packages/sdk/README.md](packages/sdk/README.md#what-this-proves-and-what-it-does-not).
 
 ## Limits
 
