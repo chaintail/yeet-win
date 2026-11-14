@@ -1,0 +1,9 @@
+21-solver-usdc start=2026-11-14T15:42:35Z end=2026-11-14T15:42:36Z secs=1 exit=0
+22-deposit-2.5 start=2026-11-14T15:42:36Z end=2026-11-14T15:42:39Z secs=3 exit=0
+23-deposit-watch start=2026-11-14T15:42:39Z end=2026-11-14T15:44:02Z secs=83 exit=0
+24-buy start=2026-11-14T15:44:02Z end=2026-11-14T15:44:04Z secs=2 exit=1
+--- rerun after archiving the stale solver step
+21-solver-usdc start=2026-11-14T15:44:13Z end=2026-11-14T15:45:37Z secs=84 exit=0
+24-buy start=2026-11-14T15:45:37Z end=2026-11-14T15:46:14Z secs=37 exit=0
+25-sell start=2026-11-14T15:46:14Z end=2026-11-14T15:46:54Z secs=40 exit=0
+26-status start=2026-11-14T15:46:54Z end=2026-11-14T15:46:56Z secs=2 exit=0

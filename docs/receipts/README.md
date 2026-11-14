@@ -87,3 +87,15 @@ Nothing else was changed.
 - Base: `https://basescan.org/tx/<hash>`
 - NEAR: `https://nearblocks.io/txns/<hash>`
 - 1Click: `https://1click.chaindefuser.com/v0/status?depositAddress=<address>`
+
+### NEAR ledger route: timed buy and sell (14 Nov 2026, 15:42 to 15:47 UTC)
+
+Files in `ledger-route/`: `20-timing.txt` (UTC start and end of every step, written by the operator's wrapper), `22-deposit-2.5.jsonl`, `23-deposit-watch.jsonl`, `24-buy.jsonl`, `25-sell.jsonl`. Test wallet, the production trade code of the ledger route, real funds.
+
+| Step | Result | Time |
+|---|---|---|
+| Deposit to the permanent address | 2.5 USDC sent on Solana, credited as exactly 2.5 USDC | 83 s |
+| Buy | 3 USDC into WIF, 21.373328 WIF received, cost 0.93%, NEAR transaction `FqmMUreN2oCDW3nTiiEHfKbKWSxqXWfd5c7Pa5zkZVJu` | 37 s |
+| Sell | 21.373328 WIF back to USDC, cost 0.94%, NEAR transaction `9G6jKcj8rohikMfvxgZA3ZthFByALaPiBGXRyW8yxmUV` | 40 s |
+
+The ledger balance went from 3.5 USDC before the buy to 3.456761 USDC after the sell: the round trip cost 0.043239 USDC on 3 USDC. Times are wall-clock for the whole step, from the request to the settled status. Not in these receipts: a trade approved from a Privy account in ChatGPT.
