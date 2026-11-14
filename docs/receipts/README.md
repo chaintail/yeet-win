@@ -49,6 +49,21 @@ step. It ran in `11-unload.jsonl`.
 Many lines in `02`, `04` and `05` carry a `message` about an unexpected `/status` body: 1Click answered `null` in
 fields our client's schema read as strings while a deposit was still pending. The runs went on polling and finished.
 
+## NEAR ledger route
+
+The same test wallet with its own ledger account inside `intents.near`
+(`29eb0c97d49c255120301d371e4eff981d1c3a42381badc6267e0bb79616d940`), 14 Nov 2026.
+
+| File | What it proves |
+|---|---|
+| `ledger-route/05-buy.jsonl` | A buy of WIF for 3 USDC through the production trade code: proposed at a quoted cost of 0.69%, one signed intent, settled in NEAR transaction [`6LrZCJMPhseaWPcEC2jYAJurMrq7Gm2Kv7EkwhmQJso3`](https://nearblocks.io/txns/6LrZCJMPhseaWPcEC2jYAJurMrq7Gm2Kv7EkwhmQJso3); the ledger account received 20.643635 WIF (raw `20643635`). The file records the steps, not their times |
+| `ledger-route/11-reusable-address-testwallet.json` | The 1Click answer that created a permanent deposit address set for that ledger account: 38 chains, `recipientType` and `refundType` `INTENTS`, deadline 2038. It was requested with YEET's NEAR Intents partner key; the key is not in the file |
+| `ledger-route/12-deposit-addresses.json` | The same set as the server stores it (`chains: 38`, state `ready`), and the two addresses the card shows: Solana `7iGsgjnCZweMbeC2Qrxj7zFaZhqV85rYLU5WgjHWiyKk`, Base `0xc71c9F9E8e401FB22D8E217Fa7f5BffE1f681FCc`. No funds moved |
+| `ledger-route/15-send.json` | 1 USDC (raw `1000000`) sent on Solana from the wallet to that Solana address: transaction [`4mj2aRLX…Fc3F`](https://solscan.io/tx/4mj2aRLXP3uKbX4NVpmkP6DccxcFr7m4V1chHkeJCY5wbGQLuLV5yn2Bn3YY98gf28p9TFoJorbtri1iVrCvFc3F) |
+| `ledger-route/13-deposit-watch.jsonl` | The ledger account credited with exactly 1.000000 USDC (raw `1000000`) at 14:38:15 UTC. The Solana block time of the send is 14:36:52 UTC, so the credit came 83 s after the send's block (block times are whole seconds); the watch line reads `after_s: 93` because the watch started 10 s before the send |
+
+Not in these receipts: a sell on this route, and a trade approved by a person from a Privy account.
+
 ## An EIP-7702 batch on Base
 
 `base-7702-spike-live.json`: the wallet signed an EIP-7702 authorization to Uniswap's Calibur contract
@@ -60,6 +75,7 @@ sent one type-4 transaction, status `success`, total fee 0.000000887 ETH.
 - `intents-live/*.jsonl`: the `state_file` value (a local file path) reads `[redacted: local key file path]`.
 - `sol-buy-20261113-1954ict.json`, `sol-basket5-20261113.json`, `intents-jit-buy-20261114.json`: the `what` sentence
   no longer names internal branches and paths; `logs` names only files that are in this folder.
+- `ledger-route/*`: copied unchanged; they hold no keys, tokens, emails, Privy user ids or local paths.
 - `base-7702-spike-live.json`: the tool's first output line (a log line repeating `tx_hash`) was removed so the file
   is valid JSON.
 

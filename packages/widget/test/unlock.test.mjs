@@ -7,7 +7,7 @@ import {fixture, flush, mount, withExpiry} from './fake-host.mjs';
 import {contract} from '../../../contracts/validate.mjs';
 
 const SIGNER = {privy_app_id: 'testappid00000001', script_url: 'https://chatgpt.yeet.win/cards/yeet-signer-aaaaaaaaaaaa.js', sign_page_url: 'https://chatgpt.yeet.win/sign'};
-const ACCOUNT = {user: 'did:privy:owner', email: 'liam@chaintail.example', masked: 'l•••@c•••.example', google: false, wallets: ['0xAbC0000000000000000000000000000000000001']};
+const ACCOUNT = {user: 'did:privy:owner', email: 'player@yeet.example', masked: 'p•••@y•••.example', google: false, wallets: ['0xAbC0000000000000000000000000000000000001']};
 const meta = (account = ACCOUNT) => ({'yeet/signer': SIGNER, ...(account ? {'yeet/account': account} : {})});
 const withMeta = (name, account) => { const r = fixture(name).result; return {...r, _meta: {...(r._meta ?? {}), ...meta(account)}}; };
 /** A device signer: `user` is the session it starts with; login gives `after`. */
@@ -90,8 +90,8 @@ for (const bridge of ['apps', 'openai']) {
       assert.deepEqual(card.$$('.signin .acts-row button').map((b) => b.textContent), ['Trade on the YEET page instead', 'Cancel']);
       assert.equal(card.calls.filter((c) => c.name === 'execute_trade').length, 0, 'no trade before the step');
       await card.click(card.$('[data-role=signin-send]'));
-      assert.deepEqual(signer.log, [['sendCode', 'liam@chaintail.example']]);
-      assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'Enter the code we emailed to l•••@c•••.example.');
+      assert.deepEqual(signer.log, [['sendCode', 'player@yeet.example']]);
+      assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'Enter the code we emailed to p•••@y•••.example.');
       {const f = card.$('[data-role=signin-code]'); assert.equal(card.$(`label[for=${f.id}]`).textContent, '6-digit code'); assert.equal(f.getAttribute('autocomplete'), 'one-time-code'); assert.equal(f.getAttribute('inputmode'), 'numeric');}
       assert.equal(card.$('[data-role=signin-go]').textContent, 'Trust this device');
       assert.deepEqual(card.$$('.signin .acts-row button').map((b) => b.textContent), ['Send again', 'Trade on the YEET page instead', 'Cancel']);
@@ -113,7 +113,7 @@ for (const bridge of ['apps', 'openai']) {
         await card.click(card.$('[data-role=signin-send]'));
         type(card, '[data-role=signin-code]', '123456'); await card.click(card.$('[data-role=signin-go]')); await flush();
         assert.equal(signer.log.at(-1)[0], 'logout');
-        assert.equal(card.$('.signin [role=alert]').textContent, 'That is a different YEET account than the one in your ChatGPT. Use l•••@c•••.example, or trade on the YEET page.');
+        assert.equal(card.$('.signin [role=alert]').textContent, 'That is a different YEET account than the one in your ChatGPT. Use p•••@y•••.example, or trade on the YEET page.');
         assert.ok(card.$('[data-role=signin-other]'), 'the button that gets the trade done is on the same card');
         assert.equal(card.calls.filter((c) => c.name === 'execute_trade').length, 0, 'no trade for another account');
         assert.equal(card.reports().context.filter((t) => t.includes('device_trusted: true')).length, 0);

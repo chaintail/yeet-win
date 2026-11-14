@@ -1,0 +1,3 @@
+{"step":"send","stage":"signed","from":"3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq","to":"7iGsgjnCZweMbeC2Qrxj7zFaZhqV85rYLU5WgjHWiyKk","usdc":"1","amount_raw":"1000000","fee_payer":"privy","creates_token_account":true,"solana_tx":"4mj2aRLXP3uKbX4NVpmkP6DccxcFr7m4V1chHkeJCY5wbGQLuLV5yn2Bn3YY98gf28p9TFoJorbtri1iVrCvFc3F"}
+{"step":"send","stage":"sent","solana_tx":"4mj2aRLXP3uKbX4NVpmkP6DccxcFr7m4V1chHkeJCY5wbGQLuLV5yn2Bn3YY98gf28p9TFoJorbtri1iVrCvFc3F","to":"7iGsgjnCZweMbeC2Qrxj7zFaZhqV85rYLU5WgjHWiyKk","usdc":"1"}
+{"step":"done","ok":true,"solana_tx":"4mj2aRLXP3uKbX4NVpmkP6DccxcFr7m4V1chHkeJCY5wbGQLuLV5yn2Bn3YY98gf28p9TFoJorbtri1iVrCvFc3F","explorer":"https://solscan.io/tx/4mj2aRLXP3uKbX4NVpmkP6DccxcFr7m4V1chHkeJCY5wbGQLuLV5yn2Bn3YY98gf28p9TFoJorbtri1iVrCvFc3F"}

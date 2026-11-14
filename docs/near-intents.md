@@ -72,3 +72,16 @@ The trades above deposit on the origin chain and withdraw to the destination cha
 - a withdrawal to Solana in 72 s.
 
 The person's key was an ed25519 key (`raw_ed25519` intents); the counterparty was YEET's own solver account, which got the coins from 1Click with `recipientType: INTENTS`, no partner key. Receipts and NEAR transactions: [receipts/intents-jit-buy-20261114.json](receipts/intents-jit-buy-20261114.json), [receipts/intents-live](receipts/intents-live). The code for this route is in the hosted server's private repo; the production cards use the chain-to-chain route described above.
+
+## The ledger route (measured, 14 Nov 2026)
+
+People trade on the chain-to-chain route above today. The ledger route is the same idea as the balances inside `intents.near`, built into the production trade code: each account gets its own ledger account in `intents.near`, a buy is one signed intent against that balance, and the coins stay in the ledger account. It is switched on per account. Measured with the test wallet ([receipts/README.md, "NEAR ledger route"](receipts/README.md#near-ledger-route)):
+
+- a buy of WIF for 3 USDC at a quoted cost of 0.69%, settled in NEAR transaction [`6LrZCJMP…Jso3`](https://nearblocks.io/txns/6LrZCJMPhseaWPcEC2jYAJurMrq7Gm2Kv7EkwhmQJso3), 20.643635 WIF received;
+- 1 USDC sent on Solana to the account's permanent deposit address, credited to the ledger account as exactly 1.000000 USDC 83 s after the send's block.
+
+Not measured yet: a sell on this route, and a trade approved by a person from a Privy account.
+
+## Permanent deposit addresses
+
+For the ledger route an account gets one permanent deposit address set, created once at 1Click with YEET's NEAR Intents partner key (`depositType`, `recipientType` and `refundType` all `INTENTS`, recipient the account's own ledger account, deadline 2038). The set covers 38 chains; the card shows two of them, Solana and Base. Funds sent there are credited to the person's ledger account, with no quote per deposit. The 1Click answer and the stored set: [receipts/ledger-route/11-reusable-address-testwallet.json](receipts/ledger-route/11-reusable-address-testwallet.json), [receipts/ledger-route/12-deposit-addresses.json](receipts/ledger-route/12-deposit-addresses.json).
