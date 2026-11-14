@@ -62,6 +62,12 @@ All optional, so an older server still validates:
   `spin_reason`, `spins_available`, `extra_spin_reason`.
 - `yeet_home.xp`: `spins_available`, `extra_spin_reason`, `stamps`, `sets_completed`.
 - `$defs`: `wheel_slice`, `stamp_count`, `spin_reason`.
+- Fair wheel ([FAIR-WHEEL.md](FAIR-WHEEL.md), `tools-8`): `daily_spin` input `spin_id`, `client_seed`; output `fair`,
+  `fair_next`; `yeet_home.xp.fair_next`; `x-yeet-spin.bonus_weights`, `fair_version`; `$defs` `fair_spin_id`,
+  `fair_client_seed`, `fair_next`, `fair_reveal`. Without them the card calls `daily_spin` with `{}` and shows no
+  Verify disclosure.
+
+Under every wheel the card says "*winning is not guaranteed."
 
 ## Server additions needed
 

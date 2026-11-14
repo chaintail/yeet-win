@@ -4,11 +4,11 @@ import { z } from "zod";
 import { unique } from "./runtime.js";
 
 /** sha256 of the contracts/yeet-tools.json this file was generated from. */
-export const CONTRACT_SHA256 = "bc0ff5ba5bfec6ae6fe6ebfd0970feac020ddb0f7afa799ed20a3e2a984375ef";
+export const CONTRACT_SHA256 = "823c5a285b77a4642eb90eebd51de1743bb8fd444e26b2aecb2e26dbe11c7df6";
 export const CONTRACT_VERSION = "1.0.0";
 /** The tool list the server advertises (`x-yeet-app.tools_version`) and the hash of its shape. */
 export const TOOLS_VERSION = "tools-8";
-export const TOOLS_HASH = "f6e97652ac0d32347173812612d7717774c633ec37e44f1f35ef85c621418a53";
+export const TOOLS_HASH = "a80599b6695e4fd2649b90af5f8bdac75171aaacdd954e65da504691c22c9a18";
 
 // ---- $defs: the shared pieces ----
 
@@ -383,6 +383,17 @@ export const StampCount = z.strictObject({
 });
 export type StampCount = z.infer<typeof StampCount>;
 
+/** One spin of the fair wheel (docs/FAIR-WHEEL.md). */
+export const FairSpinId = z.string().regex(new RegExp("^s_[0-9a-f]{24}$"));
+export type FairSpinId = z.infer<typeof FairSpinId>;
+
+/** The fair wheel: the next spin and the SHA-256 commitment of its server seed, published before the card sends its seed; null when no spin is left. */
+export const FairNext = z.union([z.strictObject({
+    spin_id: FairSpinId,
+    commitment: z.string().regex(new RegExp("^[0-9a-f]{64}$")),
+  }), z.null()]);
+export type FairNext = z.infer<typeof FairNext>;
+
 /** XP, streak, stamps and the daily wheel of one person. */
 export const XpSummary = z.strictObject({
   total: z.int().min(0),
@@ -397,6 +408,7 @@ export const XpSummary = z.strictObject({
   extra_spin_reason: z.union([SpinReason, z.null()]).optional(),
   stamps: z.array(StampCount).max(64).optional(),
   sets_completed: z.int().min(0).optional(),
+  fair_next: FairNext.optional(),
 });
 export type XpSummary = z.infer<typeof XpSummary>;
 
@@ -492,6 +504,24 @@ export const HowItWorks = z.strictObject({
   export_url: z.literal("https://home.privy.io/"),
 });
 export type HowItWorks = z.infer<typeof HowItWorks>;
+
+/** Set by the card only: its own random seed for the fair wheel. */
+export const FairClientSeed = z.string().regex(new RegExp("^[0-9A-Za-z_-]{8,64}$"));
+export type FairClientSeed = z.infer<typeof FairClientSeed>;
+
+/** The fair wheel, after the spin: the commitment, the seed behind it, the client seed and the draw they give (docs/FAIR-WHEEL.md). */
+export const FairReveal = z.strictObject({
+  version: z.literal("yeet-fair-1"),
+  spin_id: FairSpinId,
+  commitment: z.string().regex(new RegExp("^[0-9a-f]{64}$")),
+  server_seed: z.string().regex(new RegExp("^[0-9a-f]{64}$")),
+  client_seed: z.string().regex(new RegExp("^[0-9A-Za-z_-]{8,64}$")),
+  client_seed_by: z.enum(["card", "server"]),
+  coins: z.array(CoinSymbol).min(1).max(26),
+  draw_xp: z.int().min(0).max(1000),
+  streak_draw_xp: z.int().min(0).max(1000),
+});
+export type FairReveal = z.infer<typeof FairReveal>;
 
 // ---- tools: input, structured output, card-only result _meta ----
 
@@ -965,6 +995,8 @@ export type YeetCheckinResultMeta = z.infer<typeof YeetCheckinResultMeta>;
 /** daily_spin: Daily XP spin. Arguments. */
 export const DailySpinInput = z.strictObject({
   card_build: CardBuild.optional(),
+  spin_id: FairSpinId.optional(),
+  client_seed: FairClientSeed.optional(),
 });
 export type DailySpinInput = z.infer<typeof DailySpinInput>;
 /** daily_spin: the `structuredContent` of a successful result. */
@@ -993,6 +1025,8 @@ export const DailySpinOutput = z.strictObject({
   spins_available: z.int().min(0).max(20).optional(),
   extra_spin_reason: z.union([SpinReason, z.null()]).optional(),
   guidance: Guidance.optional(),
+  fair: FairReveal.optional(),
+  fair_next: FairNext.optional(),
 });
 export type DailySpinOutput = z.infer<typeof DailySpinOutput>;
 /** daily_spin: result `_meta`, read by the card only. */
@@ -1616,5 +1650,19 @@ export const spinTable = {
     24,
     31,
     40
-  ]
+  ],
+  "bonus_weights": [
+    23,
+    21,
+    15,
+    10,
+    8,
+    6,
+    5,
+    4,
+    2,
+    2,
+    4
+  ],
+  "fair_version": "yeet-fair-1"
 } as const;

@@ -11,6 +11,7 @@ const SPIN=__SPIN__;
 const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow (brand/tools/outline.py)
 const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
 const WheelCard=__WHEELCARD__(window); // src/wheel-card.js: the daily wheel (views home and wheel) and the lucky wheel (view lucky)
+const Fair=__FAIR__; // packages/fair/fair.mjs: the fair wheel's check, run in the card (views with the daily wheel; null elsewhere)
 const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over src/vendor/wallet-request.mjs
 const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
 const BUILD=__BUILD__;     // the yeet-win commit this template was built from; null for a local build
@@ -283,6 +284,7 @@ function show(data,meta){
  if(kind==='lucky')luckyData=data;
  if(kind==='spin'){
   spinWon=data;saveState({spin:spinToday(data)??undefined});
+  if(data&&typeof data==='object'&&'fair_next' in data){fairNext=data.fair_next;fairFromSpin=true}
   // The daily wheel's numbers live in the home card's xp block, or in the check-in card's checkin block.
   const at=current?.kind==='home'?'xp':current?.kind==='checkin'?'checkin':null;
   if(at){
@@ -668,14 +670,18 @@ let wcard=null;
 const spinsLeft=x=>Number.isInteger(x?.spins_available)?x.spins_available:x?.spin_available===true?1:0;
 function wheelCard(){
  if(wcard)return wcard;
- wcard=WheelCard.createWheelCard({el,svg,cv,button,use,coinName,REDUCED,logo:s=>s&&Object.hasOwn(LOGOS,s)?LOGOS[s]:null},{
-  canCall,holdable,
+ wcard=WheelCard.createWheelCard({el,svg,cv,button,use,coinName,REDUCED,fair:Fair,logo:s=>s&&Object.hasOwn(LOGOS,s)?LOGOS[s]:null},{
+  canCall,holdable,fairSent:id=>Object.hasOwn(fairSent,id)?fairSent[id]:null,
   busy(on){spinBusy=on;if(on)note=null;render()},
   async spin(mode){
    const lucky=mode==='lucky';
-   let u;try{u=unwrap(await callTool(lucky?'lucky_spin':'daily_spin',lucky?{lucky_id:luckyData?.lucky?.lucky_id}:{}))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
+   const args=lucky?{lucky_id:luckyData?.lucky?.lucky_id}:fairArgs();
+   let u;try{u=unwrap(await callTool(lucky?'lucky_spin':'daily_spin',args))}catch{u={data:{error:'TEMPORARILY_UNAVAILABLE'}}}
    const k=kindOf(u.data);
    if(k===(lucky?'lucky':'spin'))return {data:u.data};
+   // A refused fair spin: the commitment this card holds is stale (used from the chat, or a new day). Drop it so the
+   // next tap spins without one (the server then commits, picks the seed and says so) instead of failing again.
+   if(!lucky&&args.spin_id){fairNext=null;fairFromSpin=true}
    return {error:typeof u.data?.error==='string'&&Object.hasOwn(ERRORS,u.data.error)?u.data.error:'TEMPORARILY_UNAVAILABLE'};
   },
   landed(data){spinBusy=false;tellSpin(data);show(data,null)},
@@ -685,6 +691,23 @@ function wheelCard(){
  });
  return wcard;
 }
+// The fair wheel (docs/FAIR-WHEEL.md): the commitment of the next spin, from the xp block until a spin in this card
+// names the next one; the card's own seed for it, kept so the Verify disclosure can check what came back.
+let fairNext=null,fairFromSpin=false;const fairSent={};
+// Only the views with the daily wheel (PARTS.daily) spin it, so only they carry its arguments.
+//#if daily
+function fairSeed(){
+ const c=window.crypto;if(!c||typeof c.getRandomValues!=='function')return null;
+ const b=new Uint8Array(16);c.getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+}
+/** daily_spin's arguments: {spin_id, client_seed} when a commitment was published, else none (an older server). */
+function fairArgs(){
+ const f=WheelCard.logic.cleanFairNext(fairNext);if(!f)return {};
+ const seed=Object.hasOwn(fairSent,f.spin_id)?fairSent[f.spin_id].client_seed:fairSeed();if(!seed)return {};
+ fairSent[f.spin_id]={commitment:f.commitment,client_seed:seed};
+ return {spin_id:f.spin_id,client_seed:seed};
+}
+//#end
 /** A spin the person just made, for the model: the coin, the XP, the stamp count, the streak, an extra spin. */
 function tellSpin(d){
  const L=WheelCard.logic.normalizeLucky(d);
@@ -700,6 +723,7 @@ function tellSpin(d){
 /** The wheel card for what the card holds now: the home xp block, today's last spin, a lucky wheel. */
 function wheelSection(xp){
  const w=wheelCard();
+ if(!fairFromSpin)fairNext=xp&&typeof xp==='object'?xp.fair_next??null:null;
  w.sync(WheelCard.logic.modelOf({xp,spin:spinWon,lucky:luckyData,busy:spinBusy,base:BASE_XP,streakBonus:SPIN?.streak_bonus_xp,fallbackCoins:CATALOG,note}));
  return w.node;
 }

@@ -129,3 +129,17 @@
 .wx-track.sm .wx-slot.on .cv{box-shadow:0 0 0 1.5px var(--yc-bg),0 0 0 2.5px var(--yc-accent)}
 .wx-sets{font:800 13px var(--mono);color:var(--yc-accent);text-align:right}
 @media (prefers-reduced-motion:reduce){.wx.can .wx-hub{animation:none}.wx-rail.slide,.wx-rail.slide .wx-slot{animation:none}}
+/* The line under the wheel, on every wheel. */
+/* The fair wheel's Verify disclosure: only in the views that spin the daily wheel. */
+/*#if daily*/
+.wx-fair{margin-top:10px;font:500 12px var(--mono);color:var(--yc-mute)}
+.wx-fair>summary{cursor:pointer;width:max-content;font-weight:700;letter-spacing:.04em;color:var(--yc-mute)}
+.wx-fair[open]>summary{color:var(--yc-fg)}
+.wx-fair-dl{margin:8px 0 0;display:grid;gap:6px}
+.wx-fair-row dt{font-size:11px;opacity:.85}
+.wx-fair-row dd{margin:1px 0 0;color:var(--yc-fg);overflow-wrap:anywhere;word-break:break-all}
+.wx-fair-res{margin:8px 0 0;display:flex;gap:6px;align-items:baseline;color:var(--yc-fg)}
+.wx-tick{color:#2BD67B;font-weight:800}
+.wx-cross{color:#FF5A5A;font-weight:800}
+.wx[data-mode="lucky"] .wx-fair{display:none}
+/*#end*/

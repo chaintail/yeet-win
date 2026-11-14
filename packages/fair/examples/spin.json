@@ -1,0 +1,127 @@
+{
+ "before_spin": {
+  "wheel": [
+   {
+    "coin": "WIF",
+    "xp": 7
+   },
+   {
+    "coin": "BOME",
+    "xp": 40
+   },
+   {
+    "coin": "TRUMP",
+    "xp": 9
+   },
+   {
+    "coin": "PENGU",
+    "xp": 2
+   },
+   {
+    "coin": "MELANIA",
+    "xp": 24
+   },
+   {
+    "coin": "SPX",
+    "xp": 15
+   },
+   {
+    "coin": "TURBO",
+    "xp": 31
+   },
+   {
+    "coin": "LOUD",
+    "xp": 19
+   },
+   {
+    "coin": "NEARKAT",
+    "xp": 0
+   }
+  ],
+  "fair_next": {
+   "spin_id": "s_a9b10dd3deaba8b9787ea014",
+   "commitment": "0aee119af3e3665c467a7b2ef6dd2aa28a9bbf7f52d5dc3b11110342d355c70b"
+  }
+ },
+ "spin_kind": "daily",
+ "spin_reason": null,
+ "xp_won": 7,
+ "draw_xp": 2,
+ "streak_xp": 0,
+ "total": 7,
+ "streak_days": 1,
+ "next_spin_at": "2026-11-15T00:00:00.000Z",
+ "wheel": [
+  {
+   "coin": "WIF",
+   "xp": 7
+  },
+  {
+   "coin": "BOME",
+   "xp": 40
+  },
+  {
+   "coin": "TRUMP",
+   "xp": 9
+  },
+  {
+   "coin": "PENGU",
+   "xp": 31
+  },
+  {
+   "coin": "MELANIA",
+   "xp": 24
+  },
+  {
+   "coin": "SPX",
+   "xp": 15
+  },
+  {
+   "coin": "TURBO",
+   "xp": 2
+  },
+  {
+   "coin": "LOUD",
+   "xp": 19
+  },
+  {
+   "coin": "NEARKAT",
+   "xp": 0
+  }
+ ],
+ "slice": 6,
+ "stamp": {
+  "coin": "TURBO",
+  "count_after": 1,
+  "slots": 7,
+  "card": 1,
+  "filled": 1,
+  "set_completed": false
+ },
+ "set_bonus_xp": 0,
+ "sets_completed": 0,
+ "spins_available": 0,
+ "extra_spin_reason": null,
+ "fair": {
+  "version": "yeet-fair-1",
+  "spin_id": "s_a9b10dd3deaba8b9787ea014",
+  "commitment": "0aee119af3e3665c467a7b2ef6dd2aa28a9bbf7f52d5dc3b11110342d355c70b",
+  "server_seed": "7d46773c0994a0a1b1875645bb67dc714d43b045c2157fd962d4d9b424fe5b3b",
+  "client_seed": "9f2c4e1a7b3d5f60a1b2c3d4e5f60718",
+  "client_seed_by": "card",
+  "coins": [
+   "WIF",
+   "BOME",
+   "TRUMP",
+   "PENGU",
+   "MELANIA",
+   "SPX",
+   "TURBO",
+   "LOUD",
+   "NEARKAT"
+  ],
+  "draw_xp": 2,
+  "streak_draw_xp": 12
+ },
+ "fair_next": null
+}
