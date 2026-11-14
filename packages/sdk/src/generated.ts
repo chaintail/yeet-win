@@ -4,11 +4,11 @@ import { z } from "zod";
 import { unique } from "./runtime.js";
 
 /** sha256 of the contracts/yeet-tools.json this file was generated from. */
-export const CONTRACT_SHA256 = "7b5be2dde17479bee61b3ebfb74119a246b352093411420ddc19a021ff8ad405";
+export const CONTRACT_SHA256 = "bc0ff5ba5bfec6ae6fe6ebfd0970feac020ddb0f7afa799ed20a3e2a984375ef";
 export const CONTRACT_VERSION = "1.0.0";
 /** The tool list the server advertises (`x-yeet-app.tools_version`) and the hash of its shape. */
-export const TOOLS_VERSION = "tools-7";
-export const TOOLS_HASH = "a5b0e24f8e089d4f938d6a400fdd406dc10e701aff156f7000121341a8cfb9ec";
+export const TOOLS_VERSION = "tools-8";
+export const TOOLS_HASH = "f6e97652ac0d32347173812612d7717774c633ec37e44f1f35ef85c621418a53";
 
 // ---- $defs: the shared pieces ----
 
@@ -475,11 +475,29 @@ export const Deposit = z.strictObject({
 });
 export type Deposit = z.infer<typeof Deposit>;
 
+/** One part of how YEET handles the wallet and the keys. */
+export const HowItWorksSection = z.strictObject({
+  id: z.enum(["keys", "server_can", "server_cannot", "wallet", "export", "export_warning", "risk"]),
+  title: z.string().min(1).max(80),
+  text: z.string().min(1).max(800),
+  url: HttpsUrl.optional(),
+});
+export type HowItWorksSection = z.infer<typeof HowItWorksSection>;
+
+/** Security, wallet and private-key facts: who holds the keys, what the YEET server can and cannot do, and how the person exports their key. */
+export const HowItWorks = z.strictObject({
+  provider: z.literal("Privy"),
+  custody: z.literal("non_custodial"),
+  sections: z.array(HowItWorksSection).min(1).max(12),
+  export_url: z.literal("https://home.privy.io/"),
+});
+export type HowItWorks = z.infer<typeof HowItWorks>;
+
 // ---- tools: input, structured output, card-only result _meta ----
 
 /** yeet_overview: YEET overview. Arguments. */
 export const YeetOverviewInput = z.strictObject({
-  app_version: z.enum(["tools-7"]),
+  app_version: z.enum(["tools-8"]),
   card_build: CardBuild.optional(),
 });
 export type YeetOverviewInput = z.infer<typeof YeetOverviewInput>;
@@ -525,6 +543,21 @@ export const YeetAcceptTermsResultMeta = z.looseObject({
   "yeet/build": CardBuild.optional(),
 });
 export type YeetAcceptTermsResultMeta = z.infer<typeof YeetAcceptTermsResultMeta>;
+
+/** yeet_how_it_works: How YEET works. Arguments. */
+export const YeetHowItWorksInput = z.strictObject({});
+export type YeetHowItWorksInput = z.infer<typeof YeetHowItWorksInput>;
+/** yeet_how_it_works: the `structuredContent` of a successful result. */
+export const YeetHowItWorksOutput = z.strictObject({
+  how_it_works: HowItWorks,
+  guidance: Guidance.optional(),
+});
+export type YeetHowItWorksOutput = z.infer<typeof YeetHowItWorksOutput>;
+/** yeet_how_it_works: result `_meta`, read by the card only. */
+export const YeetHowItWorksResultMeta = z.looseObject({
+  "yeet/build": CardBuild.optional(),
+});
+export type YeetHowItWorksResultMeta = z.infer<typeof YeetHowItWorksResultMeta>;
 
 /** yeet_referral: Win code. Arguments. */
 export const YeetReferralInput = z.strictObject({
@@ -1087,6 +1120,21 @@ export const tools = {
     input: YeetAcceptTermsInput,
     output: YeetAcceptTermsOutput,
     meta: YeetAcceptTermsResultMeta,
+  },
+  yeet_how_it_works: {
+    name: "yeet_how_it_works",
+    title: "How YEET works",
+    priority: "P1",
+    scope: "yeet:read",
+    card: null,
+    visible: true,
+    widgetAccessible: false,
+    annotations: {"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},
+    errors: ["REAUTH_REQUIRED","TEMPORARILY_UNAVAILABLE"],
+    metaKeys: [],
+    input: YeetHowItWorksInput,
+    output: YeetHowItWorksOutput,
+    meta: YeetHowItWorksResultMeta,
   },
   yeet_referral: {
     name: "yeet_referral",

@@ -8,7 +8,7 @@ contract into code you can run against the server:
 
 | Part | File | What it is |
 |---|---|---|
-| Schemas | [`src/generated.ts`](src/generated.ts) | A Zod 4 schema and a TypeScript type for every one of the 23 tools: its arguments (`YeetProposeInput`), its `structuredContent` (`YeetProposeOutput`) and its card-only result `_meta` (`YeetProposeResultMeta`: `yeet/confirm`, `yeet/chart`, `yeet/deposit`, `yeet/build`). Also `tools` (scope, card, who may call it, error codes per tool), `scopes`, `cards` and the spin table. Generated; never edited by hand |
+| Schemas | [`src/generated.ts`](src/generated.ts) | A Zod 4 schema and a TypeScript type for every one of the 24 tools: its arguments (`YeetProposeInput`), its `structuredContent` (`YeetProposeOutput`) and its card-only result `_meta` (`YeetProposeResultMeta`: `yeet/confirm`, `yeet/chart`, `yeet/deposit`, `yeet/build`). Also `tools` (scope, card, who may call it, error codes per tool), `scopes`, `cards` and the spin table. Generated; never edited by hand |
 | Error model | [`src/errors.ts`](src/errors.ts) | `YeetErrorCode`, the 17 failure codes as a union, `describeError(code)` (meaning, retryable, which tools return it), `FailureMeta` (`_meta["yeet/failure"]`), and one error class per way a call can fail |
 | Client | [`src/client.ts`](src/client.ts) | `createYeetClient({ baseUrl, accessToken, fetch? })`: `initialize`, `listTools`, `callTool`, `getVersion`, `getProtectedResource` |
 | Public endpoints | [`src/version.ts`](src/version.ts) | Schemas for `GET /version` (commits, trading state, limits, tiers) and for the OAuth protected-resource metadata |

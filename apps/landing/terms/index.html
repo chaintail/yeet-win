@@ -18,9 +18,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="YEET">
-<link rel="stylesheet" href="/tokens.css?v=15">
-<link rel="stylesheet" href="/ui.css?v=15">
-<link rel="stylesheet" href="/pages.css?v=15">
+<link rel="stylesheet" href="/tokens.css?v=16">
+<link rel="stylesheet" href="/ui.css?v=16">
+<link rel="stylesheet" href="/pages.css?v=16">
 </head>
 <body>
 <div class="page-ground" aria-hidden="true"></div>
@@ -32,7 +32,8 @@
 
 <main class="doc">
   <h1>YEET Terms and Conditions</h1>
-  <p class="updated">Last updated: November 13, 2026</p>
+  <p class="updated" data-terms-version="2026-11-14">Last updated: November 14, 2026</p>
+  <p class="risk-top" id="risk-first"><strong>Meme coin trading is extremely risky. Never trade more than you are willing to lose.</strong></p>
 
   <h2 id="the-short-version">The short version</h2>
   <ol>
@@ -40,8 +41,10 @@
     <li>YEET is software. We are not a broker, exchange, adviser or bank, and nothing here is advice.</li>
     <li>Your wallet is yours. You confirm every trade, and we cannot recover keys, reverse trades or refund losses.</li>
     <li>Meme coins are extremely risky and can go to zero. AI answers can be wrong.</li>
-    <li>Rewards have no cash value. We can change or end any part of YEET at any time, and our liability is limited.</li>
+    <li>Rewards have no cash value. XP has no monetary value: it tracks your experience, and your limits rise with it. We can change or end any part of YEET at any time, and our liability is limited.</li>
+    <li>YEET is in beta, its code is not audited, and there are zero guarantees. YEET does not control your funds.</li>
   </ol>
+  <p class="fine">*winning is not guaranteed.</p>
 
   <h2 id="section-1">1. Who we are and what these terms cover</h2>
   <p>These terms (the “Terms”) are an agreement between you and Chaintail Labs Inc. (“YEET”, “we”, “us”). They cover yeet.win, the YEET app and tools inside ChatGPT, and any related or future features and services (the “Service”). By using the Service, you accept these Terms and our Privacy Policy. If you do not accept them, do not use the Service. Extra terms we show for a feature also apply to it.</p>
@@ -68,6 +71,10 @@
   <p>Keep your account, email, devices and sign-in methods secure. You may sign in through Privy using email or Google. Embedded wallets, including on Base and Solana, are self-custodial and provided by Privy, a Stripe company, under its own terms. You are responsible for all activity you authorise.</p>
   <p>We do not hold your private keys. We cannot access, freeze, recover or move your funds, or recover lost keys or accounts. We cannot reverse, cancel or refund a transaction once sent. Any recovery options depend on your wallet provider, so understand your backup options before you deposit. Losing access can mean losing your assets for good.</p>
 
+  <h2 id="section-5a">5A. Who controls your funds and your private key</h2>
+  <p>YEET does not control your funds. Your wallet is a Privy embedded wallet, and it is non-custodial: YEET never holds your private key, and our server holds no key to your wallet and has no way into it. Every trade is approved by you, from your own wallet. Even so, do not deposit large sums.</p>
+  <p>You can export your private key at <a href="https://home.privy.io/" target="_blank" rel="noopener">home.privy.io</a>, signed in with the same login you use for YEET. Exporting is an advanced feature: anyone who has your private key controls your funds. Never share it, and keep it somewhere only you can reach.</p>
+
   <h2 id="section-6">6. Trades and your responsibility</h2>
   <p>You are solely responsible for every transaction you confirm, including the asset, network, address, amount, permissions and fees. Always review the actual wallet confirmation. A chat request does not guarantee that a trade will happen or any result.</p>
   <p>Swaps may be routed through NEAR Intents (1Click) and filled by independent third-party solvers. Quotes, prices and timings are estimates, may expire and can move after you confirm. A trade may fail, be delayed, fill in part, fill at a worse price, or be refunded by a solver under its own rules, possibly in a different asset or network. We do not guarantee refund timing or amounts. Network costs may be payable even if a trade fails. Status shown may lag the blockchain. We do not control solvers, blockchains or assets.</p>
@@ -75,8 +82,11 @@
   <h2 id="section-7">7. Risks</h2>
   <p>Meme coins and other digital assets are highly volatile and speculative. They can lose all their value quickly, and you may be unable to sell. Tokens may be illiquid, manipulated, fraudulent or carry harmful permissions. Smart contracts, bridges and networks can fail or be attacked. Digital assets are not bank deposits and have no deposit insurance. Only use money you can afford to lose. You are responsible for your own taxes.</p>
 
+  <h2 id="section-7a">7A. Beta, unaudited code and zero guarantees</h2>
+  <p>YEET is in beta. Its code has not been audited. The Service is provided with zero guarantees: features may fail, change or stop without notice, and a trade may fail, be delayed or fill at a worse price. Only use money you are willing to lose.</p>
+
   <h2 id="section-8">8. Fees and funding</h2>
-  <p>We and third parties may charge fees or spreads, which may be included in a quote. We may pay some network fees for you, but we do not have to and may stop at any time. We may introduce, change or remove any fee at any time. A change does not apply to a transaction you already confirmed.</p>
+  <p>YEET charges no fee of its own. Third parties, such as NEAR Intents, blockchain networks and card on-ramp providers, may charge fees or spreads, which may be included in a quote. We may pay some network fees for you, but we do not have to and may stop at any time. If we ever introduce a fee of our own, we will update these terms first, and it will not apply to a transaction you already confirmed.</p>
   <p>Card funding, where offered, is provided by card on-ramp providers under their own terms. They may run identity checks and refuse you. A card payment dispute does not reverse a blockchain transfer.</p>
 
   <h2 id="section-9">9. Third-party services</h2>
@@ -85,6 +95,10 @@
   <h2 id="section-10">10. Rewards, leaderboards and referrals</h2>
   <p>XP, daily streaks, the daily wheel, collectible stamps, levels, leaderboard positions and similar features (“Rewards”) are entertainment features only. They have no monetary value, are not property, and carry no redemption right or promise of tokens, allocations or future rewards. They cannot be sold, transferred or exchanged for money or assets unless we expressly say so in writing. We may change, reset, expire or remove any Reward, or its rules, at any time without notice.</p>
   <p>Referral codes, referrals and share images give you no right to any payment, access, allocation or reward unless we expressly confirm it in writing. Any separate promotion has its own rules, and you get no rights beyond them. We may cancel referrals or Rewards we think were gained unfairly.</p>
+
+  <h2 id="section-10a">10A. XP has no monetary value</h2>
+  <p>XP has no current value. It only tracks your experience with YEET over the long term. XP is not money, a token or property, and it cannot be sold, redeemed, transferred or exchanged for anything. Your trading limits rise as you earn XP: this protects new users by keeping their first trades small.</p>
+  <p class="fine">*winning is not guaranteed.</p>
 
   <h2 id="section-11">11. Acceptable use</h2>
   <p>You must not, and must not help anyone else to:</p>

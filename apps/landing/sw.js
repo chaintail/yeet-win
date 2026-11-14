@@ -1,7 +1,7 @@
 "use strict";
-var VERSION = "yeet-landing-v15";
+var VERSION = "yeet-landing-v16";
 var SHELL = [
-  "/", "/tokens.css?v=15", "/ui.css?v=15", "/styles.css?v=15", "/pages.css?v=15", "/type-data.js?v=15", "/ui.js?v=15", "/shatter.js?v=15", "/app.js?v=15", "/wheel.css?v=15", "/wheel.js?v=15", "/marlin.css?v=15", "/marlin.js?v=15", "/coins.js?v=15", "/fonts/tilt-warp-yeet.woff2?v=15", "/manifest.json",
+  "/", "/tokens.css?v=16", "/ui.css?v=16", "/styles.css?v=16", "/pages.css?v=16", "/type-data.js?v=16", "/ui.js?v=16", "/shatter.js?v=16", "/app.js?v=16", "/wheel.css?v=16", "/wheel.js?v=16", "/marlin.css?v=16", "/marlin.js?v=16", "/coins.js?v=16", "/fonts/tilt-warp-yeet.woff2?v=16", "/manifest.json",
   "/docs/", "/icons/logo.svg", "/icons/mark.svg", "/icons/app-icon.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png", "/icons/favicon.svg", "/icons/favicon-32.png", "/icons/favicon-16.png",

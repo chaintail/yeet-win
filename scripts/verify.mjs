@@ -35,7 +35,7 @@ const SUITES = [
   ['router', 'router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95, 3, 'router tests'],
   ['server SDK', 'SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93, 2, 'SDK tests'],
   ['tx-guard', 'tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32, 0, 'tx-guard tests'],
-  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 262, 0, 'widget tests'],
+  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 269, 0, 'widget tests'],
 ];
 let serverPin;
 
@@ -247,9 +247,9 @@ function npmOutput(args) {
   const fixtures = readdirSync(new URL('packages/widget/fixtures/', root)).filter((f) => f.endsWith('.json')).length;
   const memes = readJson('packages/router/src/catalog.json').filter((x) => !['USDC', 'SOL'].includes(x.symbol)).length;
   const got = {tools, cards, errors, fixtures, memes};
-  const want = {tools: 23, cards: 11, errors: 17, fixtures: 57, memes: 9};
+  const want = {tools: 24, cards: 11, errors: 17, fixtures: 57, memes: 9};
   const ok = Object.keys(want).every((k) => got[k] === want[k]);
-  report(ok ? 'PASS' : 'FAIL', 'README counts: 23 tools, 11 cards, 17 failure codes, 57 card fixtures, 9 meme coins', JSON.stringify(got));
+  report(ok ? 'PASS' : 'FAIL', 'README counts: 24 tools, 11 cards, 17 failure codes, 57 card fixtures, 9 meme coins', JSON.stringify(got));
 }
 {
   const pkg = readJson('packages/sdk/package.json');

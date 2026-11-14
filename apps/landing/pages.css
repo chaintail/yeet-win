@@ -111,3 +111,6 @@ html.ha-on .scroller { overflow: hidden; }
 @keyframes haWord { 0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(.8); } 60% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.12); } 100% { opacity: 1; transform: none; } }
 #shatter { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .ha { display: none; } html.ha-on body::after { display: none; } }
+/* The risk line at the top of the terms, and the small footnotes. */
+.doc .risk-top { margin: -12px 0 28px; padding: 14px 16px; border: 1px solid currentColor; border-radius: 12px; }
+.doc .fine { margin: 6px 0 18px; color: var(--muted); font-size: .8rem; }

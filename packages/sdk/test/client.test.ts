@@ -41,7 +41,7 @@ describe("createYeetClient against a local stub server", () => {
     expect(wrong).toBeInstanceOf(YeetAuthError);
   });
 
-  it("listTools: follows the cursor and returns all 23 tools of the contract", async () => {
+  it("listTools: follows the cursor and returns all 24 tools of the contract", async () => {
     const listed = await client().listTools();
     expect(listed.map((t) => t.name)).toEqual(Object.keys(contract().tools));
     expect(listed.map((t) => t.name)).toEqual(Object.keys(tools));

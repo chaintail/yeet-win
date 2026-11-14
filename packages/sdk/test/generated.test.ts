@@ -19,8 +19,8 @@ describe("generated schemas follow contracts/yeet-tools.json", () => {
     expect(sdk.TOOLS_HASH).toBe((await contractValidator()).toolsHash());
   });
 
-  it("covers every tool of the contract: 23, each with input, output and result _meta schemas", () => {
-    expect(names).toHaveLength(23);
+  it("covers every tool of the contract: 24, each with input, output and result _meta schemas", () => {
+    expect(names).toHaveLength(24);
     expect(Object.keys(sdk.tools)).toEqual(names);
     const exported = sdk as Record<string, unknown>;
     for (const name of names) {

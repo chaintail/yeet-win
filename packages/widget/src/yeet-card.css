@@ -235,6 +235,7 @@ html[data-theme=light]{background:#fff}
 .lb .mv{font:700 11px var(--mono);color:var(--mint);margin-left:6px}
 .fine{margin:12px 2px 0;font-size:12.5px;color:var(--yc-mute);display:flex;gap:6px;align-items:center}
 .fine svg{width:14px;height:14px}
+.fine.no-guarantee{font-size:11px;margin-top:8px;opacity:.85}
 .ok-line{display:flex;align-items:center;gap:8px;margin-top:10px;font:700 14px var(--mono);color:var(--mint)}
 .ok-line svg{width:16px;height:16px}
 

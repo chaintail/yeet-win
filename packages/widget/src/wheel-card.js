@@ -256,7 +256,9 @@ function createWheelCard(deps,cb){
  // Under the wheel: the stamp rail, the streak, the lucky offer, the stamps view.
  const rail=el('div','wx-rail');const streak=el('div','wx-streak');const offer=el('div','wx-offer');const foot=el('div','wx-foot');
  const book=el('div','wx-book');book.hidden=true;
- root.append(stage,rail,offer,streak,book,foot);
+ // The footnote every wheel carries (the daily wheel and the lucky wheel), in small type.
+ const fine=el('p','fine no-guarantee','*winning is not guaranteed.');fine.dataset.role='no-guarantee';
+ root.append(stage,rail,offer,streak,book,foot,fine);
 
  let model=null,view='wheel',state='idle',R=0,plan=null,snap=null,pending=null,t0=0,windFrom=0,frame=0,slices=[],G=null,drawnKey='';
  let flap=0,flapV=0,counting=null,shownTotal=null,railKey='';

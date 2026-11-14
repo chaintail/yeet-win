@@ -310,3 +310,6 @@ html.gone.soft body { animation: none; }
   .cl .sp { animation: none; opacity: .9; }
   .cl .rg { animation: none; }
 }
+/* The footnote under every line that talks about winning. Small type. */
+.win-note { margin: 8px 0 0; color: inherit; opacity: .62; font-size: .72rem; font-weight: 400; letter-spacing: .01em; line-height: 1.4; }
+.scene.ask .win-note { text-align: center; color: rgba(255, 255, 255, .62); opacity: 1; }
