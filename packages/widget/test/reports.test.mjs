@@ -59,7 +59,7 @@ test('every refusal has its own sentence and says what was protected; the server
     ['TRADING_PAUSED', null, /because trading is paused right now\. Nothing left their wallet\./],
     ['CONFIRMATION_REQUIRED', null, /because the quote had expired\. Nothing left their wallet\. A fresh quote is needed\./],
     ['LIMIT_EXCEEDED', 'That’s over your 25 USDC per-trade limit as a Noob (5 XP), so lower the amount.', /over their limit\. Nothing left their wallet\. That’s over your 25 USDC per-trade limit as a Noob/],
-    ['BALANCE_LOW', 'Not enough USDC for this $20.00 basket: you have $3.00 USDC on Base and $1.00 USDC on Solana.', /do not hold enough USDC for it\. Nothing left their wallet\. Not enough USDC for this \$20\.00 basket/],
+    ['BALANCE_LOW', 'Not enough USDC for this $20.00 basket: you can trade up to $3.00 right now.', /do not hold enough USDC for it\. Nothing left their wallet\. Not enough USDC for this \$20\.00 basket/],
     ['TEMPORARILY_UNAVAILABLE', null, /The trade did not go out \(Try again in a minute\)\. Nothing left their wallet\./],
   ];
   for (const [code, message, want] of cases) {

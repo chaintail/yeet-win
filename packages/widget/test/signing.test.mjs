@@ -299,7 +299,7 @@ test('card: signs in inline, signs each coin, shows one row per coin and "n of N
     await card.fire(5000);
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Landed', 'Refunded']);
     assert.match(card.$('.yc-h .tt').textContent, /^2 of 3 landed$/);
-    assert.match(card.text(), /Funds refunded to your Base wallet/);
+    assert.match(card.text(), /Funds refunded to your wallet/);
     assert.ok(!card.pendingDelays().includes(5000), 'polling stops once every coin is final');
   } finally { await card.close(); }
 });
@@ -312,7 +312,7 @@ test('card: a coin waiting for its signature, one sending, one swapping, read as
   try {
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Landed', 'Swapping', 'Waiting to send']);
     assert.deepEqual(card.$$('.legs .row').map((r) => r.dataset.state), ['done', 'swap', 'sign']);
-    assert.match(card.$$('.legs .row')[2].textContent, /Funds still in your Base wallet/);
+    assert.match(card.$$('.legs .row')[2].textContent, /Funds still in your wallet/);
   } finally { await card.close(); }
 });
 
@@ -328,7 +328,7 @@ test('card: when nothing was sent, each coin says so and its funds are still in 
     await flush(12);
     assert.equal(card.$('.yc-h .tt').textContent, 'Didn’t go through');
     assert.deepEqual(card.$$('.legs .stat').map((s) => s.textContent), ['Not sent', 'Not sent']);
-    assert.deepEqual(card.$$('.legs .where').map((s) => s.textContent), ['Funds still in your Base wallet', 'Funds still in your Base wallet']);
+    assert.deepEqual(card.$$('.legs .where').map((s) => s.textContent), ['Funds still in your wallet', 'Funds still in your wallet']);
     assert.match(card.text(), /Nothing was sent\. Your funds are still in your wallet\./);
     assert.ok(!card.calls.some((c) => c.name === 'trade_status'));
   } finally { await card.close(); }

@@ -84,15 +84,6 @@ for (const [page, usdc] of [['basket-low', '10'], ['basket-high', '25']]) {
   const b = fx('basket');
   preview({page: 'basket-sending', view: 'basket', output: b.structuredContent, meta: b._meta, click: 'button[data-role=trade]'});
 }
-// The overview on a device that is not signed in: the sign-in (email), then the code step after Send code.
-{
-  const o = fx('overview').structuredContent;
-  const meta = {'yeet/signer': {privy_app_id: 'previewappid0001', script_url: 'https://chatgpt.yeet.win/cards/yeet-signer-000000000000.js', sign_page_url: 'https://chatgpt.yeet.win/sign'}};
-  const signedOut = 'window.YeetSigner={version:1,create:()=>({session:async()=>null,sendCode:async()=>{},login:async()=>({})})};';
-  preview({page: 'overview-signin', view: 'overview', output: o, meta, extra: signedOut});
-  preview({page: 'overview-code', view: 'overview', output: o, meta, click: 'button[data-role=signin-send]',
-    extra: `${signedOut}addEventListener('load',()=>setTimeout(()=>{const f=document.querySelector('input[data-role=signin-email]');if(f){f.value='you@example.com';f.dispatchEvent(new Event('input'))}},400));`});
-}
 // The hand-off to the YEET page for an account with no emailed code (it connected with Google or Apple): the first
 // trade on a device (one press), the page open, back in the chat with the trade still open, and stopped.
 {

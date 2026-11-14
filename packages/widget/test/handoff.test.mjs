@@ -36,7 +36,7 @@ const executeAnswer = (symbols, expiresAt) => ({trade_id: TRADE, proposal_id: PR
   sign_requests: [basketRequest(symbols.map((_, i) => i), expiresAt)]});
 const statusAnswer = (status, legs) => ({trade_id: TRADE, direction: 'yeet', status, updated_at: '2026-11-13T12:03:00Z', xp_award: null,
   received: legs.filter(([, s]) => s === 'SUCCESS').map(([symbol]) => ({symbol, amount: '4.4'})),
-  legs: legs.map(([symbol, s]) => ({symbol, status: s, amount_in: '3', amount_out: s === 'SUCCESS' ? '4.4' : null, origin_tx: null, destination_tx: null, refund_reason: s === 'FAILED' ? 'Not sent; funds still in your Solana wallet' : null}))});
+  legs: legs.map(([symbol, s]) => ({symbol, status: s, amount_in: '3', amount_out: s === 'SUCCESS' ? '4.4' : null, origin_tx: null, destination_tx: null, refund_reason: s === 'FAILED' ? 'Not sent; funds still in your wallet' : null}))});
 const open = (symbols) => statusAnswer('signing', symbols.map((s) => [s, 'PENDING_DEPOSIT']));
 
 /** A device with no session in the card: every wallet call would be a bug in the hand-off. */
@@ -119,7 +119,7 @@ test('mismatch or nobody approves: the server closes the open trade, the card en
     trade_status: (_a, t) => (t < 600_000 ? open(['WIF']) : statusAnswer('failed', [['WIF', 'FAILED']]))});
   const out = await closed.run.run(ARGS);
   assert.deepEqual([out.kind, out.reason], ['failed', 'failed']);
-  assert.equal(out.data.legs[0].refund_reason, 'Not sent; funds still in your Solana wallet');
+  assert.equal(out.data.legs[0].refund_reason, 'Not sent; funds still in your wallet');
   const silent = harness({execute_trade: (_a, t) => executeAnswer(['WIF'], T0 + t + 600_000), trade_status: () => open(['WIF'])});
   assert.deepEqual(await silent.run.run(ARGS).then((o) => [o.kind, o.reason]), ['failed', 'page_timeout']);
   assert.equal(silent.slept.reduce((a, b) => a + b, 0), 900_000);
@@ -271,7 +271,7 @@ test('card: an Apple account gets the same tap; an account the server could not 
     assert.equal(unknown.$('button[data-role=trade]').dataset.mode, 'hold', 'the card cannot know: press and hold, as before');
     await unknown.hold(unknown.$('button[data-role=trade]'));
     assert.ok(unknown.$('[data-role=signin-email]'), 'the email step, as before');
-    assert.equal(unknown.$('[data-role=signin-other]').textContent, 'I use Google or Apple');
+    assert.equal(unknown.$('[data-role=signin-other]').textContent, 'Trade on the YEET page instead');
     await unknown.click(unknown.$('[data-role=signin-other]')); await flush(12);
     assert.equal(executes(unknown), 1); assert.deepEqual(opened(unknown), [`${PAGE}?trade_id=${TRADE}`]);
   } finally { await unknown.close(); }
@@ -288,10 +288,10 @@ test('card: an account with an email login keeps the press and hold and the emai
     await card.click(b); await flush(12);
     assert.equal(executes(card), 0, 'a tap never trades on the hold button');
     await card.hold(card.$('button[data-role=trade]'));
-    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trust this device');
-    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'For your security, confirm this device once. We’ll email a code to l•••@c•••.example.');
-    assert.deepEqual(card.$$('[data-role=signin] button').map((b) => b.textContent), ['Email me a code', 'Cancel']);
-    assert.equal(card.$('[data-role=signin-page]'), null); assert.equal(card.$('[data-role=signin-other]'), null);
+    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trusted devices');
+    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'This ChatGPT isn’t on your trusted devices yet. Add it to trade right in the chat?');
+    assert.deepEqual(card.$$('[data-role=signin] button').map((b) => b.textContent), ['Add this device', 'Trade on the YEET page instead', 'Cancel']);
+    assert.equal(card.$('[data-role=signin-page]'), null);
     assert.equal(executes(card), 0); assert.deepEqual(opened(card), []);
     assert.ok(!card.reports().context.some((t) => t.includes(LINKED_SAID)), 'nothing is said about an email that was always there');
   } finally { await card.close(); }
@@ -350,8 +350,8 @@ test('card, a later basket on a device that finished a trade on the page: the ac
     // this card's own wallet needs is asked under that name.
     assert.equal(card.$('button[data-role=trade]').dataset.mode, 'hold'); assert.equal(card.$('[data-role=page-hint]'), null);
     await card.hold(card.$('button[data-role=trade]'));
-    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trust this device');
-    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'For your security, confirm this device once. We’ll email a code to g•••@g•••.example.');
+    assert.equal(card.$('[data-role=signin] strong').textContent, 'Trusted devices');
+    assert.equal(card.$('[data-role=signin] [data-k=unlock-lead]').textContent, 'This ChatGPT isn’t on your trusted devices yet. Add it to trade right in the chat?');
     assert.deepEqual(opened(card), [], 'no page any more');
   } finally { await card.close(); }
 });

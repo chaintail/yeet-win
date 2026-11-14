@@ -11,10 +11,10 @@ const SCOPES = ['yeet:read', 'yeet:write', 'yeet:prepare'];
 
 test('tool list: P0 and P1 are 16 tools, everything is 22', () => {
   assert.deepEqual(Object.keys(tools), [
-    'yeet_overview', 'yeet_unlock', 'yeet_terms', 'yeet_accept_terms', 'yeet_referral', 'apply_referral', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
-    'yeet_portfolio', 'yeet_fund', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
+    'yeet_overview', 'yeet_terms', 'yeet_accept_terms', 'yeet_referral', 'apply_referral', 'yeet_home', 'yeet_coins', 'yeet_propose', 'yeet_quote', 'execute_trade', 'submit_trade_signature', 'trade_status',
+    'yeet_portfolio', 'yeet_fund', 'skeet_propose', 'yeet_leaderboard', 'yeet_checkin', 'daily_spin', 'yeet_profile', 'yeet_set_username', 'lucky_wheel', 'lucky_spin',
   ]);
-  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 16);
+  assert.equal(Object.values(tools).filter((t) => t.priority !== 'P2').length, 17);
 });
 
 test('every $ref resolves and only the supported schema keywords are used', () => {

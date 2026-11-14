@@ -333,7 +333,36 @@ h1{margin:0}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 /* Signing: the inline email-code sign-in, the trade clock, each coin's state (motion on transform and opacity only). */
-/*#if overview*/.ov-hi{margin:0 0 12px;font:800 22px/1.1 var(--disp);font-stretch:75%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/*#if overview*/
+/* The welcome card: the name, large. Behind it the mark strikes in with a ring and sparks (arrive, popin, land), then the
+   glow breathes and the name's shimmer keeps travelling (shim, beat), so the card is never fully still. */
+.yc.wel{overflow:hidden;isolation:isolate}
+.yc.wel>*{position:relative;z-index:1}
+.yc.wel>.wel-fx{position:absolute;z-index:0;inset:0;pointer-events:none}
+.wel-glow{position:absolute;right:-70px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(229,255,60,.34),rgba(106,72,255,.26) 45%,transparent 70%);filter:blur(6px);opacity:0;animation:welGlowIn .9s .1s cubic-bezier(.2,.8,.3,1) forwards,welBreathe 5s 1s ease-in-out infinite}
+.wel-ring{position:absolute;right:26px;top:22px;width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--yc-accent);opacity:0;animation:welRing 1s .35s cubic-bezier(.2,.7,.3,1) forwards,welPing 4.2s 2.2s ease-out infinite}
+.wel-mark{position:absolute;right:36px;top:32px;width:56px;height:56px;transform-origin:50% 60%;opacity:0;filter:drop-shadow(0 0 14px rgba(229,255,60,.7));animation:welStrike .7s .25s cubic-bezier(.2,1.5,.4,1) forwards,welFloat 3.6s 1s ease-in-out infinite}
+.wel-mark path{fill:var(--yc-accent)}
+.wel-spark{position:absolute;right:62px;top:58px;width:5px;height:5px;border-radius:50%;background:var(--yc-accent);opacity:0;--r:calc(var(--i)*60deg + 20deg);animation:welSpark .8s calc(.45s + var(--i)*.04s) cubic-bezier(.1,.7,.3,1) forwards,welTwinkle calc(2.6s + var(--i)*.35s) calc(1.4s + var(--i)*.2s) ease-in-out infinite}
+.wel-spark:nth-child(odd){background:var(--mint)}
+.ov-wel{margin:14px 0 2px;font:600 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute);opacity:0;animation:welUp .5s .15s cubic-bezier(.2,.8,.3,1) forwards}
+.ov-hi{margin:0 96px 16px 0;font:800 36px/1.05 var(--disp);font-stretch:75%;letter-spacing:-.01em;overflow-wrap:anywhere;opacity:0;
+  background:linear-gradient(100deg,var(--yc-fg) 0 40%,var(--yc-accent) 50%,var(--yc-fg) 60% 100%) 100% 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:welUp .6s .3s cubic-bezier(.2,1.3,.4,1) forwards,shim 4.5s 1.2s ease-in-out infinite}
+.yc.wel .ov>div{opacity:0;animation:welUp .5s cubic-bezier(.2,.8,.3,1) forwards}
+.yc.wel .ov>div:nth-child(1){animation-delay:.55s}.yc.wel .ov>div:nth-child(2){animation-delay:.63s}.yc.wel .ov>div:nth-child(3){animation-delay:.71s}
+.yc.wel .ov>div{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:color-mix(in srgb,var(--yc-raise) 82%,transparent)}
+.yc.wel .chips{opacity:0;animation:welUp .5s .8s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes welUp{from{opacity:0;transform:translate3d(0,14px,0)}to{opacity:1;transform:none}}
+@keyframes welGlowIn{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+@keyframes welBreathe{0%,100%{transform:scale(1) translate3d(0,0,0);opacity:1}50%{transform:scale(1.12) translate3d(-14px,10px,0);opacity:.72}}
+@keyframes welStrike{0%{opacity:0;transform:translate3d(30px,-70px,0) rotate(18deg) scale(1.6)}60%{opacity:1;transform:translate3d(0,4px,0) rotate(-6deg) scale(.92)}100%{opacity:1;transform:none}}
+@keyframes welFloat{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(0,-5px,0) rotate(-3deg)}}
+@keyframes welRing{0%{opacity:0;transform:scale(.3)}40%{opacity:.9}100%{opacity:.28;transform:scale(1)}}
+@keyframes welPing{0%{opacity:.28;transform:scale(1)}60%{opacity:0;transform:scale(1.45)}61%{opacity:0;transform:scale(1)}100%{opacity:.28;transform:scale(1)}}
+@keyframes welSpark{0%{opacity:0;transform:rotate(var(--r)) translate3d(0,0,0) scale(.4)}30%{opacity:1}100%{opacity:.75;transform:rotate(var(--r)) translate3d(58px,0,0) scale(1)}}
+@keyframes welTwinkle{0%,100%{opacity:.75;transform:rotate(var(--r)) translate3d(58px,0,0) scale(1)}50%{opacity:.2;transform:rotate(var(--r)) translate3d(64px,0,0) scale(.6)}}
+@media (prefers-reduced-motion:reduce){.ov-wel,.ov-hi,.yc.wel .ov>div,.yc.wel .chips,.wel-glow,.wel-mark{opacity:1;animation:none}.wel-ring{opacity:.28;animation:none}.wel-spark{display:none}}
 .ov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 .ov div{padding:10px 12px;border-radius:14px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line);min-width:0}
 .ov dt{font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute)}

@@ -22,7 +22,7 @@
           "amount_out": null,
           "origin_tx": "0xd1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5d1e5",
           "destination_tx": null,
-          "refund_reason": "Swap could not fill at your minimum; USDC was returned to your Base wallet"
+          "refund_reason": "Swap could not fill at your minimum; USDC was returned to your wallet"
         }
       ],
       "received": [

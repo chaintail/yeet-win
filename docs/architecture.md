@@ -34,8 +34,7 @@ The router in this repo is the planning and tracking half. The person's wallet s
 
 | Tool | Assistant | Card can call | Scope | Shows card | What it is |
 |---|---|---|---|---|---|
-| `yeet_overview` | yes | yes | `yeet:read` | none | YEET overview |
-| `yeet_unlock` | yes | yes | `yeet:read` | overview | Unlock your wallet |
+| `yeet_overview` | yes | yes | `yeet:read` | overview | YEET overview |
 | `yeet_terms` | yes | no | `yeet:read` | none | YEET terms |
 | `yeet_accept_terms` | yes | no | `yeet:write` | none | Accept the YEET terms |
 | `yeet_referral` | yes | yes | `yeet:read` | referral | Win code |
@@ -53,6 +52,7 @@ The router in this repo is the planning and tracking half. The person's wallet s
 | `yeet_leaderboard` | yes | yes | `yeet:read` | leaderboard | YEET leaderboard |
 | `yeet_checkin` | yes | yes | `yeet:read` | wheel | Daily check-in |
 | `daily_spin` | no | yes | `yeet:write` | wheel | Daily XP spin |
+| `yeet_profile` | yes | no | `yeet:read` | none | YEET profile |
 | `yeet_set_username` | yes | no | `yeet:write` | none | Set YEET username |
 | `lucky_wheel` | yes | yes | `yeet:read` | lucky | Lucky wheel |
 | `lucky_spin` | no | yes | `yeet:write` | lucky | Spin the lucky wheel |

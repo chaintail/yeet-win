@@ -247,12 +247,12 @@ test('every receipt leg says where its funds are', async () => {
   const card = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-partial').result});
   try {
     assert.deepEqual(card.$$('.row .where').map((p) => p.textContent),
-      ['Funds in your Solana wallet', 'Funds refunded to your Base wallet']);
+      ['Funds in your wallet', 'Funds refunded to your wallet']);
   } finally { await card.close(); }
   const settling = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-settling').result});
   try {
     assert.deepEqual(settling.$$('.row .where').map((p) => p.textContent),
-      ['Funds in your Solana wallet', 'Funds being swapped on NEAR Intents', 'Funds at the 1Click deposit address']);
+      ['Funds in your wallet', 'Funds being swapped', 'Funds at the 1Click deposit address']);
   } finally { await settling.close(); }
 });
 
@@ -465,58 +465,86 @@ test('the daily wheel carries meme coins only: no SOL slice in any fixture or in
   try { assert.deepEqual(card.$$('.wx-stage ol li').map((li) => li.textContent.split(' ')[0]), CATALOG); } finally { await card.close(); }
 });
 
-test('USDC on Base or on Solana: the cards name the network that pays and the one the result lands on', async () => {
-  // Home: both balances, the total on top.
+// The founder's rule: no wallets or chains on cards. What a person can read on a card: its text, and the labels a screen
+// reader speaks. Links keep their targets (an explorer page); the words on them name no network.
+const CHAIN_WORDS = /\b(Base|Solana|NEAR|Ethereum|Arbitrum|Polygon|Bitcoin|Intents|network|chain)\b|0x[0-9a-fA-F]{4}|[0-9A-Za-z]{4,6}…[0-9A-Za-z]{4}/;
+const readable = (card) => [card.text(), ...card.$$('#root [aria-label], #root [title], #root [alt], #root [placeholder]')
+  .flatMap((n) => ['aria-label', 'title', 'alt', 'placeholder'].map((a) => n.getAttribute(a) ?? ''))].join('\n');
+const FIXTURE_VIEW = {fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+
+test('no card names a chain or shows a wallet address, whatever the fixture', async () => {
+  const names = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+  assert.ok(names.length >= 40);
+  for (const name of names) for (const bridge of BRIDGES) {
+    const card = await mount(FIXTURE_VIEW[name.split('-')[0]], {bridge, initial: fixture(name).result});
+    try { assert.doesNotMatch(readable(card), CHAIN_WORDS, `${name} on ${bridge}`); } finally { await card.close(); }
+  }
+});
+
+test('one USDC number on home, and a route and receipt that name no network, whichever one pays', async () => {
+  // Home: both balances summed into one number; no row per network, no address.
   const home = structuredClone(fixture('home').result);
   home.structuredContent.funding = {base_usdc: '42.5', solana_usdc: '12.25', chosen: 'base'};
   assert.deepEqual(validate(contract.tools.yeet_home.outputSchema, home.structuredContent), []);
   let card = await mount('home', {bridge: 'apps', initial: home});
   try {
     assert.equal(card.$('[data-k=usdc]').textContent, '$54.75');
-    assert.equal(card.$('[data-k="usdc:base"]').textContent, '$42.50');
-    assert.equal(card.$('[data-k="usdc:solana"]').textContent, '$12.25');
-    assert.match(card.text(), /USDC on Base/); assert.match(card.text(), /USDC on Solana/);
+    assert.equal(card.$('[data-k="usdc:base"]'), null); assert.equal(card.$('[data-k="usdc:solana"]'), null);
+    assert.doesNotMatch(readable(card), CHAIN_WORDS);
+    for (const w of Object.values(home.structuredContent.wallets)) assert.ok(!card.$('#root').innerHTML.includes(w.address.slice(0, 6)), 'no part of an address is in the card');
   } finally { await card.close(); }
-  // A balance that could not be read is a dash, never a zero.
+  // A balance that could not be read adds nothing; with neither read the number is a dash, never a zero.
   home.structuredContent.funding = {base_usdc: null, solana_usdc: '12.25', chosen: 'solana'};
   card = await mount('home', {bridge: 'apps', initial: home});
-  try {
-    assert.equal(card.$('[data-k="usdc:base"]').textContent, '—');
-    assert.equal(card.$('[data-k=usdc]').textContent, '$12.25');
-  } finally { await card.close(); }
-  // A basket paid from Solana says so on its route; without the field it stays as it was.
+  try { assert.equal(card.$('[data-k=usdc]').textContent, '$12.25'); } finally { await card.close(); }
+  home.structuredContent.funding = {base_usdc: null, solana_usdc: null, chosen: null};
+  card = await mount('home', {bridge: 'apps', initial: home});
+  try { assert.equal(card.$('[data-k=usdc]').textContent, '—'); } finally { await card.close(); }
+  // The route says the same thing whichever network pays a YEET or receives a SKEET.
   const routeLabel = (c) => c.$('.route').getAttribute('aria-label');
   const buy = withExpiry(fixture('basket').result, VALID_MS);
   buy.structuredContent.funding = {base_usdc: '2', solana_usdc: '80', chosen: 'solana'}; buy.structuredContent.lands_on = 'solana';
   assert.deepEqual(validate(contract.tools.yeet_propose.outputSchema, buy.structuredContent), []);
-  card = await mount('basket', {bridge: 'apps', initial: buy});
-  try { assert.match(routeLabel(card), /^USDC on Solana, through NEAR Intents, to 3 coins on Solana$/); } finally { await card.close(); }
-  buy.structuredContent.funding.chosen = null;
-  card = await mount('basket', {bridge: 'apps', initial: buy});
-  try { assert.match(routeLabel(card), /^USDC on Base or Solana,/); } finally { await card.close(); }
-  card = await mount('basket', {bridge: 'apps', initial: withExpiry(fixture('basket').result, VALID_MS)});
-  try { assert.match(routeLabel(card), /^USDC on Base,/); } finally { await card.close(); }
-  // A SKEET that pays out on Solana.
-  const sale = withExpiry(fixture('basket-skeet').result, VALID_MS); sale.structuredContent.lands_on = 'solana';
-  assert.deepEqual(validate(contract.tools.skeet_propose.outputSchema, sale.structuredContent), []);
-  card = await mount('basket', {bridge: 'apps', initial: sale});
-  try { assert.match(routeLabel(card), /to USDC on Solana$/); } finally { await card.close(); }
-  // A trade paid from Solana: a refund goes back to the Solana wallet, in words.
-  const part = structuredClone(fixture('receipt-partial').result); part.structuredContent.funded_from = 'solana'; part.structuredContent.lands_on = 'solana';
-  assert.deepEqual(validate(contract.tools.trade_status.outputSchema, part.structuredContent), []);
-  card = await mount('receipt', {bridge: 'apps', initial: part});
-  try {
-    assert.deepEqual(card.$$('.legs .where').map((s) => s.textContent), ['Funds in your Solana wallet', 'Funds refunded to your Solana wallet']);
-    assert.match(routeLabel(card), /^USDC on Solana,/);
-  } finally { await card.close(); }
+  for (const chosen of ['solana', 'base', null]) {
+    buy.structuredContent.funding.chosen = chosen;
+    card = await mount('basket', {bridge: 'apps', initial: buy});
+    try {
+      assert.equal(routeLabel(card), 'USDC to 3 coins: Quote'); assert.equal(card.$('.route').textContent, 'USDCYou paySwapQuote3 coinsYou get');
+      assert.equal(card.$('.yc-h .meta').textContent, 'USDC → coins'); assert.doesNotMatch(readable(card), CHAIN_WORDS);
+      assert.match(card.text(), /Meme coins can go to zero\./);
+    } finally { await card.close(); }
+  }
+  for (const lands of ['solana', 'base']) {
+    const sale = withExpiry(fixture('basket-skeet').result, VALID_MS); sale.structuredContent.lands_on = lands;
+    assert.deepEqual(validate(contract.tools.skeet_propose.outputSchema, sale.structuredContent), []);
+    card = await mount('basket', {bridge: 'apps', initial: sale});
+    try {
+      assert.equal(routeLabel(card), 'WIF to USDC: Quote'); assert.equal(card.$('.route').textContent, 'WIFYou sellSwapQuoteUSDCYou get');
+      assert.equal(card.$('.yc-h .meta').textContent, 'Coins → USDC'); assert.doesNotMatch(readable(card), CHAIN_WORDS);
+    } finally { await card.close(); }
+  }
+  // A receipt: where the funds are, in words without a network, whichever wallet paid.
+  for (const from of ['solana', 'base']) {
+    const part = structuredClone(fixture('receipt-partial').result); part.structuredContent.funded_from = from; part.structuredContent.lands_on = 'solana';
+    assert.deepEqual(validate(contract.tools.trade_status.outputSchema, part.structuredContent), []);
+    card = await mount('receipt', {bridge: 'apps', initial: part});
+    try {
+      assert.deepEqual(card.$$('.legs .where').map((s) => s.textContent), ['Funds in your wallet', 'Funds refunded to your wallet']);
+      assert.equal(routeLabel(card), 'USDC to 2 coins: Done'); assert.doesNotMatch(readable(card), CHAIN_WORDS);
+    } finally { await card.close(); }
+  }
+  // The finished card's small line: landed, and when. Not where.
+  const done = structuredClone(fixture('receipt-success').result); done.structuredContent.lands_on = 'solana';
+  card = await mount('receipt', {bridge: 'apps', initial: done});
+  try { assert.match(card.$('.yc-h .meta').textContent, /^Landed( · .+)?$/); assert.doesNotMatch(readable(card), CHAIN_WORDS); } finally { await card.close(); }
 });
 
-test('BALANCE_LOW shows the server\'s sentence with both balances, and Add funds', async () => {
-  const message = 'Not enough USDC for this $20.00 basket: you have $4.00 USDC on Base and $7.50 USDC on Solana. One network has to cover the whole basket. Add funds, or lower the amount.';
+test('BALANCE_LOW shows the server\'s sentence with what the person can trade, and Add funds', async () => {
+  const message = 'Not enough USDC for this $20.00 basket: you can trade up to $7.50 right now. Add funds, or lower the amount.';
   const refusal = {isError: true, content: [{type: 'text', text: JSON.stringify({error: 'BALANCE_LOW', message, retryable: false, fund_url: 'https://chatgpt.yeet.win/fund'})}]};
   const card = await mount('basket', {bridge: 'apps', initial: refusal});
   try {
-    assert.match(card.text(), /you have \$4\.00 USDC on Base and \$7\.50 USDC on Solana/);
+    assert.match(card.text(), /you can trade up to \$7\.50 right now/);
     assert.match(card.text(), /Add funds/);
   } finally { await card.close(); }
 });
@@ -552,11 +580,11 @@ test('the share picture carries the logo, the coins and yeet.win, and never an a
   try { assert.equal(running.$('button[data-role=share]'), null); } finally { await running.close(); }
 });
 
-test('a running trade shows the wire from USDC through NEAR Intents to the wallet; a finished one stops it', async () => {
+test('a running trade shows the wire from USDC through the swap to the coins, and names no network; a finished one stops it', async () => {
   const running = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-settling').result});
-  try { assert.equal(running.$('.route').dataset.state, 'run'); assert.match(running.$('.route').textContent, /USDCBase.*NEARIntents.*Solana/); } finally { await running.close(); }
+  try { assert.equal(running.$('.route').dataset.state, 'run'); assert.equal(running.$('.route').textContent, 'USDCYou paySwapSwapping3 coinsYou get'); assert.equal(running.$('.route').getAttribute('aria-label'), 'USDC to 3 coins: Swapping'); } finally { await running.close(); }
   const partial = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-partial').result});
-  try { assert.equal(partial.$('.route').dataset.state, 'done'); } finally { await partial.close(); }
+  try { assert.equal(partial.$('.route').dataset.state, 'done'); assert.equal(partial.$('.route').textContent, 'USDCYou paySwapDone2 coinsYou get'); } finally { await partial.close(); }
   // A finished trade is Marlin's YEETED card: the word, the coins and the XP, no wire.
   const done = await mount('receipt', {bridge: 'apps', initial: fixture('receipt-success').result});
   try { assert.equal(done.$('.route'), null); assert.equal(done.$('.done-h').textContent, 'YEETED.'); } finally { await done.close(); }

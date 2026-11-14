@@ -15,7 +15,6 @@
         "since": "buy"
       },
       "trading": "live",
-      "needs_card_sign_in": "unknown",
       "suggestions": [
         {
           "id": "checkin",

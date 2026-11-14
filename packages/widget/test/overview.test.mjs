@@ -1,5 +1,5 @@
-// The overview card: name, USDC as one number, XP and tier, streak; nothing about wallets or networks. On a device
-// that is not signed in it is the sign-in card (email, then code), and it tells the model once the person is in.
+// The overview (welcome) card: "Welcome back," and the name, USDC as one number, XP and tier, streak; nothing about
+// wallets, networks or devices, for anyone (test/unlock.test.mjs covers every account type and device state).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {fixture, flush, mount} from './fake-host.mjs';
@@ -18,7 +18,7 @@ for (const bridge of ['apps', 'openai']) {
   test(`${bridge}: the overview shows name, one USDC number, XP with the tier and the streak; no wallet, network or address`, async () => {
     const card = await mount('overview', {bridge, initial: fixture('overview').result});
     try {
-      assert.equal(card.$('.yc.overview [data-k=name]').textContent, 'Lucky Otter 42');
+      assert.equal(card.$('.yc.overview [data-k=hi]').textContent, 'Welcome back,'); assert.equal(card.$('.yc.overview [data-k=name]').textContent, 'Lucky Otter 42');
       assert.equal(card.$('[data-k=usdc]').textContent, '$42.50');
       assert.equal(card.$('[data-k=xp]').textContent, '1,240');
       assert.equal(card.$('[data-k=streak]').textContent, '4');
@@ -30,20 +30,7 @@ for (const bridge of ['apps', 'openai']) {
     } finally { await card.close(); }
   });
 
-  test(`${bridge}: already unlocked on this device, the card is one line and the model is told`, async () => {
-    const card = await mount('overview', {bridge, initial: withSigner('overview-new'), signer: fakeSigner({id: 'u'})});
-    try {
-      assert.equal(card.$('[data-role=signin]'), null);
-      assert.ok(card.$('[data-k=unlocked]')); assert.equal(card.$('[data-k=usdc]'), null);
-      assert.match(card.reports().context.at(-1), /wallet is unlocked on this device/);
-    } finally { await card.close(); }
-  });
 }
-
-test('a card report never repeats: the same event after a reload of the card is not told again', async () => {
-  const card = await mount('overview', {bridge: 'openai', initial: withSigner('overview'), signer: fakeSigner({id: 'u'}), widgetState: {version: 1, view: 'overview', told: ['signin']}});
-  try { await flush(); assert.deepEqual(card.reports(), {context: [], said: []}); } finally { await card.close(); }
-});
 
 test('the overview template carries no wheel, no trade run and no share type; it may load the signer', () => {
   const html = cardHtml('overview');
