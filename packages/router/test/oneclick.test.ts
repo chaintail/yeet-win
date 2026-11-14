@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OneClickClient, OneClickError, QuoteRequestSchema, QuoteResponseSchema, TokensSchema } from "../src/oneclick.js";
+import { OneClickClient, OneClickError, QuoteRequestSchema, QuoteResponseSchema, QuoteSchema, StatusResponseSchema, TokensSchema } from "../src/oneclick.js";
 import { clientWith, fixture } from "./helpers.js";
 
 const quoteReq = () => fixture("quote2-D-chainaddr-randomsol-req.json");
@@ -111,5 +111,62 @@ describe("OneClickClient", () => {
     expect(calls[0]!.url).toBe("https://1click.chaindefuser.com/v0/status?depositAddress=abc&depositMemo=m1");
     await client.submitDeposit("abc", "0xhash");
     expect(calls[1]).toMatchObject({ method: "POST", body: { txHash: "0xhash", depositAddress: "abc" } });
+  });
+});
+
+// Regression: docs/receipts/intents-live/02-fund-near.jsonl and 05-deposit-user.jsonl record this client refusing
+// real 1Click answers ("expected string, received null -> at swapDetails.amountIn"). 1Click sends null, not an
+// absent key, for optional fields it has no value for yet.
+describe("nullable fields in 1Click answers", () => {
+  it("accepts a pending /status whose swapDetails fields are all null, and reads them as absent", async () => {
+    const { client } = clientWith(() => ({ status: 200, body: fixture("status-pending-nulls.json") }));
+    const r = await client.status("0x2b55ed6c22f72d8829e235aec3b0972b01728332");
+    expect(r.status).toBe("PENDING_DEPOSIT");
+    expect(r.swapDetails).toEqual({ intentHashes: [], nearTxHashes: [], originChainTxHashes: [], destinationChainTxHashes: [] });
+  });
+
+  it("accepts the same body from POST /deposit/submit", async () => {
+    const { client } = clientWith(() => ({ status: 200, body: fixture("status-pending-nulls.json") }));
+    const r = await client.submitDeposit("0x2b55ed6c22f72d8829e235aec3b0972b01728332", "0xabc");
+    expect(r.swapDetails?.amountIn).toBeUndefined();
+  });
+
+  it("accepts the recorded /status of the first settled trade (refundReason: null)", async () => {
+    const body = fixture("status-live-settled-nulls.json");
+    expect(body.swapDetails.refundReason).toBeNull();
+    const { client } = clientWith(() => ({ status: 200, body }));
+    const r = await client.status("2eVTzn362e89mTJTpp6Le247JUUZxL2sXaA8PrzPm3wh");
+    expect(r.status).toBe("SUCCESS");
+    expect(r.swapDetails).not.toHaveProperty("refundReason");
+    expect(r.swapDetails?.amountOut).toBe("31358427");
+    expect(r.swapDetails?.nearTxHashes).toHaveLength(4);
+    expect(r.swapDetails?.destinationChainTxHashes[0]?.hash).toMatch(/^4mkAHcUY/);
+  });
+
+  it("reads null hash lists as empty lists and null top-level optionals as absent", () => {
+    const r = StatusResponseSchema.parse({
+      correlationId: "c",
+      status: "PROCESSING",
+      updatedAt: "2026-11-13T12:57:00.000Z",
+      quoteResponse: null,
+      swapDetails: { intentHashes: null, nearTxHashes: null, originChainTxHashes: [{ hash: "h", explorerUrl: null }], destinationChainTxHashes: null },
+    });
+    expect(r).not.toHaveProperty("quoteResponse");
+    expect(r.swapDetails).toEqual({ intentHashes: [], nearTxHashes: [], originChainTxHashes: [{ hash: "h" }], destinationChainTxHashes: [] });
+  });
+
+  it("reads null optional quote and token fields as absent", () => {
+    const q = QuoteSchema.parse({ ...fixture("quote2-B-intents-res.json").quote, depositAddress: null, depositMemo: null, deadline: null, timeWhenInactive: null, refundFee: null, withdrawFee: null });
+    for (const k of ["depositAddress", "depositMemo", "deadline", "timeWhenInactive", "refundFee", "withdrawFee"]) expect(q).not.toHaveProperty(k);
+    const t = TokensSchema.parse([{ assetId: "a", decimals: 6, blockchain: "sol", symbol: "X", price: null, contractAddress: null }]);
+    expect(t[0]).toEqual({ assetId: "a", decimals: 6, blockchain: "sol", symbol: "X" });
+  });
+
+  it("still refuses null in a required field", async () => {
+    const body = { ...fixture("status-pending-nulls.json"), status: null };
+    const { client } = clientWith(() => ({ status: 200, body }));
+    const err = await client.status("x").catch((e) => e);
+    expect(err).toBeInstanceOf(OneClickError);
+    expect(err.kind).toBe("invalid-response");
   });
 });

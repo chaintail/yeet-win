@@ -30,9 +30,27 @@ npm run yeet-router -- replay examples/receipt/receipt.json --statuses examples/
 
 prints `amountOut 24777000 -> 1` on the WIF leg, `receipt differs from …`, and exits 1.
 
-## What replay checks
+## What replay proves
 
-For each leg, `replay` folds the fresh `/status` answer into a clean copy of the leg with the same `applyStatus` the tracker uses, then compares status, origin tx hashes, destination tx hashes, `amountOut` and `refundedAmount` with what the receipt stored. Without `--statuses` the answers come from `GET https://1click.chaindefuser.com/v0/status`, which is how a receipt from a real trade is checked.
+For each leg, `replay` folds the fresh `/status` answer into a clean copy of the leg with the same `applyStatus` the tracker uses, then compares these facts with what the receipt stored (`packages/router/src/receipt.ts`, `REPLAY_SETTLED_FIELDS`):
+
+| Fact | Compared as |
+|---|---|
+| `status` | equal |
+| `originTxHashes` | same set of hashes |
+| `destinationTxHashes` | same set of hashes |
+| `nearTxHashes` | same set of hashes |
+| `settled.amountIn`, `settled.amountOut` | equal (smallest units) |
+| `settled.refundedAmount`, `settled.refundReason` | equal |
+| `settled.slippage` | equal |
+
+A match proves one thing: every fact above in the receipt is what the status source reports for that deposit address at the time of the replay. Change any one of them in the file and replay names the field and exits 1 (`packages/router/test/receipt.test.ts` alters each field in turn).
+
+What replay does not prove:
+
+- It does not read Solana, Base or NEAR. It shows the receipt agrees with 1Click, not that the transactions exist on chain. `npm run verify` does that for the receipts in `docs/receipts/`, straight from public RPC endpoints.
+- It does not compare the quote (`quote.*`), the formatted and USD amounts, `history`, `anomalies` or the timestamps. The formatted amounts restate `amountIn` / `amountOut`; the USD figures follow a price feed.
+- With `--statuses` the answers come from a local file, so a match only shows the receipt and that file agree. Without `--statuses` the answers come from `GET https://1click.chaindefuser.com/v0/status`, which is how a receipt from a real trade is checked.
 
 ## Regenerate
 

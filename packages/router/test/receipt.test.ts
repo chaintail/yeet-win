@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { StatusResponse, SwapStatus } from "../src/oneclick.js";
 import { buildYeetPlan, type Plan } from "../src/plan.js";
-import { applyStatus, backoffDelay, isStop, isTerminal, ReceiptSchema, replay, trackPlan, transitionAnomaly } from "../src/receipt.js";
+import { applyStatus, backoffDelay, isStop, isTerminal, ReceiptSchema, REPLAY_SETTLED_FIELDS, replay, trackPlan, transitionAnomaly } from "../src/receipt.js";
 import { BASE_WALLET, clientWith, fixture, quoteReply, SOL_WALLET } from "./helpers.js";
 
 const DEP_WIF = "0x" + "aa".repeat(20);
@@ -171,6 +171,40 @@ describe("replay", () => {
     expect(r.legs[0]!.differences).toEqual(["destination tx hashes differ", "amountOut 24777000 -> 1"]);
     expect(r.legs[1]!.currentStatus).toBeNull();
     expect(r.legs[1]!.differences[0]).toMatch(/not found/);
+  });
+
+  // A receipt edited after it was written must not replay as a match: one test per compared fact.
+  const tamper: Array<[string, (leg: any) => void, RegExp]> = [
+    ["status", (l) => void (l.status = "REFUNDED"), /^status REFUNDED -> SUCCESS$/],
+    ["originTxHashes", (l) => void (l.originTxHashes = ["0x" + "9".repeat(64)]), /^origin tx hashes differ$/],
+    ["destinationTxHashes", (l) => void l.destinationTxHashes.push("extra"), /^destination tx hashes differ$/],
+    ["nearTxHashes", (l) => void (l.nearTxHashes = ["Forged"]), /^NEAR tx hashes differ$/],
+    ["nearTxHashes (removed)", (l) => void (l.nearTxHashes = []), /^NEAR tx hashes differ$/],
+    ["settled.amountIn", (l) => void (l.settled.amountIn = "1"), /^amountIn 1 -> 25000000$/],
+    ["settled.amountOut", (l) => void (l.settled.amountOut = "99999999"), /^amountOut 99999999 -> 24777000$/],
+    ["settled.refundedAmount", (l) => void (l.settled.refundedAmount = "5"), /^refundedAmount 5 -> -$/],
+    ["settled.refundReason", (l) => void (l.settled.refundReason = "NONE"), /^refundReason NONE -> -$/],
+    ["settled.slippage", (l) => void (l.settled.slippage = 0), /^slippage 0 -> 12$/],
+  ];
+  for (const [field, edit, expected] of tamper) {
+    it(`reports a receipt whose ${field} was altered`, async () => {
+      const { path } = await storedReceipt();
+      const stored = JSON.parse(await readFile(path, "utf8"));
+      edit(stored.legs[0]);
+      await writeFile(path, JSON.stringify(stored));
+      const { client } = scripted({ [DEP_WIF]: ["status-success.json"], [DEP_BOME]: ["status-refunded.json"] });
+      const r = await replay(path, { client });
+      expect(r.matches).toBe(false);
+      expect(r.legs[0]!.matches).toBe(false);
+      expect(r.legs[0]!.differences).toHaveLength(1);
+      expect(r.legs[0]!.differences[0]).toMatch(expected);
+      expect(r.legs[1]!.matches).toBe(true);
+    });
+  }
+
+  it("covers every field replay compares", () => {
+    const covered = tamper.map(([f]) => f.replace(/^settled\./, "").replace(/ \(.*$/, ""));
+    for (const f of [...REPLAY_SETTLED_FIELDS, "status", "originTxHashes", "destinationTxHashes", "nearTxHashes"]) expect(covered).toContain(f);
   });
 
   it("rejects files that are not receipts", async () => {

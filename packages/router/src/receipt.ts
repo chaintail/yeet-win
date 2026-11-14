@@ -253,7 +253,17 @@ export interface ReplayResult {
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
-/** Re-query /status for every leg in a stored receipt and report whether the stored facts still hold. */
+/**
+ * The settled facts replay compares, besides the status and the three tx hash lists. The formatted and USD
+ * amounts are not compared: they restate amountIn / amountOut, and the USD figure follows a price feed.
+ */
+export const REPLAY_SETTLED_FIELDS = ["amountIn", "amountOut", "refundedAmount", "refundReason", "slippage"] as const;
+
+/**
+ * Re-query /status for every leg in a stored receipt and report whether the stored facts still hold: the
+ * status, the origin / destination / NEAR tx hash lists, and REPLAY_SETTLED_FIELDS. It proves the receipt
+ * agrees with what 1Click reports for that deposit address now; it does not read any chain itself.
+ */
 export async function replay(receiptPath: string, opts: { client: OneClickClient }): Promise<ReplayResult> {
   const receipt = ReceiptSchema.parse(JSON.parse(await readFile(receiptPath, "utf8")));
   const legs = await Promise.all(
@@ -267,11 +277,11 @@ export async function replay(receiptPath: string, opts: { client: OneClickClient
         if (stored.status !== res.status) differences.push(`status ${stored.status} -> ${res.status}`);
         if (!sameSet(stored.originTxHashes, fresh.originTxHashes)) differences.push("origin tx hashes differ");
         if (!sameSet(stored.destinationTxHashes, fresh.destinationTxHashes)) differences.push("destination tx hashes differ");
-        if ((stored.settled.amountOut ?? null) !== (fresh.settled.amountOut ?? null)) {
-          differences.push(`amountOut ${stored.settled.amountOut ?? "-"} -> ${fresh.settled.amountOut ?? "-"}`);
-        }
-        if ((stored.settled.refundedAmount ?? null) !== (fresh.settled.refundedAmount ?? null)) {
-          differences.push(`refundedAmount ${stored.settled.refundedAmount ?? "-"} -> ${fresh.settled.refundedAmount ?? "-"}`);
+        if (!sameSet(stored.nearTxHashes, fresh.nearTxHashes)) differences.push("NEAR tx hashes differ");
+        for (const field of REPLAY_SETTLED_FIELDS) {
+          const was = stored.settled[field] ?? null;
+          const is = fresh.settled[field] ?? null;
+          if (was !== is) differences.push(`${field} ${was ?? "-"} -> ${is ?? "-"}`);
         }
       } catch (e) {
         const cid = e instanceof OneClickError && e.correlationId ? ` (correlationId ${e.correlationId})` : "";

@@ -4,7 +4,20 @@ export const DEFAULT_BASE_URL = "https://1click.chaindefuser.com/v0";
 
 // ---------- schemas (lenient on extra fields, strict on the fields we use) ----------
 
-export const TokenSchema = z.looseObject({
+/**
+ * 1Click sends `null` for optional fields it has no value for yet (a pending /status answers
+ * `"amountIn": null`, a settled one `"refundReason": null`). Treat a null property as an absent one,
+ * so the parsed types stay `string | undefined` and list fields fall back to their default.
+ */
+function dropNulls(value: unknown): unknown {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) if (v !== null) out[k] = v;
+  return out;
+}
+const nullsAbsent = <T extends z.ZodType>(schema: T) => z.preprocess(dropNulls, schema);
+
+export const TokenSchema = nullsAbsent(z.looseObject({
   assetId: z.string(),
   decimals: z.number().int(),
   blockchain: z.string(),
@@ -13,7 +26,7 @@ export const TokenSchema = z.looseObject({
   priceUpdatedAt: z.string().optional(),
   contractAddress: z.string().optional(),
   coingeckoId: z.string().optional(),
-});
+}));
 export type Token = z.infer<typeof TokenSchema>;
 export const TokensSchema = z.array(TokenSchema);
 
@@ -38,7 +51,7 @@ export const QuoteRequestSchema = z.object({
 });
 export type QuoteRequest = z.infer<typeof QuoteRequestSchema>;
 
-export const QuoteSchema = z.looseObject({
+export const QuoteSchema = nullsAbsent(z.looseObject({
   depositAddress: z.string().optional(),
   depositMemo: z.string().optional(),
   amountIn: z.string(),
@@ -54,7 +67,7 @@ export const QuoteSchema = z.looseObject({
   timeEstimate: z.number(),
   refundFee: z.string().optional(),
   withdrawFee: z.string().optional(),
-});
+}));
 export type Quote = z.infer<typeof QuoteSchema>;
 
 export const QuoteResponseSchema = z.looseObject({
@@ -78,9 +91,9 @@ export const STATUSES = [
 export const StatusSchema = z.enum(STATUSES);
 export type SwapStatus = z.infer<typeof StatusSchema>;
 
-const TxSchema = z.looseObject({ hash: z.string(), explorerUrl: z.string().optional() });
+const TxSchema = nullsAbsent(z.looseObject({ hash: z.string(), explorerUrl: z.string().optional() }));
 
-export const SwapDetailsSchema = z.looseObject({
+export const SwapDetailsSchema = nullsAbsent(z.looseObject({
   intentHashes: z.array(z.string()).default([]),
   nearTxHashes: z.array(z.string()).default([]),
   amountIn: z.string().optional(),
@@ -98,16 +111,16 @@ export const SwapDetailsSchema = z.looseObject({
   depositedAmount: z.string().optional(),
   depositedAmountFormatted: z.string().optional(),
   withdrawFee: z.string().optional(),
-});
+}));
 export type SwapDetails = z.infer<typeof SwapDetailsSchema>;
 
-export const StatusResponseSchema = z.looseObject({
+export const StatusResponseSchema = nullsAbsent(z.looseObject({
   correlationId: z.string(),
   quoteResponse: z.looseObject({}).optional(),
   status: StatusSchema,
   updatedAt: z.string(),
   swapDetails: SwapDetailsSchema.optional(),
-});
+}));
 export type StatusResponse = z.infer<typeof StatusResponseSchema>;
 
 const ErrorBodySchema = z.looseObject({

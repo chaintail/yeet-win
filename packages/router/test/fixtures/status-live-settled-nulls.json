@@ -1,0 +1,91 @@
+{
+  "status": "SUCCESS",
+  "updatedAt": "2026-11-13T12:57:00.000Z",
+  "correlationId": "e93327d9-dd99-49c5-98e2-13b6a94b0fe1",
+  "swapDetails": {
+    "depositedAmount": "5000000",
+    "depositedAmountUsd": "4.997840000000",
+    "depositedAmountFormatted": "5.0",
+    "intentHashes": [
+      "BZxU1XTeUbpTXcAxqX2Mjy7BRX7NivCyGCrkeNUgAZeu",
+      "FKvExtfXNU8rXVhb1otYTsiDzf2hGkhVmCEhYNjQXzQF"
+    ],
+    "nearTxHashes": [
+      "FVPYASmJmmYc1zNm262A7BDo4uPgkRudm99zmXd6zsPN",
+      "9QsXRRf1dwVGS6RdDLhRxgEgrDCizFs7AonFHDY7uBur",
+      "5FpNZoHjYUc232edyoXPu4Euu5VonAyVYuUTeqKmfN3a",
+      "3V1rvDSvnB4Ybn9B6Q2aYwMmmsNVurHTnARkDKDaP6By"
+    ],
+    "amountIn": "5000000",
+    "amountInFormatted": "5.0",
+    "amountInUsd": "4.997840000000",
+    "amountOut": "31358427",
+    "amountOutFormatted": "31.358427",
+    "amountOutUsd": "4.722892690470",
+    "slippage": -25,
+    "refundedAmount": "0",
+    "refundedAmountFormatted": "0",
+    "refundedAmountUsd": "0",
+    "refundReason": null,
+    "refundFee": "10005",
+    "withdrawFee": "1428034",
+    "originChainTxHashes": [
+      {
+        "hash": "27oadF6RbR8ZKzvWawAQJiYoxT5ci7aNcRdJBMcgFSoVqUeXWCwRCaQn9qBsq2PMfSEEvjMJ8LF9wFpiZVzUsfRd",
+        "explorerUrl": ""
+      }
+    ],
+    "destinationChainTxHashes": [
+      {
+        "hash": "4mkAHcUYaKhUkf8KqjgPuQkghECP1oWP9wumEHA4wFnaSvXzoC79N534SYhEKCTJgDkBVwkiC58d8nJKFxwC6SCL",
+        "explorerUrl": ""
+      }
+    ]
+  },
+  "quoteResponse": {
+    "timestamp": "2026-11-13T12:54:11.081Z",
+    "signature": "ed25519:4kVu221kEnNb9ZedNvCdxS18YviMhB6ZMo5YWqZ3kCeXRTB5bmEhkY6jsvePvGDMo4ydA8VcB2E8SWmUBy591iw2",
+    "quoteRequest": {
+      "dry": false,
+      "swapType": "EXACT_INPUT",
+      "depositMode": "SIMPLE",
+      "slippageTolerance": 100,
+      "originAsset": "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near",
+      "depositType": "ORIGIN_CHAIN",
+      "destinationAsset": "nep141:sol-b9c68f94ec8fd160137af8cdfe5e61cd68e2afba.omft.near",
+      "amount": "5000000",
+      "refundTo": "3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq",
+      "refundType": "ORIGIN_CHAIN",
+      "recipient": "3pdbUF2a37ANMsnvCHK4PdtvHCnxobF81ULE3rht8mVq",
+      "recipientType": "DESTINATION_CHAIN",
+      "deadline": "2026-11-13T13:24:11.029Z",
+      "appFees": [
+        {
+          "limitOrderId": null,
+          "recipient": "5880ad2b362620fadf759cbceb1cd5737ce8c6ed7fb8e9942881e6731f9247dd",
+          "fee": 20
+        }
+      ],
+      "virtualChainRecipient": null,
+      "virtualChainRefundRecipient": null,
+      "referral": null,
+      "confidentiality": "public"
+    },
+    "quote": {
+      "amountIn": "5000000",
+      "amountInFormatted": "5.0",
+      "amountInUsd": "4.997835000000",
+      "minAmountIn": "5000000",
+      "amountOut": "31280011",
+      "amountOutFormatted": "31.280011",
+      "amountOutUsd": "4.713334617502",
+      "minAmountOut": "30967210",
+      "timeWhenInactive": "2026-11-16T13:24:11.029Z",
+      "depositAddress": "2eVTzn362e89mTJTpp6Le247JUUZxL2sXaA8PrzPm3wh",
+      "deadline": "2026-11-16T13:24:11.029Z",
+      "timeEstimate": 19,
+      "refundFee": "10005",
+      "withdrawFee": "1428034"
+    }
+  }
+}
