@@ -16,5 +16,5 @@ for n in names:
     p = src / f"{n}.png"
     if p.exists():
         coins[n] = "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode()
-out.write_text("/* Built by brand/tools/coins_js.py from yeet-asset-lab assets/coins/64. */\nwindow.YeetCoins=" + json.dumps(coins, separators=(",", ":")) + ";\n")
+out.write_text("/* Built by brand/tools/coins_js.py from the 64 px coin logos. */\nwindow.YeetCoins=" + json.dumps(coins, separators=(",", ":")) + ";\n")
 print(f"wrote {out} coins={len(coins)} bytes={out.stat().st_size}")
