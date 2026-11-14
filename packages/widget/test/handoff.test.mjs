@@ -278,7 +278,7 @@ test('card: an Apple account gets the same tap; an account the server could not 
 });
 
 test('card: an account with an email login keeps the press and hold and the emailed code, worded as trusting this device; no page, no lock', async () => {
-  const email = {user: 'did:privy:owner', email: 'liam@chaintail.example', masked: 'l•••@c•••.example', google: true, apple: false, wallets: []};
+  const email = {user: 'did:privy:owner', email: 'player@yeet.example', masked: 'p•••@y•••.example', google: true, apple: false, wallets: []};
   const card = await mount('basket', {bridge: 'openai', initial: basket(email), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     card.win.localStorage.setItem('yeet.page-device.did:privy:owner', '1');
@@ -366,7 +366,7 @@ test('card: nothing is said when no email was confirmed on the page (still none,
       return card.win.localStorage.getItem(`yeet.page-device.${mark}`);
     } finally { await card.close(); }
   };
-  const owner = {user: 'did:privy:owner', email: 'liam@chaintail.example', masked: 'l•••@c•••.example', google: false, apple: false, wallets: []};
+  const owner = {user: 'did:privy:owner', email: 'player@yeet.example', masked: 'p•••@y•••.example', google: false, apple: false, wallets: []};
   assert.equal(await quiet(GOOGLE, 'did:privy:gina', GOOGLE), '1', 'still no email: the mark stays, later holds open the page');
   await quiet(GINA_LINKED, null, GINA_LINKED);
   await quiet(GOOGLE, null, owner);
