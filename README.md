@@ -119,7 +119,7 @@ chatgpt-1.png to chatgpt-3.png, write each alt text and caption, then uncomment 
 
 ### What comes next
 
-The Folio team keeps building YEET after the hackathon. Our own solver is an active research area: held inventory, quote competition and faster settlement. We want a doctor command and a public health page, so anyone can see what works right now. We plan to open the beta to more people as the limits prove out. And we want `@yeet/sdk` and `yeet-ledger` to be packages other builders can use for their own apps.
+The Folio team keeps building YEET after the hackathon. Our own solver is an active research area: held inventory, quote competition and faster settlement. We want a doctor command and a public health page, so anyone can see what works right now. We plan to open the beta to more people as the limits prove out. And we want `yeet-sdk` and `yeet-ledger` to be packages other builders can use for their own apps.
 
 ## How it works
 
@@ -307,7 +307,7 @@ npm install
 | fair wheel command | `node packages/fair/verify.mjs packages/fair/examples/spin.json` ends with `MATCH` ([docs/FAIR-WHEEL.md](docs/FAIR-WHEEL.md)) |
 | agent contract | `contracts/yeet-agent-tools.json` has the 10 agent tools, and `agent_quote` and `agent_prepare_trade` take `account` (`owner` or `agent`, optional) |
 | contract counts | `contracts/yeet-tools.json` has 24 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 memecoins |
-| licences | `packages/sdk/package.json` is `@yeet/sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
+| licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
 | licences, fair and agent-access | `packages/fair` and `examples/agent-access` are under the repo licence |
 | licences, ledger and tx-guard | `packages/ledger/package.json` is `yeet-ledger` (CLI `yeet-ledger`) under the repo licence; `packages/tx-guard` is `folio-tx-guard` under its own all-rights-reserved `LICENSE` |
 | docs links | Every relative link in the tracked `.md` files points at a file or folder that exists |
@@ -428,10 +428,10 @@ It handles discovery and client registration for ChatGPT, PKCE, a consent screen
 
 ## Server SDK
 
-The server's code is private; its interface is not. [`packages/sdk`](packages/sdk/README.md) (`@yeet/sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 24 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`) that validates every call before it is sent and every answer when it returns.
+The server's code is private; its interface is not. [`packages/sdk`](packages/sdk/README.md) (`yeet-sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 24 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`) that validates every call before it is sent and every answer when it returns.
 
-- All 57 card fixtures validate against it, and it agrees with `contracts/validate.mjs` on each of them: `npm test -w @yeet/sdk` (93 tests).
-- The live server's public surface matches it, `/version` and the 401 with the advertised scopes: `npm run test:live -w @yeet/sdk`.
+- All 57 card fixtures validate against it, and it agrees with `contracts/validate.mjs` on each of them: `npm test -w yeet-sdk` (93 tests).
+- The live server's public surface matches it, `/version` and the 401 with the advertised scopes: `npm run test:live -w yeet-sdk`.
 - What it proves about the server and what it does not: [packages/sdk/README.md](packages/sdk/README.md#what-this-proves-and-what-it-does-not).
 
 ## For AI agents
@@ -497,7 +497,7 @@ yeet-win/
 │   ├── fair/            the daily wheel's commit-reveal draw and its check (yeet-fair-verify)
 │   ├── ledger/          yeet-ledger: the client side of the NEAR Intents ledger route, its CLI
 │   ├── router/          NEAR Intents trade router, the yeet-router CLI, the coin catalogue
-│   ├── sdk/             @yeet/sdk: typed schemas, error model and MCP client for the server (MIT)
+│   ├── sdk/             yeet-sdk: typed schemas, error model and MCP client for the server (MIT)
 │   ├── tx-guard/        the checks a prepared transaction passes before it is signed
 │   └── widget/          the in-chat cards, the Privy signer source, fixtures, previews, tests
 └── scripts/             verify.mjs (npm run verify), agents-page.mjs (agents.md to /agents/)
@@ -514,7 +514,7 @@ yeet-win/
 | `packages/router` | NEAR Intents trade router (`src/plan.ts`, `oneclick.ts`, `receipt.ts`, `catalog.ts`, `spin-table.ts`), the `yeet-router` CLI (`src/cli.ts`), the coin catalogue (`src/catalog.json`), catalogue refresh and example-receipt scripts, tests |
 | `packages/ledger` | `yeet-ledger`: balances inside `intents.near`, permanent deposit addresses, signed `token_diff` buys and sells, quote, status, withdraw to Solana, and its CLI. See `packages/ledger/README.md` |
 | `packages/widget` | The in-chat cards, one self-contained HTML file each, built by `build.mjs`: the card runtime (`src/yeet-card.js`), signing state machine (`src/trade-signing.js`), wheel cards (`src/wheel-card.js`), the landing wheel (`src/wheel.js`), the Privy signer source (`signer/yeet-signer.js`), fixtures, previews and tests |
-| `packages/sdk` | `@yeet/sdk` (MIT): Zod schemas and types generated from the tool contract (`src/generated.ts`), the typed error model (`src/errors.ts`), the MCP client `createYeetClient`, tests against a local stand-in server. See `packages/sdk/README.md` |
+| `packages/sdk` | `yeet-sdk` (MIT): Zod schemas and types generated from the tool contract (`src/generated.ts`), the typed error model (`src/errors.ts`), the MCP client `createYeetClient`, tests against a local stand-in server. See `packages/sdk/README.md` |
 | `packages/tx-guard` | The pre-signing checks (`folio-tx-guard`): a strict Solana wire reader (`src/solana-wire.mjs`), the sponsored leg and basket guard (`src/solana-guard.mjs`), Ed25519 signature checks (`src/solana-signatures.mjs`), the Base 7702 batch check (`src/evm-batch.mjs`), the 1Click deposit request and slippage checks (`src/intent-request.mjs`), tests and a runnable example. Its own LICENSE |
 | `contracts` | `yeet-tools.json`, the tool contract (24 tools: schemas, scopes, cards, error catalogue, spin table), its validator and test; `yeet-agent-tools.json`, the 10 tools of the agent endpoint, and its test against the agent docs. See `contracts/README.md` |
 | `apps/landing` | The yeet.win pages (static HTML, CSS, JS): home, `/docs/`, `/agents/` (rendered from `agents.md` by `scripts/agents-page.mjs`), `/privacy/`, `/terms/` |
@@ -574,5 +574,5 @@ All rights reserved by Chaintail Labs Inc., except `packages/sdk`, which is MIT.
 | Path | Licence |
 |---|---|
 | The repository, including `packages/ledger` (`yeet-ledger`) | All rights reserved, Chaintail Labs Inc.: [LICENSE](LICENSE) |
-| `packages/sdk` (`@yeet/sdk`) | MIT License, now: [packages/sdk/LICENSE](packages/sdk/LICENSE) |
+| `packages/sdk` (`yeet-sdk`) | MIT License, now: [packages/sdk/LICENSE](packages/sdk/LICENSE) |
 | `packages/tx-guard` (`folio-tx-guard`) | All rights reserved, Chaintail Labs Inc., under its own notice: [packages/tx-guard/LICENSE](packages/tx-guard/LICENSE) |
