@@ -8,7 +8,7 @@ Tracks: **Agent Economy** and **Memecoins With Mechanics**.
 
 | Piece | Where | Can you check it |
 |---|---|---|
-| Router (plans, the 1Click client, receipts, the CLI), tool contract, server SDK (`yeet-sdk`), cards, landing page | this repo | Yes: `npm run verify`, `npm test`, `npm run quote`, `npm run replay:example`, `npm run cards` |
+| Router (plans, the 1Click client, receipts, the CLI), tool contract, server SDK (`@yeet/sdk`), cards, landing page | this repo | Yes: `npm run verify`, `npm test`, `npm run quote`, `npm run replay:example`, `npm run cards` |
 | The MCP server for ChatGPT at `https://chatgpt.yeet.win` (accounts, the code issuer, limits, XP, the fee payer, the gas wallet) | private | From outside: [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for its build of this repo's code (`yeet_win_commit`), the trading state and the limits. The build can merge this repo at build time, so that id may not be in this history. `npm run verify` reads it and says whether the id is in your clone and, if so, how far it trails |
 | The MCP server for agents at `https://mcp.yeet.win` | private | From outside: it answers 401 without sign-in; the approval page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) and the docs at [yeet.win/agents](https://yeet.win/agents/) are public. The tool schemas are `contracts/yeet-agent-tools.json` |
 | Trades | mainnet | Yes: every trade in [receipts/](receipts/README.md) names transactions on Solana, Base or NEAR |

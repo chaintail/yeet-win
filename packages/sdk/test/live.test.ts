@@ -1,5 +1,5 @@
 /**
- * Opt-in: RUN_LIVE=1 npx vitest run test/live.test.ts   (npm run test:live -w yeet-sdk)
+ * Opt-in: RUN_LIVE=1 npx vitest run test/live.test.ts   (npm run test:live -w @yeet/sdk)
  * Reads the public surface of https://chatgpt.yeet.win only: no token, no account, nothing is written.
  * A test is skipped, not failed, when the network cannot be reached.
  */

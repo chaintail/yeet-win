@@ -1,21 +1,22 @@
 {
-  "name": "yeet-sdk",
+  "name": "@yeet/sdk",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "YEET server SDK: typed schemas for every tool of the YEET MCP server, its error model, and a small MCP client",
+  "description": "YEET SDK: types, Zod validators and a typed client generated from the YEET tool contracts, for the plugin for ChatGPT and the agent endpoint",
   "engines": {
-    "node": ">=24"
+    "node": ">=20"
   },
   "exports": {
-    ".": "./dist/src/index.js"
+    ".": "./dist/src/index.js",
+    "./sign-in": "./dist/src/sign-in.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:live": "RUN_LIVE=1 vitest run test/live.test.ts",
-    "gen": "tsx scripts/gen.ts"
+    "generate": "tsx scripts/gen.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

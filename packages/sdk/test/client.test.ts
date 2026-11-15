@@ -18,7 +18,7 @@ describe("createYeetClient against a local stub server", () => {
     expect(init.protocolVersion).toBe(PROTOCOL_VERSION);
     expect(init.serverInfo.name).toBe("yeet");
     const [first, second] = stub.seen;
-    expect(first).toMatchObject({ method: "POST", url: "/", body: { jsonrpc: "2.0", method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "yeet-sdk" } } } });
+    expect(first).toMatchObject({ method: "POST", url: "/", body: { jsonrpc: "2.0", method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "@yeet/sdk" } } } });
     expect(first!.headers.authorization).toBe(`Bearer ${TOKEN}`);
     expect(first!.headers.accept).toBe("application/json, text/event-stream");
     expect(second!.body).toEqual({ jsonrpc: "2.0", method: "notifications/initialized" });

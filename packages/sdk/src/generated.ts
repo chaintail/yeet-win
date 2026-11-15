@@ -1,5 +1,5 @@
 // GENERATED from contracts/yeet-tools.json by scripts/gen.ts. Do not edit by hand.
-// Regenerate: npm run gen -w yeet-sdk   (test/generated.test.ts fails when this file is stale)
+// Regenerate: npm run generate -w @yeet/sdk   (test/generated.test.ts fails when this file is stale)
 import { z } from "zod";
 import { unique } from "./runtime.js";
 

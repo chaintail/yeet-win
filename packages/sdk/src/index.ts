@@ -1,5 +1,5 @@
 /**
- * yeet-sdk: the public, typed description of the YEET MCP server's interface.
+ * @yeet/sdk: the public, typed description of the YEET MCP server's interface.
  *
  * - `generated.ts`: Zod schemas and types for every tool of contracts/yeet-tools.json (input, structured output,
  *   card-only result `_meta`), the error catalogue, scopes and cards.
