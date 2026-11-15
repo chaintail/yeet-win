@@ -125,7 +125,7 @@ it came from, and `TOOLS_HASH` is the contract's own hash of the tool list.
 ## Tests
 
 ```bash
-npm test -w yeet-sdk          # 118 tests, no network
+npm test -w yeet-sdk          # 121 tests, no network
 npm run test:live -w yeet-sdk # 2 tests against https://chatgpt.yeet.win, public endpoints only
 ```
 

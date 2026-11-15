@@ -25,8 +25,8 @@ const TIERS = ['Noob', 'Winner', 'VIP'];
 // [name, min XP, per trade USDC, per day USDC], as in the Limits table of README.md
 const README_TIERS = [['Noob', 0, 25, 100], ['Winner', 69, 100, 420], ['VIP', 1001, 500, 6767]];
 const README_PLAN_ID = 'yeet_6d597398985d0c7e72d0a06c';
-const README_CARDS = 11;
-const README_PREVIEWS = 73;
+const README_CARDS = 12;
+const README_PREVIEWS = 76;
 // The test suites `npm test` runs, in its order, with the counts README.md and docs/judging.md give for them.
 // [README name, verify label, npm args, passed, live tests skipped, README check-table row]
 const SUITES = [
@@ -35,9 +35,9 @@ const SUITES = [
   ['fair wheel', 'fair wheel tests: commit-reveal vectors, rejection sampling, weights against the contract', ['test', '-w', '@yeet/fair'], 6, 0, 'fair wheel tests'],
   ['ledger', 'ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95, 0, 'ledger tests'],
   ['router', 'router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95, 3, 'router tests'],
-  ['server SDK', 'SDK tests: generated schemas for both contracts, error model, both clients, every card fixture, the ported agent example (offline)', ['test', '-w', 'yeet-sdk'], 118, 2, 'SDK tests'],
+  ['server SDK', 'SDK tests: generated schemas for both contracts, error model, both clients, every card fixture, the ported agent example (offline)', ['test', '-w', 'yeet-sdk'], 121, 2, 'SDK tests'],
   ['tx-guard', 'tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32, 0, 'tx-guard tests'],
-  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 273, 0, 'widget tests'],
+  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 303, 0, 'widget tests'],
   ['agent access', 'agent access tests: examples/agent-access against a local Privy stand-in', ['test', '-w', '@yeet/agent-access'], 20, 0, 'agent access tests'],
 ];
 let serverPin;
@@ -272,9 +272,9 @@ function npmOutput(args) {
   const fixtures = readdirSync(new URL('packages/widget/fixtures/', root)).filter((f) => f.endsWith('.json')).length;
   const memes = readJson('packages/router/src/catalog.json').filter((x) => !['USDC', 'SOL'].includes(x.symbol)).length;
   const got = {tools, cards, errors, fixtures, memes};
-  const want = {tools: 24, cards: 11, errors: 17, fixtures: 57, memes: 9};
+  const want = {tools: 24, cards: 12, errors: 17, fixtures: 60, memes: 9};
   const ok = Object.keys(want).every((k) => got[k] === want[k]);
-  report(ok ? 'PASS' : 'FAIL', 'README counts: 24 tools, 11 cards, 17 failure codes, 57 card fixtures, 9 meme coins', JSON.stringify(got));
+  report(ok ? 'PASS' : 'FAIL', 'README counts: 24 tools, 12 cards, 17 failure codes, 60 card fixtures, 9 meme coins', JSON.stringify(got));
 }
 {
   const pkg = readJson('packages/sdk/package.json');

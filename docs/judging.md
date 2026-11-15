@@ -13,14 +13,14 @@ Tracks: **Agent Economy** and **Memecoins With Mechanics**.
 | The MCP server for agents at `https://mcp.yeet.win` | private | From outside: it answers 401 without sign-in; the approval page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) and the docs at [yeet.win/agents](https://yeet.win/agents/) are public. The tool schemas are `contracts/yeet-agent-tools.json` |
 | Trades | mainnet | Yes: every trade in [receipts/](receipts/README.md) names transactions on Solana, Base or NEAR |
 
-YEET is in a limited beta: at most 140 accounts, then a waitlist. Every account accepts the terms (version 2026-11-15) before it trades. Access from sanctioned countries is blocked. The code is not audited. New accounts trade with caps: 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin on a buy. Sells are never capped. The ChatGPT contract has 24 tools and 11 cards; the agent contract has 10 tools.
+YEET is in a limited beta: at most 140 accounts, then a waitlist. Every account accepts the terms (version 2026-11-15) before it trades. Access from sanctioned countries is blocked. The code is not audited. New accounts trade with caps: 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin on a buy. Sells are never capped. The ChatGPT contract has 24 tools and 12 cards; the agent contract has 10 tools.
 
 ## Rules
 
 | Rule | Answer | Where |
 |---|---|---|
 | README says what it is, the problem, and "do X, see Y" steps | First screen of the README ("What it is", "Status", "How it works"), then "Quick start" with a command and its expected output per row, and "Measured results" | `README.md` |
-| Reproducible | `npm run verify` (55 checks), `npm test` (9 suites: 18, 9, 6, 95, 95, 118, 32, 273 and 20 tests, 666 passed), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` (73 previews) | `package.json` scripts |
+| Reproducible | `npm run verify` (56 checks), `npm test` (9 suites: 18, 9, 6, 95, 95, 121, 32, 303 and 20 tests, 699 passed), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` (76 previews) | `package.json` scripts |
 | Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`; [TIMELINE.md](TIMELINE.md) has them day by day in Eastern time, with the research notes that came first. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc., except the server SDK in `packages/sdk`, which is MIT; `packages/tx-guard` keeps its own all-rights-reserved notice | `LICENSE`, `packages/sdk/LICENSE`, `packages/tx-guard/LICENSE` |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; the rules (Q-006) say 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
