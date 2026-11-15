@@ -170,7 +170,7 @@ test('SIGN_EXPIRED: the answer carries a new request, the card signs it once mor
   assert.deepEqual(refused.names().slice(0, 4), ['execute_trade', 'submit_trade_signature', 'execute_trade', 'submit_trade_signature']);
 });
 
-test('inline signing fails (Frame ancestor is not allowed): the signing page opens and the card follows the trade', async () => {
+test('inline signing fails (Frame ancestor is not allowed): the hand-off to the YEET page (opened by the person\'s tap) and the card follows the trade', async () => {
   const blocked = Object.assign(Error('Frame ancestor is not allowed'), {code: 'FRAME_ANCESTOR'});
   const wallet = fakeWallet({fail: blocked});
   const h = harness({
@@ -180,8 +180,8 @@ test('inline signing fails (Frame ancestor is not allowed): the signing page ope
   }, {signer: wallet});
   const out = await h.run.run(ARGS);
   assert.equal(out.kind, 'done');
-  assert.deepEqual(h.opened, [`https://chatgpt.yeet.win/sign?trade_id=${TRADE}`]);
-  assert.ok(h.updates.some((u) => u.step === 'page' && u.page === h.opened[0] && /Frame ancestor/.test(u.error)));
+  assert.deepEqual(h.opened, [], 'the machine opens nothing; the card\'s button does, on a tap');
+  assert.ok(h.updates.some((u) => u.step === 'page' && u.page === `https://chatgpt.yeet.win/sign?trade_id=${TRADE}` && /Frame ancestor/.test(u.error)));
   assert.ok(!h.names().includes('submit_trade_signature'));
 
   // The signer script blocked by the frame's CSP: straight to the page as well.
@@ -190,7 +190,7 @@ test('inline signing fails (Frame ancestor is not allowed): the signing page ope
     trade_status: (_a, t) => statusAnswer(t < 9_000 ? 'signing' : 'success', [['WIF', 'SUCCESS']]),
   }, {signer: async () => { throw Error('signer blocked'); }});
   assert.equal((await noScript.run.run(ARGS)).kind, 'done');
-  assert.equal(noScript.opened.length, 1);
+  assert.ok(noScript.updates.some((u) => u.step === 'page'));
 
   // No page configured: it ends, and says nothing moved.
   const nowhere = harness({execute_trade: (_a, t) => executeAnswer(['WIF'], [solRequest(0, 1, T0 + t + 60_000)])}, {signer: fakeWallet({fail: blocked}), page: null});
@@ -536,7 +536,7 @@ test('basket fallback re-batched after expiry: the stale per-leg requests are ne
   assert.deepEqual(Object.values(dup.updates.at(-1).send), ['signing', 'signing', 'signing']);
 });
 
-test('5-leg basket, inline signing fails: the signing page opens once for the whole trade', async () => {
+test('5-leg basket, inline signing fails: one hand-off to the YEET page for the whole trade', async () => {
   const wallet = fakeWallet({fail: Object.assign(Error('Frame ancestor is not allowed'), {code: 'FRAME_ANCESTOR'})});
   const h = harness({
     execute_trade: (_a, t) => executeAnswer(FIVE, [solBasket(ALL, 1, T0 + t + 60_000)]),
@@ -544,7 +544,8 @@ test('5-leg basket, inline signing fails: the signing page opens once for the wh
     trade_status: (_a, t) => statusAnswer(t < 9_000 ? 'signing' : 'success', FIVE.map((s) => [s, 'SUCCESS'])),
   }, {signer: wallet});
   assert.equal((await h.run.run(ARGS)).kind, 'done');
-  assert.deepEqual(h.opened, [`https://chatgpt.yeet.win/sign?trade_id=${TRADE}`]);
+  assert.deepEqual(h.opened, [], 'the card opens it on a tap');
+  assert.deepEqual([...new Set(h.updates.filter((u) => u.step === 'page').map((u) => u.page))], [`https://chatgpt.yeet.win/sign?trade_id=${TRADE}`]);
   assert.equal(wallet.calls.filter((c) => c.body).length, 1);
 });
 
@@ -735,7 +736,7 @@ test('evm_7702 the wallet refuses the 7702 method: one `unsupported` submit, the
       trade_status: (_a, t) => statusAnswer(t < 9_000 ? 'signing' : 'success', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS']]),
     }, {signer: w});
     assert.equal((await p.run.run(ARGS)).kind, 'done', code);
-    assert.equal(p.opened.length, 1, code);
+    assert.ok(p.updates.some((u) => u.step === 'page'), code);
     assert.ok(!p.names().includes('submit_trade_signature'), code);
   }
 

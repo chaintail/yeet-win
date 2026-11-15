@@ -7,7 +7,7 @@
 //   signIn(signer)      -> resolves once the person is signed in inside the card (email code), rejects on cancel.
 //                          Resolving 'page' (or rejecting with code 'no_email') means: this account has no emailed code
 //                          (Google or Apple), the person finishes the trade on the YEET page (the hand-off).
-//   openPage(url)       -> opens the first-party signing page in the browser (window.openai.openExternal)
+//   openPage(url)       -> opens the first-party signing page (window.openai.openExternal); the card calls it on a tap only
 //   pageUrl(trade_id)   -> that page for one trade, or null
 //   now(), sleep(ms), update(state)
 // The hand-off (step 'page'): `via` says why ('account': no emailed code for this account; 'inline': the wallet could
@@ -72,11 +72,18 @@ function createTradeRun(d){
  }
  // Inline signing failed: the same request on YEET's own page, in the browser (SIGNING-SPIKE tab C). The card follows
  // the trade until it leaves `signing`.
+ // Nothing opens the page from here: after the awaits that made the trade, iOS drops an open that is no longer part of
+ // a tap. The card shows "Open the YEET page" and the person's tap opens it (d.openPage is the card's, for that tap).
+ // The trade can be signed until its sign requests run out (expires_at); after that, or once trade_status shows every
+ // coin failed with nothing sent, the card stops: time ran out, nothing was sent.
  async function viaPage(id,why,via='inline'){
   const url=d.pageUrl(id);
   if(!url)return stop('failed','inline',{error:why?.message??null});
   up({phase:'signing',step:'page',page:url,via,back:0,error:why?.message??null});
-  try{await d.openPage(url)}catch{/* the card shows the button as well */}
+  const ends=requestsOf(st.first?.sign_requests,id).map(r=>Date.parse(r.expires_at));
+  const until=ends.length?Math.max(...ends)+SKEW_MS:null;
+  const unsent=t=>Array.isArray(t.legs)&&t.legs.length>0&&t.legs.every(l=>!l?.origin_tx);
+  const expired=()=>stop('failed','page_expired',{send:Object.fromEntries(Object.entries(st.send).map(([l,v])=>[l,SENT.has(v)?v:'not_sent']))});
   const t0=d.now();
   while(d.now()-t0<PAGE_FOR_MS){
    await nap(PAGE_POLL_MS);
@@ -84,7 +91,9 @@ function createTradeRun(d){
    // One look before a cancel is believed: a trade the person already approved on the page is followed, never
    // reported as stopped.
    const t=await status(id);
+   if(t&&unsent(t)&&(t.status==='failed'||t.legs.every(l=>l?.status==='FAILED')))return expired();
    if(t&&t.status!=='signing')return settle(id,t);
+   if(until!==null&&d.now()>until&&t&&unsent(t))return expired();
    // Stopped by the person: nothing was approved, so every coin of this trade reads not sent.
    if(cancelled)return stop('failed','page_cancelled',{send:Object.fromEntries(Object.entries(st.send).map(([l,v])=>[l,SENT.has(v)?v:'not_sent']))});
    // The person came back and the trade is still open: the page was closed, or is still waiting for them.

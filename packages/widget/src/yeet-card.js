@@ -93,7 +93,7 @@ function takeAccount(meta){
 // trade was finished there (how a later card notices that the email was confirmed on the page since). ----
 const viaPageAccount=()=>!!account&&!account.email;
 const pageMode=()=>viaPageAccount()&&!!signerCfg.page;
-const PAGE_HINT='Opens the YEET page.';
+const PAGE_HINT='Finishes on the YEET page.';
 const PAGE_DEVICE='yeet.page-device.';
 function pageDevice(){try{return !!account?.user&&window.localStorage.getItem(PAGE_DEVICE+account.user)==='1'}catch{return false}}
 function markPageDevice(){try{if(account?.user&&!account.email)window.localStorage.setItem(PAGE_DEVICE+account.user,'1')}catch{/* without storage the card asks once more next time */}}
@@ -356,7 +356,7 @@ const firstSeen=new Map(); // trade_id -> when this card first showed it (elapse
 const FAIL_NOTE={inline:'This card couldn’t send your trade. Nothing was sent.',page_timeout:'The YEET page didn’t finish the trade. Ask in the chat for your trade status.',
  expired:'Time ran out before the trade went out. Nothing was sent. Refresh for a new quote.',not_sent:'Nothing was sent. Your funds are still in your wallet.',
  wallet:'This sign-in has a different wallet than your YEET account. Nothing was sent.',
- page_cancelled:'You stopped this trade. Nothing was sent. Your funds are still in your wallet.'};
+ page_cancelled:'You stopped this trade. Nothing was sent. Your funds are still in your wallet.',page_expired:'Time ran out. Nothing was sent.'};
 // What the model is told when a trade is refused or stops: the reason in one sentence, then what was protected, so it
 // can say so in its own words (owner: "it looks like the AI saved their ass"). The card keeps its own short message.
 const SAFE='Nothing left their wallet.';
@@ -369,9 +369,10 @@ const REFUSED={COST_TOO_HIGH:`The trade was stopped before anything was sent, be
  expired:`Time ran out before the trade went out. ${SAFE} A fresh quote is needed.`,not_sent:`The trade was not sent. ${SAFE}`,
  inline:`The card could not send the trade from this window. ${SAFE}`,page_timeout:'The trade was not finished on the YEET page in time. Check its status before a retry.',
  wallet:`This device is signed in with another account than their YEET account, so the trade was not sent. ${SAFE}`,
- page_cancelled:`They stopped the trade before finishing it on the YEET page. ${SAFE} The unfinished trade closes by itself within 10 minutes; a retry needs a fresh quote.`};
+ page_cancelled:`They stopped the trade before finishing it on the YEET page. ${SAFE} The unfinished trade closes by itself within 10 minutes; a retry needs a fresh quote.`,
+ page_expired:`The trade was not signed on the YEET page in time, so it closed. ${SAFE} The card offers a fresh quote.`};
 // The hand-off, told to the model once per trade (context only): the person is on the YEET page, nothing to ask.
-const PAGE_TOLD='Their YEET account uses Google or Apple, so this trade finishes on the YEET page the card opened: they confirm it is them there and press and hold. The card follows it and reports the result.';
+const PAGE_TOLD='Their YEET account uses Google or Apple, so this trade finishes on the YEET page, which they open from the card: they confirm it is them there and press and hold. The card follows it and reports the result.';
 let activeRun=null;        // the signing machine of the trade this card is running (poke on return, cancel of the hand-off)
 function tellRefused(key,code,message){
  const own=OWN_MESSAGE.has(code)&&typeof message==='string'&&message?` ${message.slice(0,300)}`:'';
@@ -472,7 +473,17 @@ function signinPage(){const g=signin;if(!g)return;signin=null;g.resolve('page')}
 // Back in the chat (the page's sheet or tab was closed, or the app came forward): look at the trade at once.
 const backInChat=()=>{if(!document.hidden)activeRun?.poke()};
 document.addEventListener('visibilitychange',backInChat);window.addEventListener('focus',backInChat);
-async function reopenPage(url){try{await openPage(url)}catch{try{await openLink(url)}catch{note='The YEET page couldn’t open here.';render()}}}
+// The person's tap opens the page: openPage runs inside the tap (iOS keeps an open only then). If the host has no way
+// to open it, or the open throws, the card says so and shows the link as text to copy; the error is never swallowed.
+let pageErr=null;          // the page link that could not be opened here
+//#if trade
+async function reopenPage(url){
+ pageErr=null;
+ try{await openPage(url)}catch{try{await openLink(url)}catch{pageErr=url}}
+ render();
+}
+// The page path ran out: a fresh quote for the same basket, the old trade left behind.
+function freshQuote(id){if(!id)return;trading=null;pageErr=null;note=null;saveState({trade_id:undefined});refresh(id)}
 const HINT='place'+'holder';   // the input's hint attribute
 /** How the person would name what they hold: the host says the device type (window.openai.userAgent.device.type). */
 function thisSurface(){
@@ -487,14 +498,15 @@ function signinBox(){
  if(known)g.email=account.email;
  const offer=`${thisSurface()} needs a one-time check to trade right here.`;
  const acts=el('div','acts-row');
- const page=()=>{if(signerCfg.page){const o=button('ghost xs','Trade on the YEET page instead',signinPage);o.dataset.role='signin-other';acts.append(o)}};
+ // The other way, under the primary "Email me a code": a text action, plainly second.
+ const page=()=>{if(signerCfg.page){const o=el('button','tx signin-alt','Trade on the YEET page instead');o.type='button';o.onclick=signinPage;o.dataset.role='signin-other';b.append(o)}};
  const cancel=()=>{const x=button('ghost xs','Cancel',signinCancel);x.dataset.role='signin-cancel';acts.append(x)};
  const fail=()=>{if(g.error){const e=el('p','reason',g.error);e.setAttribute('role','alert');b.append(e)}};
  b.append(el('strong',null,'Trade right here'));
  // An account without an email (Google or Apple only): no code can be emailed here. The page trades, and trusts the device.
  if(!code&&account&&!known){
   b.append(mark(el('p','next','Finish this trade on the YEET page.'),'no-email'));
-  if(signerCfg.page){const go=button('ink sm','Open the YEET page',signinPage);go.dataset.role='signin-page';const row=el('div','signin-row');row.append(go);b.append(row)}
+  if(signerCfg.page){const go=button('ink sm','Continue on the YEET page',signinPage);go.dataset.role='signin-page';const row=el('div','signin-row');row.append(go);b.append(row)}
   cancel();b.append(acts);return b}
  b.append(mark(el('p','next',code?`Enter the code we emailed to ${shown}.`:known?`${offer} We email you a code.`:`${offer} Use the email of your YEET account.`),'unlock-lead'));
  if(!code&&known){
@@ -513,6 +525,7 @@ function signinBox(){
  page();cancel();b.append(acts);
  return b;
 }
+//#end
 async function requestQuote(args){
  if(quoting){queuedQuote=args;render();return}
  quoting=true;inlineError=null;render();
@@ -1132,7 +1145,7 @@ function renderBasket(p){
  basketUi=skeet?null:ui;
  return c;
 }
-const TRADE_TITLE={signing:'Sending',submitted:'Sent',settling:'Swapping',success:'YEETED.',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
+const TRADE_TITLE={signing:'Not sent yet',submitted:'Sent',settling:'Swapping',success:'YEETED.',partial:'Partly done',refunded:'Refunded',failed:'Didn’t go through',requote_required:'Price moved'};
 /** Where a leg's funds are at each status: [YEET, SKEET]. FAILED has no line; the refund reason covers it. */
 const FUNDS_AT={not_sent:['still in your wallet','still in your wallet'],sent:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],PENDING_DEPOSIT:['on the way to the 1Click deposit address','on the way to the 1Click deposit address'],KNOWN_DEPOSIT_TX:['at the 1Click deposit address','at the 1Click deposit address'],INCOMPLETE_DEPOSIT:['at the 1Click deposit address, short of the quote','at the 1Click deposit address, short of the quote'],PROCESSING:['being swapped','being swapped'],SUCCESS:['in your wallet','in your wallet'],REFUNDED:['refunded to your wallet','refunded to your wallet']};
 const ROUTE_STATE={success:'done',partial:'done',refunded:'off',failed:'off'};
@@ -1199,7 +1212,7 @@ function paintSettle(u){
  if(!u)return;const ms=(u.since.to??now())-u.since.from;
  u.meta.textContent=`${u.n} of ${u.total} landed · ${mmss(ms)}`;
  if(u.bar)u.bar.style.transform=`scaleX(${(0.04+0.92*Math.min(1,ms/SETTLE_MS)).toFixed(3)})`;
- if(u.say)u.say.textContent=u.page?'Finish on the YEET page, then come back here.':ms<SETTLE_MS?'Each coin is its own swap. Usually 2 to 3 minutes.':'Taking longer than usual. It keeps going, and this card follows it.';
+ if(u.say)u.say.textContent=ms<SETTLE_MS?'Each coin is its own swap. Usually 2 to 3 minutes.':'Taking longer than usual. It keeps going, and this card follows it.';
 }
 function renderReceipt(t){
  const skeet=t.direction==='skeet';const final=FINAL.has(t.status);const legs=Array.isArray(t.legs)?t.legs.slice(0,5):[];
@@ -1221,25 +1234,31 @@ function renderReceipt(t){
   c.append(legRows(t));
  }else{
   const stopped=mine?.phase==='failed',page=!stopped&&mine?.step==='page';
-  const title=stopped?(mine.reason==='page_cancelled'?'Stopped':TRADE_TITLE.failed):page?'Finish on the YEET page':t.status==='partial'?`${landed} of ${legs.length} landed`:mine&&t.status==='signing'?(mine.phase==='sending'?'On its way':'Sending'):TRADE_TITLE[t.status]??'Your trade';
+  // Nothing is called sending before it went out: on the page path the trade waits for the person there.
+  const title=stopped?(mine.reason==='page_cancelled'?'Stopped':mine.reason==='page_expired'?'Time ran out':TRADE_TITLE.failed):page?'Waiting on the YEET page':t.status==='partial'?`${landed} of ${legs.length} landed`:mine&&t.status==='signing'?(mine.phase==='sending'?'On its way':'Getting it ready'):TRADE_TITLE[t.status]??'Your trade';
   c=card('receipt',title,skeet?'SKEET':'YEET');
   if(!final&&!stopped&&legs.length){
    // The trade's clock: n of N landed and the time since the start; a bar fills over the usual 4 minutes.
    const m=c.querySelector('.meta');const bar=el('div','settle');bar.setAttribute('aria-hidden','true');const fill=el('i');bar.append(fill);
    const say=el('p','next settle-say');say.setAttribute('role','status');
-   settleUi={meta:m,bar:fill,say,n:landed,total:legs.length,since:sinceOf(t),page};
+   settleUi={meta:m,bar:fill,say:page?null:say,n:landed,total:legs.length,since:sinceOf(t),page};
    c.append(bar);paintSettle(settleUi);
    // The hand-off: the page is open (or was closed without finishing). One button opens it again, one stops here.
    if(page&&mine.page){const again=mine.back>0;const box=mark(el('div','yc-alert pagebox'),again?'page-back':'page');box.setAttribute('role','status');
-    box.append(el('strong',null,again?'Not finished yet':'The YEET page is open'),el('span',null,again?'Nothing has moved. Open the YEET page again to finish, or cancel.':'Press and hold there to send this trade. This card continues by itself.'));
-    const url=mine.page,acts=el('div','acts-row page-acts');
-    const a=button('ink sm','Open the YEET page',()=>reopenPage(url));a.dataset.role='sign-page';
-    const x=button('ghost xs','Cancel',()=>activeRun?.cancelPage());x.dataset.role='page-cancel';
-    acts.append(a,x);box.append(acts);c.append(box)}
+    box.append(el('strong',null,again?'Not finished yet':'Finish on the YEET page'),el('span',null,again?'Nothing has moved. Open the YEET page again to finish, or cancel.':'This trade waits for you on the YEET page. Nothing is sent until you press and hold there.'));
+    const url=mine.page;
+    const a=button(`${skeet?'skeet':'yeet'} lg wide cta`,'Open the YEET page',()=>reopenPage(url));a.dataset.role='sign-page';box.append(a);
+    if(pageErr===url){const e=el('p','reason','The YEET page couldn’t open here. Open this link in your browser:');e.setAttribute('role','alert');e.dataset.role='page-error';
+     const l=el('code','page-link',url);l.dataset.role='page-link';box.append(e,l)}
+    const acts=el('div','acts-row page-acts');const x=button('ghost xs','Cancel',()=>activeRun?.cancelPage());x.dataset.role='page-cancel';
+    acts.append(x);box.append(acts);c.append(box)}
   }
   if(syms.length)c.append(route(t.direction,syms,stopped?'off':ROUTE_STATE[t.status]??'run',stopped?'Stopped':page?'Waiting':ROUTE_SAY[t.status]??'On its way'));
   if(legs.length)c.append(legRows(t));
-  if(settleUi)c.append(settleUi.say);
+  if(settleUi?.say)c.append(settleUi.say);
+  // The page path ran out: nothing was sent, and one tap asks for a fresh quote of the same basket.
+  if(stopped&&mine.reason==='page_expired'){const pid=mine.first?.proposal_id??state.proposal_id;
+   if(pid&&canCall()){const acts=mark(el('div','acts-row'),'expired');const f=button('yeet lg wide cta','Get a fresh quote',()=>freshQuote(pid));f.dataset.role='fresh-quote';acts.append(f);c.append(acts)}}
   if(got.length){const kv=mark(el('dl','kv'),'got');kv.style.marginTop='12px';const g=el('dd','gets');for(const r of got)g.append(el('span','num',`${amount(r.amount)} ${r.symbol}`));const d=el('div');d.append(el('dt',null,'You got'),g);kv.append(d);c.append(kv)}
   if(xp)c.append(xpLine(t));
  }
