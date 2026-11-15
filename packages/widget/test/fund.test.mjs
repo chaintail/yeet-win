@@ -253,6 +253,24 @@ for (const bridge of ['apps', 'openai']) {
   });
 }
 
+// Live bug: the header stayed "$0.00 USDC" beside "$100.00 arrived." The answer that reported the arrival
+// (watch.stage ready, arrived_usdc) still carried the old balance; the header must show the arrival in the same update.
+test('the balance header shows the arrival in the same update as the arrival line, even when the answer\'s balance lags', async () => {
+  let next = tracked('0', {steps: ALL, stage: 'waiting'});
+  const card = await mount('fund', {bridge: 'apps', initial: tracked('0', {steps: ALL, stage: 'waiting'}), tools: {yeet_fund: () => next}});
+  try {
+    assert.equal(card.$('[data-k=usdc]').textContent, '$0.00');
+    next = tracked('0', {steps: ALL, stage: 'ready', arrived_usdc: '100'}); await card.fire(10000);
+    assert.equal(card.$('[data-role=arrived]').textContent, '$100.00 arrived. You’re ready to YEET.');
+    assert.equal(card.$('[data-k=usdc]').textContent, '$100.00', 'the header has the new amount');
+    assert.equal(card.$('[data-k=steps] .row[data-step=ready] .stat').textContent, '$100.00 USDC');
+    assert.deepEqual(card.reports().said, ['YEET card: $100.00 of USDC arrived in their YEET account. They now have $100.00 to YEET with.']);
+    // A later read that has caught up keeps the same number; one that is still behind never takes it back down.
+    next = tracked('0', {steps: ALL, stage: 'ready', arrived_usdc: '100'}); card.win.dispatchEvent(new card.win.Event('focus')); await flush();
+    assert.equal(card.$('[data-k=usdc]').textContent, '$100.00');
+  } finally { await card.close(); }
+});
+
 test('only the stages the server lists are drawn: two when it can see no more than the balance', async () => {
   let next = tracked('3.2', {steps: ['waiting', 'ready'], stage: 'waiting'});
   const card = await mount('fund', {bridge: 'openai', initial: tracked('3.2', {steps: ['waiting', 'ready'], stage: 'waiting'}), tools: {yeet_fund: () => next}});

@@ -1299,7 +1299,7 @@ const TRACK_STEPS={waiting:'Waiting for your deposit',detected:'Detected',found:
 const DETECTED_SAID='Deposit detected. It will be ready to trade shortly.';
 const FUND_WAYS=['crypto','card'];
 const DEPOSIT_NETS={solana:['Solana',/^[1-9A-HJ-NP-Za-km-z]{32,44}$/],base:['Base',/^0x[0-9a-fA-F]{40}$/]};
-let fundPick=null,fundWatch=0,fundTimer=null,fundBusy=false,fundGot=null;
+let fundPick=null,fundWatch=0,fundTimer=null,fundBusy=false,fundGot=null,fundFloor=null;
 let fundView,fundDeposit=null,fundNet=null,fundCopied=null,fundCopyTimer=null,fundSeen=null,fundLate=false,fundOther=null;
 /** The ways to add money this account can use: `methods` when the server names them, else both. */
 const fundWays=d=>Array.isArray(d?.methods)?FUND_WAYS.filter(m=>d.methods.includes(m)):FUND_WAYS;
@@ -1333,7 +1333,11 @@ async function fundRefresh(){
  if(up||ready){
   // What arrived: the server's own number when it follows the deposit, else the rise this card saw (0: not known).
   fundGot=(w?.stage==='ready'?w.arrived:null)??(up?is-was:0n);fundWatch=0;fundLate=false;fundOther=null;window.clearTimeout(fundTimer);
-  tell('funds',`funds:${u.data.usdc}`,`${fundGot>0n?`${usdMicro(fundGot)} of USDC`:'Their USDC'} arrived in their YEET account.${is!==null?` They now have ${usdMicro(is)} to YEET with.`:''}`);
+  // The watch can report the arrival before the balance read in the same answer has it: the header shows at least
+  // what was shown before plus what arrived, in this same update, never "$0.00" beside "$100.00 arrived".
+  fundFloor=fundGot>0n?(was??0n)+fundGot:null;
+  const now=fundShown(u.data);
+  tell('funds',`funds:${u.data.usdc}`,`${fundGot>0n?`${usdMicro(fundGot)} of USDC`:'Their USDC'} arrived in their YEET account.${now!==null?` They now have ${usdMicro(now)} to YEET with.`:''}`);
  }else if(w?.other&&fundGot===null){
   const coin=w.coin??'another coin';
   if(fundOther!==coin)tell('funds',`other:${coin}`,`They sent ${coin}, not USDC. It is in their YEET account, but YEET trades from USDC, so they still need to send USDC to trade.`);
@@ -1349,7 +1353,9 @@ function fundTick(){
   if(fundWatch===0&&fundGot===null&&fundView==='crypto'&&watchOf(current?.data)){fundLate=true;render()}
   fundTick()},FUND_POLL_MS);
 }
-function fundWatchFor(polls){fundGot=null;fundLate=false;fundWatch=polls;fundTick()}
+// The balance the header shows, in micro-USDC: the server's, raised to the floor an arrival set (null: not known).
+function fundShown(d){const v=micro(d?.usdc);return fundFloor!==null&&(v===null||v<fundFloor)?fundFloor:v}
+function fundWatchFor(polls){fundGot=null;fundFloor=null;fundLate=false;fundWatch=polls;fundTick()}
 function fundOpened(){note=null;fundWatchFor(FUND_POLLS);render()}
 function fundGo(view){fundView=view;note=null;fundCopied=null;if(view==='crypto'&&fundDeposit&&fundGot===null)fundWatchFor(sendPolls());render()}
 const fundBack=()=>{if((fundWatch>0||(fundView==='crypto'&&fundDeposit&&fundGot===null))&&!document.hidden)fundRefresh()};
@@ -1380,7 +1386,7 @@ function trackSteps(w,d){
   const r=el('div','row');r.setAttribute('role','listitem');r.dataset.step=x;r.dataset.state=state;
   const dot=el('i','step-dot');if(state==='done')dot.append(use('i-check'));
   const nm=el('div','nm');nm.append(el('div','tk',TRACK_STEPS[x]));
-  const tone=state==='done'?'ok':'wait',say=x==='ready'&&state==='done'&&money(d.usdc)?`${money(d.usdc)} USDC`:x==='detected'&&state==='now'&&w.detected>0n?`${usdMicro(w.detected)} USDC`:state==='done'?'Done':state==='now'?'Now':'';
+  const tone=state==='done'?'ok':'wait',say=x==='ready'&&state==='done'&&fundShown(d)!==null?`${usdMicro(fundShown(d))} USDC`:x==='detected'&&state==='now'&&w.detected>0n?`${usdMicro(w.detected)} USDC`:state==='done'?'Done':state==='now'?'Now':'';
   if(say){const sub=el('div','sub');sub.append(el('span',`stat ${tone}`,say));nm.append(sub)}
   r.append(dot,nm);list.append(r);
  });
@@ -1398,7 +1404,8 @@ function renderFund(d){
  if(first&&fundView==='crypto'&&fundDeposit&&w?.stage!=='ready')fundWatchFor(sendPolls());
  if(w?.other&&fundOther===null&&fundGot===null)fundOther=w.coin??'another coin';
  c.append(el('p','dep-l bal-l','Your balance'));
- const tot=el('div','bag-tot');tot.append(mark(el('span','v num',money(d.usdc)??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
+ const bal=fundShown(d);
+ const tot=el('div','bag-tot');tot.append(mark(el('span','v num',bal!==null?usdMicro(bal):money(d.usdc)??'—'),'usdc',true),el('span','next','USDC'));c.append(tot);
  const url=fundUrl(d.fund_url);
  if(!ways.length){c.append(mark(el('p','msg','Adding funds isn’t available here yet.'),'fund-none'));return c}
  let said=null;
