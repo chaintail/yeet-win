@@ -45,6 +45,8 @@
 
 ---
 
+**NEAR Hackathon submission.** The state submitted at the close (2026-11-14 23:59 UTC) is the tag `hackathon-deadline`: `git checkout hackathon-deadline`. `main` carries later work, which is not part of the submission, listed in [docs/TIMELINE.md](docs/TIMELINE.md#6-after-the-submission-close).
+
 ## What it is
 
 YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is a plugin for ChatGPT, with the cards it shows in the chat, and every trade is executed through NEAR Intents.
@@ -106,7 +108,7 @@ chatgpt-1.png to chatgpt-3.png, write each alt text and caption, then uncomment 
 | Piece | State |
 |---|---|
 | Landing page, [yeet.win](https://yeet.win) | Live. Source: `apps/landing` |
-| MCP server for ChatGPT, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for the build of this repo's cards, router and tool contract (`yeet_win_commit`), whether trading is live, and the limits. The build can merge this repo at build time, so `yeet_win_commit` may not be in this history; `npm run verify` says whether it is and how far it trails |
+| MCP server for ChatGPT, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for the build of this repo's cards, router and tool contract (`yeet_win_commit`), whether trading is live, and the limits. The server reports the commit id of its build of this code; the public history is a filtered copy with different commit ids, so that id is not in a clone of this repository. `npm run verify` says whether it is in your clone and how far it trails |
 | MCP server for agents, `https://mcp.yeet.win` | Live. It answers 401 without sign-in. Agents sign in to the person's account and are refused with `TERMS_REQUIRED` until the person accepts the terms. Agents can quote. The page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) lets a person approve an agent; an approved agent has listed the person's wallets and made an ed25519 signature with the person's Solana wallet that verifies |
 | Agent trades | Built and tested against local stand-ins (`examples/agent-mcp`, `examples/agent-access`). No agent trade has settled live yet |
 | Trading in ChatGPT | Live, in a limited beta of 140 accounts with a waitlist, within the [limits](#limits) of each account's tier. Terms version 2026-11-15. Not audited |
@@ -314,7 +316,7 @@ npm install
 | build, card sizes (11 lines) | The router, the SDK, the ledger, the cards, the fair check and agent-access build; there are 11 card templates in `packages/widget/dist` and each is under 300 KB |
 | `npm run cards` | It renders 76 previews, one per card state |
 | server `/version` (live) | [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) answers, reports whether trading is live or paused, and serves the tiers in [Limits](#limits) |
-| server pin (live) | Whether `yeet_win_commit` from `/version` is a commit in your clone. If it is, how many commits this checkout is ahead of it and whether the tool contract changed since. If not, `WARN`: the server's build can merge this repo at build time, so its id may not be in this history |
+| server pin (live) | Whether `yeet_win_commit` from `/version` is a commit in your clone. If it is, how many commits this checkout is ahead of it and whether the tool contract changed since. If not, `WARN`: the server reports the commit id of its build of this code, and the public history is a filtered copy with different commit ids |
 | server sign-in (live) | The MCP endpoint at `https://chatgpt.yeet.win` answers 401 without sign-in and offers the `yeet:prepare` OAuth scope |
 | landing (live) | [yeet.win](https://yeet.win) answers 200 |
 | receipt origin tx (live) | The [first settled trade](#measured-results)'s transfer is on Solana mainnet with no error, YEET's fee payer paid the fee, the wallet signed it, and the wallet's SOL balance did not change |

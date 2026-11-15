@@ -1,6 +1,6 @@
 # For judges: criteria to files
 
-YEET is a product in beta, built by the Folio team at the NEAR Hackathon. This page maps the rules and the two tracks to the code that answers them, and says plainly where an answer is partial or absent. Commands run from the repo root after `npm ci` (Node 24, see `.nvmrc`).
+YEET is a product in beta, built by the Folio team at the NEAR Hackathon. The work submitted is the tag `hackathon-deadline` (`git checkout hackathon-deadline`); `main` carries later commits, which are not part of the submission. This page maps the rules and the two tracks to the code that answers them, and says plainly where an answer is partial or absent. Commands run from the repo root after `npm ci` (Node 24, see `.nvmrc`).
 
 Tracks: **Agent Economy** and **Memecoins With Mechanics**.
 
@@ -9,7 +9,7 @@ Tracks: **Agent Economy** and **Memecoins With Mechanics**.
 | Piece | Where | Can you check it |
 |---|---|---|
 | Router (plans, the 1Click client, receipts, the CLI), tool contract, server SDK (`yeet-sdk`), cards, landing page | this repo | Yes: `npm run verify`, `npm test`, `npm run quote`, `npm run replay:example`, `npm run cards` |
-| The MCP server for ChatGPT at `https://chatgpt.yeet.win` (accounts, the code issuer, limits, XP, the fee payer, the gas wallet) | [yeet-server](https://github.com/chaintail/yeet-server) repository | From outside: [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for its build of this repo's code (`yeet_win_commit`), the trading state and the limits. The build can merge this repo at build time, so that id may not be in this history. `npm run verify` reads it and says whether the id is in your clone and, if so, how far it trails |
+| The MCP server for ChatGPT at `https://chatgpt.yeet.win` (accounts, the code issuer, limits, XP, the fee payer, the gas wallet) | [yeet-server](https://github.com/chaintail/yeet-server) repository | From outside: [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for its build of this repo's code (`yeet_win_commit`), the trading state and the limits. The public history is a filtered copy with different commit ids, so that id is not in a clone of this repository. `npm run verify` reads it and says whether the id is in your clone and, if so, how far it trails |
 | The MCP server for agents at `https://mcp.yeet.win` | [yeet-server](https://github.com/chaintail/yeet-server) repository | From outside: it answers 401 without sign-in; the approval page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) and the docs at [yeet.win/agents](https://yeet.win/agents/) are public. The tool schemas are `contracts/yeet-agent-tools.json` |
 | Trades | mainnet | Yes: every trade in [receipts/](receipts/README.md) names transactions on Solana, Base or NEAR |
 
@@ -21,7 +21,7 @@ YEET is in a limited beta: at most 140 accounts, then a waitlist. Every account 
 |---|---|---|
 | README says what it is, the problem, and "do X, see Y" steps | First screen of the README ("What it is", "Status", "How it works"), then "Quick start" with a command and its expected output per row, and "Measured results" | `README.md` |
 | Reproducible | `npm run verify` (56 checks), `npm test` (9 suites: 18, 9, 6, 95, 95, 121, 32, 303 and 20 tests, 699 passed), `npm run quote` (live dry quote), `npm run replay:example`, `npm run cards` (76 previews) | `package.json` scripts |
-| Build window and pre-existing work (Q-001 to Q-005) | The commit dates are in `git log --reverse --format='%ad %s' --date=short`; [TIMELINE.md](TIMELINE.md) has them day by day in Eastern time, with the research notes that came first. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
+| Build window and pre-existing work (Q-001 to Q-005) | The submitted state is the tag `hackathon-deadline`; every commit up to it is dated inside the build window, 2026-11-12 to 2026-11-14 UTC (`git log --reverse --format='%ad %s' --date=short hackathon-deadline`). The commits after it are not part of the submission and are listed in [TIMELINE.md](TIMELINE.md#6-after-the-submission-close), "After the submission close". [TIMELINE.md](TIMELINE.md) has the build window day by day in Eastern time, with the research notes that came first. The one file group that started from earlier Folio work (the prize wheel engine) and the server's origin (Folio's ChatGPT connector) are named. Libraries and AI-written code are listed. | README, "Credits" |
 | LICENSE (Q-014) | All rights reserved, Chaintail Labs Inc., except the server SDK in `packages/sdk`, which is MIT; `packages/tx-guard` keeps its own all-rights-reserved notice | `LICENSE`, `packages/sdk/LICENSE`, `packages/tx-guard/LICENSE` |
 | No-key 1Click fee (Q-006) | The 1Click quickstart states 0.25% without a JWT; the rules (Q-006) say 0.2%. The CLI and docs follow the 1Click docs. | `docs/near-intents.md` |
 

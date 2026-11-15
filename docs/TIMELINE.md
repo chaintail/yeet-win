@@ -9,8 +9,9 @@ Every date and time on this page is US Eastern time (EST, UTC-5), read from git 
 | NEAR Hackathon announced; the build window opens | 2026-10-19 | Rules Q-001: "from the announcement on 2026-10-19 ... The window runs from then to 2026-11-14. Earlier commits are baseline." |
 | Submission deadline | 2026-11-14 23:59 UTC (18:59 Eastern) | `HACKATHON.md` on nearhackathon.com |
 | First commit in this repo | 2026-11-12 16:06 | `fc26315` |
+| Submitted state: the tag `hackathon-deadline` | 2026-11-14 18:31 | `git checkout hackathon-deadline` |
 
-Everything in this repo was written inside the window. The first commit is 24 days after the announcement.
+The work submitted to the NEAR Hackathon is the tag `hackathon-deadline`. Every commit up to it is dated inside the build window, 2026-11-12 to 2026-11-14 UTC; the first commit is 24 days after the announcement. The commits after the tag continue the product and are not part of the submission; they are listed in [After the submission close](#6-after-the-submission-close).
 
 ## 2. Before this repo
 
@@ -87,3 +88,37 @@ git diff --stat adcb162^..3d87a2f
 ```
 
 The first command shows no commit before 2026-11-12, which is after the 2026-10-19 announcement.
+
+## 6. After the submission close
+
+These commits came after the tag `hackathon-deadline` and are not part of the submission. The first one is dated 18:55 Eastern on 2026-11-14, four minutes before the close, and was pushed after it; every other one was made after the close. Oldest first, with the Eastern date:
+
+- 2026-11-14: Landing: blog post page and header link
+- 2026-11-14: Landing: https in the copy link, 5 add steps, new start phrase, note under the start button
+- 2026-11-14: Landing: start phrase everywhere
+- 2026-11-14: Terms card: The yeet rules, one checkbox per statement, Accept and start; tools-9
+- 2026-11-14: Landing: memecoins as one word
+- 2026-11-14: README: plugin and memecoins wording
+- 2026-11-15: Basket: coins and shares at rest, detail behind Preview
+- 2026-11-15: Fund card: the header shows the arrival in the same update
+- 2026-11-15: Daily spin report: offer a streak reminder with two fixed choices
+- 2026-11-15: Trust box: Email me a code; page hand-off: Open the YEET page button, no Sending before signing, time-ran-out state
+- 2026-11-15: Basket: edit in place, Preview YEET locks the shares and shows the estimated output
+- 2026-11-15: Page box: the Open the YEET page label reads dark on the volt button
+- 2026-11-15: Merge feat/terms-card (586cc24) into ship/20261115: terms card and tools-9 on the in-place basket, trust box, page hand-off, fund header and spin reminder
+- 2026-11-15: SDK: rename to @yeet/sdk, generate script, Node 20+
+- 2026-11-15: Revert the @yeet/sdk rename: the package stays yeet-sdk
+- 2026-11-15: SDK: generate agent endpoint schemas from contracts/yeet-agent-tools.json
+- 2026-11-15: SDK: one typed method per tool, getAccessToken, pluggable call transport
+- 2026-11-15: SDK: agent endpoint client with quote, prepare, sign, submit as distinct types
+- 2026-11-15: SDK: examples/agent-mcp ported to yeet-sdk (277 -> 100 lines)
+- 2026-11-15: SDK docs: agent quickstart for mcp.yeet.win, per-tool methods, test counts 93 -> 118
+- 2026-11-15: Merge branch 'feat/sdk' into ship/20261115
+- 2026-11-15: Count drift: SDK 121, widget 303, 12 cards, 60 fixtures, 76 previews, 699 tests, 56 verify checks
+- 2026-11-15: README: cards list with terms card, in-place basket, Repositories section, server code points to yeet-server
+
+The commit that adds this section was also made after the close. The same list in a clone:
+
+```sh
+git log --reverse --format='%ad %s' --date=short hackathon-deadline..main
+```

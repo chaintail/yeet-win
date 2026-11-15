@@ -364,7 +364,7 @@ const live = [
     serverPin = v.yeet_win_commit;
     return {detail: `trading ${v.trading}, tiers ${names.join('/')} match README limits, yeet_win_commit ${String(v.yeet_win_commit).slice(0, 7)}`};
   }],
-  ['server pin: yeet_win_commit is a commit of this repo', async () => {
+  ['server pin: yeet_win_commit is a commit in this clone', async () => {
     if (!serverPin) return {status: 'WARN', detail: 'no yeet_win_commit from /version'};
     const r = spawnSync('git', ['cat-file', '-e', `${serverPin}^{commit}`], {cwd: root});
     if (r.status === 0) {
@@ -375,7 +375,7 @@ const live = [
       const lag = Number.isFinite(n) ? `${n} commits behind HEAD, tool contract ${contract.status === 0 ? 'unchanged' : 'changed'} since` : 'not an ancestor of HEAD';
       return {detail: `${serverPin.slice(0, 7)} found in this clone, ${lag}`};
     }
-    return {status: 'WARN', detail: `${serverPin.slice(0, 7)} not in this clone (shallow clone, or a newer commit than this checkout)`};
+    return {status: 'WARN', detail: `${serverPin.slice(0, 7)} not in this clone (the public history is a filtered copy with different commit ids, a shallow clone, or a newer commit than this checkout)`};
   }],
   ['server: MCP endpoint asks for sign-in (OAuth, the scope that prepares trades)', async () => {
     const res = await fetchRetry(`${SERVER}/`, {
