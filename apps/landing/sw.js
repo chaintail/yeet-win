@@ -1,5 +1,5 @@
 "use strict";
-var VERSION = "yeet-landing-v16";
+var VERSION = "yeet-landing-v17";
 var SHELL = [
   "/", "/tokens.css?v=16", "/ui.css?v=16", "/styles.css?v=16", "/pages.css?v=16", "/type-data.js?v=16", "/ui.js?v=16", "/shatter.js?v=16", "/app.js?v=16", "/wheel.css?v=16", "/wheel.js?v=16", "/marlin.css?v=16", "/marlin.js?v=16", "/coins.js?v=16", "/fonts/tilt-warp-yeet.woff2?v=16", "/manifest.json",
   "/docs/", "/icons/logo.svg", "/icons/mark.svg", "/icons/app-icon.svg",

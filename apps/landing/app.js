@@ -273,7 +273,7 @@
           if (url && sel) try { sel.selectAllChildren(url); } catch (err) { /* nothing to select with */ }
         }
         if (label) label.textContent = ok ? label.dataset.done : "Selected";
-        if (status) status.textContent = ok ? "Copied chatgpt.yeet.win" : "Link selected. Copy it from the menu.";
+        if (status) status.textContent = ok ? "Copied https://chatgpt.yeet.win" : "Link selected. Copy it from the menu.";
         if (ok) { var r = copyBtn.getBoundingClientRect(); UI.burst(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2, UI.GOLD, 10, 50); }
         if (ok && done < 1) { setDone(1); reveal(2); }
         timer = setTimeout(function () {

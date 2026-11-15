@@ -313,3 +313,7 @@ html.gone.soft body { animation: none; }
 /* The footnote under every line that talks about winning. Small type. */
 .win-note { margin: 8px 0 0; color: inherit; opacity: .62; font-size: .72rem; font-weight: 400; letter-spacing: .01em; line-height: 1.4; }
 .scene.ask .win-note { text-align: center; color: rgba(255, 255, 255, .62); opacity: 1; }
+
+.vid-lines { font-size: 15px; gap: 7px; padding: 14px 16px 14px 38px; }
+.st .btn-note { margin: 6px 0 0; }
+.st .urlchip .url { font-size: 15px; }
