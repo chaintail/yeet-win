@@ -34,7 +34,8 @@ for (const bridge of ['apps', 'openai']) {
 
 test('the overview template carries no wheel, no trade run and no share type; it may load the signer', () => {
   const html = cardHtml('overview');
-  assert.ok(Buffer.byteLength(html) < 240 * 1024, `${Buffer.byteLength(html)} bytes`);
+  // 250 KB: the welcome card also carries the terms card (about 8 KB), which it shows while the terms wait.
+  assert.ok(Buffer.byteLength(html) < 250 * 1024, `${Buffer.byteLength(html)} bytes`);
   assert.doesNotMatch(html, /yeetWheelCardFactory|yeetTradeSigning/);
   assert.match(html, /function renderOverview/);
   assert.doesNotMatch(cardHtml('basket'), /function renderOverview/, 'other views do not carry the overview');

@@ -483,7 +483,7 @@ test('the daily wheel carries meme coins only: no SOL slice in any fixture or in
 const CHAIN_WORDS = /\b(Base|Solana|NEAR|Ethereum|Arbitrum|Polygon|Bitcoin|Intents|network|chain)\b|0x[0-9a-fA-F]{4}|[0-9A-Za-z]{4,6}…[0-9A-Za-z]{4}/;
 const readable = (card) => [card.text(), ...card.$$('#root [aria-label], #root [title], #root [alt], #root [placeholder]')
   .flatMap((n) => ['aria-label', 'title', 'alt', 'placeholder'].map((a) => n.getAttribute(a) ?? ''))].join('\n');
-const FIXTURE_VIEW = {coin: 'coin', fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
+const FIXTURE_VIEW = {coin: 'coin', terms: 'terms', fund: 'fund', referral: 'referral', overview: 'overview', basket: 'basket', receipt: 'receipt', home: 'home', spin: 'wheel', lucky: 'lucky', wheel: 'wheel', portfolio: 'portfolio', leaderboard: 'leaderboard', error: 'basket'};
 
 test('no card names a chain or shows a wallet address, whatever the fixture', async () => {
   const names = readdirSync(fixtureDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
@@ -493,7 +493,10 @@ test('no card names a chain or shows a wallet address, whatever the fixture', as
   const SEND_VIEW = new Set(['fund-crypto', 'fund-track', 'fund-track-ready']);
   for (const name of names.filter((n) => !SEND_VIEW.has(n))) for (const bridge of BRIDGES) {
     const card = await mount(FIXTURE_VIEW[name.split('-')[0]], {bridge, initial: fixture(name).result});
-    try { assert.doesNotMatch(readable(card), CHAIN_WORDS, `${name} on ${bridge}`); } finally { await card.close(); }
+    // The terms card shows the server's statements word for word (one of them names the services a trade runs on):
+    // those are left out here, and every word of the card's own is still checked.
+    const own = (fixture(name).result.structuredContent?.terms?.statements ?? []).reduce((t, s) => t.replaceAll(s.text, ''), readable(card));
+    try { assert.doesNotMatch(own, CHAIN_WORDS, `${name} on ${bridge}`); } finally { await card.close(); }
   }
 });
 

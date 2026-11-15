@@ -4,11 +4,11 @@ import { z } from "zod";
 import { unique } from "./runtime.js";
 
 /** sha256 of the contracts/yeet-tools.json this file was generated from. */
-export const CONTRACT_SHA256 = "2391abb5e20b749b3d694428d97aed52823b229e528151aa3b5628b01c9bdc75";
+export const CONTRACT_SHA256 = "14ee485c58765efb21217e88e07dcdad11f0e29af374f25bd937b0916a7988c4";
 export const CONTRACT_VERSION = "1.0.0";
 /** The tool list the server advertises (`x-yeet-app.tools_version`) and the hash of its shape. */
-export const TOOLS_VERSION = "tools-8";
-export const TOOLS_HASH = "a80599b6695e4fd2649b90af5f8bdac75171aaacdd954e65da504691c22c9a18";
+export const TOOLS_VERSION = "tools-9";
+export const TOOLS_HASH = "1eaf725b4ed7dd5d343d1633b5378d6ded953aecbff16feeb88323c6dc22b612";
 
 // ---- $defs: the shared pieces ----
 
@@ -527,7 +527,7 @@ export type FairReveal = z.infer<typeof FairReveal>;
 
 /** yeet_overview: YEET overview. Arguments. */
 export const YeetOverviewInput = z.strictObject({
-  app_version: z.enum(["tools-8"]),
+  app_version: z.enum(["tools-9"]),
   card_build: CardBuild.optional(),
 });
 export type YeetOverviewInput = z.infer<typeof YeetOverviewInput>;
@@ -559,6 +559,7 @@ export type YeetTermsResultMeta = z.infer<typeof YeetTermsResultMeta>;
 export const YeetAcceptTermsInput = z.strictObject({
   version: z.string().regex(new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")),
   confirmed: z.array(z.string().regex(new RegExp("^[a-z0-9_]{1,40}$"))).min(1).max(12).refine(unique, "items must be unique"),
+  card_build: CardBuild.optional(),
 });
 export type YeetAcceptTermsInput = z.infer<typeof YeetAcceptTermsInput>;
 /** yeet_accept_terms: the `structuredContent` of a successful result. */
@@ -1130,7 +1131,7 @@ export const tools = {
     title: "YEET terms",
     priority: "P0",
     scope: "yeet:read",
-    card: null,
+    card: "terms",
     visible: true,
     widgetAccessible: false,
     annotations: {"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},
@@ -1147,7 +1148,7 @@ export const tools = {
     scope: "yeet:write",
     card: null,
     visible: true,
-    widgetAccessible: false,
+    widgetAccessible: true,
     annotations: {"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false},
     errors: ["INVALID_ARGUMENT","REAUTH_REQUIRED","TEMPORARILY_UNAVAILABLE","TERMS_REQUIRED"],
     metaKeys: [],
@@ -1630,6 +1631,10 @@ export const cards = {
   "coin": {
     "uri": "ui://yeet/coin-v1.html",
     "title": "YEET coin"
+  },
+  "terms": {
+    "uri": "ui://yeet/terms-v1.html",
+    "title": "The yeet rules"
   }
 } as const;
 /** The daily spin's draw table. */

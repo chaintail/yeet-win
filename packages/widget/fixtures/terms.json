@@ -1,0 +1,72 @@
+{
+  "tool": "yeet_terms",
+  "result": {
+    "structuredContent": {
+      "terms": {
+        "accepted": false,
+        "version": "2026-11-15",
+        "accepted_at": null,
+        "statements": [
+          {
+            "id": "risk",
+            "text": "You understand meme coin trading is extremely risky, meme coins can go to zero, and you will never trade more than you are willing to lose.",
+            "url": "https://yeet.win/terms#section-7",
+            "required": true
+          },
+          {
+            "id": "eligibility",
+            "text": "I am at least 18. I am legally allowed to use these protocols where I live and I am not in a sanctioned region.",
+            "url": "https://yeet.win/terms#section-2a",
+            "required": true
+          },
+          {
+            "id": "wallet",
+            "text": "You agree to a YEET wallet created and secured by Privy, which you control, together with any agent you authorize.",
+            "url": "https://privy.io/user-terms-of-service",
+            "required": true
+          },
+          {
+            "id": "interface",
+            "text": "I understand YEET is an interface. My trades run on third-party protocols and services (NEAR Intents, 1Click, the PoA bridge, Privy, Solana, Base, NEAR) that YEET does not control.",
+            "url": "https://yeet.win/terms#section-1a",
+            "required": true
+          },
+          {
+            "id": "no_advice",
+            "text": "You understand nothing in YEET or from ChatGPT is financial advice.",
+            "url": "https://yeet.win/terms#section-4",
+            "required": true
+          },
+          {
+            "id": "xp",
+            "text": "I understand XP has no monetary value.",
+            "url": "https://yeet.win/terms#section-10a",
+            "required": true
+          },
+          {
+            "id": "terms",
+            "text": "You agree to the YEET Terms and Conditions.",
+            "url": "https://yeet.win/terms",
+            "required": true
+          },
+          {
+            "id": "privacy",
+            "text": "You agree to the YEET Privacy Policy.",
+            "url": "https://yeet.win/privacy",
+            "required": true
+          },
+          {
+            "id": "product_email",
+            "text": "Send me YEET product emails.",
+            "url": "https://yeet.win/privacy#section-3",
+            "required": false
+          }
+        ],
+        "terms_url": "https://yeet.win/terms",
+        "privacy_url": "https://yeet.win/privacy",
+        "mode": "chat",
+        "page_url": "https://chatgpt.yeet.win/account/terms"
+      }
+    }
+  }
+}

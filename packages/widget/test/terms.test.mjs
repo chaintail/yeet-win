@@ -25,12 +25,13 @@ test('contract: TERMS_REQUIRED is a failure that carries the terms; every tool b
   assert.deepEqual(validate(contract.$defs.failure, JSON.parse(refused('page').content[0].text)), []);
   for (const [name, t] of Object.entries(contract.tools)) assert.equal(t.errors.includes('TERMS_REQUIRED'), !['yeet_overview', 'yeet_terms', 'yeet_how_it_works'].includes(name), name);
   const accept = contract.tools.yeet_accept_terms;
-  assert.equal(accept.visible, true); assert.equal(accept.widgetAccessible, false, 'a card can never accept for the person'); assert.equal(accept.card, null);
+  // The terms card records what the person ticked themselves (test/terms-card.test.mjs); the model may still call it.
+  assert.equal(accept.visible, true); assert.equal(accept.widgetAccessible, true); assert.equal(accept.card, null);
   // It only adds a record, and a first acceptance stands: a write, not a destructive one.
   assert.deepEqual(accept.annotations, {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false});
   assert.equal(contract['x-yeet-meta'].failure, 'yeet/failure');
   for (const mode of ['chat', 'page']) assert.equal(Object.hasOwn(refused(mode), 'structuredContent'), false, 'an error result has no structuredContent');
-  assert.equal(contract.tools.yeet_terms.annotations.readOnlyHint, true); assert.equal(contract.tools.yeet_terms.card, null);
+  assert.equal(contract.tools.yeet_terms.annotations.readOnlyHint, true); assert.equal(contract.tools.yeet_terms.card, 'terms');
   for (const s of TERMS().statements) assert.deepEqual(validate(contract.$defs.terms_statement, s), []);
 });
 

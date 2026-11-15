@@ -474,3 +474,27 @@ h1{margin:0}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){.legs .row .stat,.legs .row .cv{animation:none}.settle i{transition:none}}
 .receipt .yc-h .meta{white-space:nowrap}
+/*#if terms,overview*/
+/* The terms card: Marlin's raised rows, one per statement. The whole row is the checkbox (48 px or more tall); Read is
+   its own 44 px target at the row's end. A ticked row takes the accent ring and its box pops in (transform only). */
+.yc.consent .yc-h{flex-wrap:wrap;row-gap:6px}
+.ct-intro{margin:-4px 2px 12px;font-size:15px;line-height:1.4;color:var(--yc-mute)}
+.ct-rows{display:grid;gap:6px}
+.ct-l{margin:16px 2px 6px;font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute)}
+.ct-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;border-radius:16px;background:var(--yc-raise);box-shadow:inset 0 0 0 1px var(--yc-line);transition:box-shadow .25s}
+.ct-row[data-on=true]{box-shadow:inset 0 0 0 1.5px var(--yc-accent)}
+.ct-tick{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;min-height:48px;margin:0;padding:12px 2px 12px 12px;border:0;border-radius:16px;background:none;text-align:left;cursor:pointer;font:500 15px/1.38 var(--disp);color:var(--yc-fg);-webkit-tap-highlight-color:transparent}
+.ct-tick:disabled{cursor:default}
+.ct-tick:focus-visible{outline:2px solid var(--yc-accent);outline-offset:-2px}
+.ct-box{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--yc-mute);transition:background .2s,box-shadow .2s}
+.ct-row[data-on=true] .ct-box{background:var(--yc-accent);box-shadow:none;color:var(--yc-bg)}
+.ct-box svg{width:14px;height:14px;animation:popin .3s var(--spring) both}
+.ct-read{display:flex;align-items:center;justify-content:center;min-width:56px;min-height:44px;padding:0 12px 0 6px;font-size:13px}
+.ct-prog{margin:16px 2px 6px;font:600 13px var(--mono);color:var(--yc-mute)}
+.yc.consent .ct-bar{margin:0 2px 4px}
+.yc.consent .yc-alert{margin:12px 0 0}
+.ct-done{margin:2px 0 8px;font:800 44px/1 var(--disp);font-stretch:75%;letter-spacing:-.01em}
+.ct-done .shim{--s1:var(--yc-fg);--s2:var(--volt)}
+.gpt[data-theme=light] .ct-done .shim{--s2:var(--ultra)}
+.yc.consent>.tx{display:inline-flex;align-items:center;min-height:44px;margin-top:6px}
+@media (prefers-reduced-motion:reduce){.ct-box svg{animation:none}}/*#end*/
