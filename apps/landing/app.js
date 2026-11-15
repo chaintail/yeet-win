@@ -105,7 +105,7 @@
   if (!RM) setTimeout(function () { $$("#ask .btn").forEach(function (b, i) { setTimeout(function () { UI.glint(b); }, i * 260); }); }, 2050);
 
   // ---------- chat input: types a prompt, "@yeet" turns into a chip, sends, the text drops away ----------
-  var PROMPTS = ["@yeet me a win", "@yeet 20 USDC into WIF", "@yeet spin the wheel", "@yeet show my coins"];
+  var PROMPTS = ["@yeet how do I win?", "@yeet 20 USDC into WIF", "@yeet spin the wheel", "@yeet show my coins"];
   var typed = $("#typed"), send = $("#send"), composing = false;
   // the typing only runs while its sheet is on screen, and waits while the reader scrolls
   var compVis = !window.IntersectionObserver, compWait = null;
