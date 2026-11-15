@@ -9,8 +9,8 @@ Tracks: **Agent Economy** and **Memecoins With Mechanics**.
 | Piece | Where | Can you check it |
 |---|---|---|
 | Router (plans, the 1Click client, receipts, the CLI), tool contract, server SDK (`yeet-sdk`), cards, landing page | this repo | Yes: `npm run verify`, `npm test`, `npm run quote`, `npm run replay:example`, `npm run cards` |
-| The MCP server for ChatGPT at `https://chatgpt.yeet.win` (accounts, the code issuer, limits, XP, the fee payer, the gas wallet) | private | From outside: [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for its build of this repo's code (`yeet_win_commit`), the trading state and the limits. The build can merge this repo at build time, so that id may not be in this history. `npm run verify` reads it and says whether the id is in your clone and, if so, how far it trails |
-| The MCP server for agents at `https://mcp.yeet.win` | private | From outside: it answers 401 without sign-in; the approval page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) and the docs at [yeet.win/agents](https://yeet.win/agents/) are public. The tool schemas are `contracts/yeet-agent-tools.json` |
+| The MCP server for ChatGPT at `https://chatgpt.yeet.win` (accounts, the code issuer, limits, XP, the fee payer, the gas wallet) | [yeet-server](https://github.com/chaintail/yeet-server) repository | From outside: [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for its build of this repo's code (`yeet_win_commit`), the trading state and the limits. The build can merge this repo at build time, so that id may not be in this history. `npm run verify` reads it and says whether the id is in your clone and, if so, how far it trails |
+| The MCP server for agents at `https://mcp.yeet.win` | [yeet-server](https://github.com/chaintail/yeet-server) repository | From outside: it answers 401 without sign-in; the approval page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) and the docs at [yeet.win/agents](https://yeet.win/agents/) are public. The tool schemas are `contracts/yeet-agent-tools.json` |
 | Trades | mainnet | Yes: every trade in [receipts/](receipts/README.md) names transactions on Solana, Base or NEAR |
 
 YEET is in a limited beta: at most 140 accounts, then a waitlist. Every account accepts the terms (version 2026-11-15) before it trades. Access from sanctioned countries is blocked. The code is not audited. New accounts trade with caps: 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin on a buy. Sells are never capped. The ChatGPT contract has 24 tools and 12 cards; the agent contract has 10 tools.
@@ -71,6 +71,6 @@ The settlement work behind both tracks.
 
 ## What a judge cannot check from this repo
 
-- The private servers' code (the code issuer, limits, the agent caps, the fee payer). `docs/safety.md` and `apps/landing/agents.md` describe it.
-- Which code the live server runs; it reports commit ids at `/version`, but its build is not public.
+- The servers' code (the code issuer, limits, the agent caps, the fee payer) is in the [yeet-server](https://github.com/chaintail/yeet-server) repository, not here. `docs/safety.md` and `apps/landing/agents.md` describe it.
+- Which code the live server runs; it reports commit ids at `/version`, but check it against the [yeet-server](https://github.com/chaintail/yeet-server) repository.
 - The code of the two measured routes that are not on the production card path (balances inside `intents.near`, the EIP-7702 batch on Base). Their receipts and transactions are public.

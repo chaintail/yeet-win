@@ -14,7 +14,7 @@
   </a>
 </p>
 
-<h3 align="center">Self-custody meme-coin trading inside ChatGPT, executed through NEAR Intents.</h3>
+<h3 align="center">Self-custody memecoin trading inside ChatGPT, executed through NEAR Intents.</h3>
 
 <p align="center">
   <a href="docs/near-intents.md"><img alt="NEAR Intents" src="https://img.shields.io/badge/NEAR_Intents-000000?style=flat&logo=near&logoColor=white"></a>
@@ -49,7 +49,7 @@
 
 YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is a plugin for ChatGPT, with the cards it shows in the chat, and every trade is executed through NEAR Intents.
 
-You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. You can't win if you don't YEET.
+You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. The cards are the overview, home, basket, receipt, bag, leaderboard, daily wheel, lucky wheel, Add funds, referral, coin and terms cards. You can't win if you don't YEET.
 
 - **Your own wallet signs every trade.** You press and hold the button on the card, and your own Privy embedded wallet signs, unless you have authorized an agent to sign for you. YEET's server holds no key to your wallet.
 - **YEET pays the gas.** On Solana YEET's fee payer co-signs and pays the network fee; on Base a gas wallet tops up just in time. YEET adds no fee of its own.
@@ -156,7 +156,7 @@ sequenceDiagram
     MCP-->>Card: receipt per coin
 ```
 
-1. **You ask for coins.** The model calls `yeet_propose`; the server quotes each coin on 1Click (a dry quote, no deposit address) and the basket card shows it.
+1. **You ask for coins.** The model calls `yeet_propose`; the server quotes each coin on 1Click (a dry quote, no deposit address) and the basket card shows it. The basket opens in place: from a coin, your bag or the lucky wheel, the same card becomes the basket, then the progress, then the receipt.
 2. **You press and hold YEET** (0.8 s; letting go cancels). The card sends the one-time code it alone holds; the server takes a live quote with a 1Click deposit address per coin and answers with the transfers to sign.
 3. **Your own Privy embedded wallet signs inside the card** ([docs/CARD-SIGNING.md](docs/CARD-SIGNING.md), `packages/widget/src/trade-signing.js`). Trusting the device only comes up at the first trade in a ChatGPT surface.
 4. **The server sends the signed transfer.** On Solana, YEET's fee payer co-signs and pays the network fee, so the wallet needs no SOL, and a basket of up to 5 coins is one transaction with one approval. On Base a gas wallet tops up the wallet for the transfer.
@@ -404,7 +404,7 @@ All on mainnet, 13 and 14 Nov 2026. Each row has a receipt in [docs/receipts](do
 
 **An EIP-7702 batch on Base.** The wallet signed an EIP-7702 authorization to Uniswap's Calibur contract and one batch of two USDC transfers. YEET's gas wallet sent both in one type-4 transaction and paid 0.000000887 ETH for it: [0x10f2ac2f...](https://basescan.org/tx/0x10f2ac2f0ce89a86241f81d59d98a05211b9000005c904c56c7c492dde1cde00). Receipt: [docs/receipts/base-7702-spike-live.json](docs/receipts/base-7702-spike-live.json).
 
-The code that ran these two results (the `intents.near` balance route and the 7702 batch) is in the hosted server's private repo. The receipts and the transactions are public.
+The code that ran these two results (the `intents.near` balance route and the 7702 batch) is in the [yeet-server](https://github.com/chaintail/yeet-server) repository. The receipts and the transactions are public.
 
 </details>
 
@@ -428,7 +428,7 @@ It handles discovery and client registration for ChatGPT, PKCE, a consent screen
 
 ## Server SDK
 
-The server's code is private; its interface is not. [`packages/sdk`](packages/sdk/README.md) (`yeet-sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 24 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`, one method per tool) that validates every call before it is sent and every answer when it returns.
+The server's code is in the [yeet-server](https://github.com/chaintail/yeet-server) repository; its interface is also described here. [`packages/sdk`](packages/sdk/README.md) (`yeet-sdk`) is the typed description of that interface, generated from the tool contract: a Zod schema and a TypeScript type for the arguments, the result and the card-only `_meta` of all 24 tools, the 17 failure codes as a typed error model, and a small MCP client (`createYeetClient`, one method per tool) that validates every call before it is sent and every answer when it returns.
 
 - For coding agents on `https://mcp.yeet.win`: `createYeetAgentClient`, generated from `contracts/yeet-agent-tools.json`, with the sign-in, quote, prepare, sign and submit steps as distinct types: `submitSignature` takes only what `signRequest` made, and `signRequest` refuses a message addressed to another account than the signer's. [Quickstart](packages/sdk/README.md#quickstart-an-agent-on-mcpyeetwin); [`examples/agent-mcp`](examples/agent-mcp/README.md) on the SDK is [100 lines](packages/sdk/examples/agent-mcp.ts) instead of 277.
 - All 60 card fixtures validate against it, and it agrees with `contracts/validate.mjs` on each of them: `npm test -w yeet-sdk` (121 tests).
@@ -482,6 +482,13 @@ The server draws; the card lands on the slice the server names. The draw table i
 
 **Coins.** `packages/router/src/catalog.json` (at most 25 entries, enforced by `CatalogSchema` in `catalog.ts`). Tradable on Solana: USDC, SOL, and the memecoins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`; `npm run verify` checks they still match.
 
+## Repositories
+
+- This repository: the cards, the tool contract, the router, the ledger, the fair wheel and the examples.
+- [`https://github.com/chaintail/yeet-server`](https://github.com/chaintail/yeet-server): the server behind chatgpt.yeet.win and mcp.yeet.win.
+- [`https://github.com/chaintail/yeet-sdk`](https://github.com/chaintail/yeet-sdk): the SDK package with its history.
+- [`https://github.com/chaintail/folio-tx-guard`](https://github.com/chaintail/folio-tx-guard): the pre-signing checks.
+
 ## Repo layout
 
 ```text
@@ -528,7 +535,7 @@ yeet-win/
 
 </details>
 
-Not in this repository: the hosted servers at `chatgpt.yeet.win` and `mcp.yeet.win` (accounts, limits, XP, the fee payer, the gas wallet); the private build that takes the router, the tool contract and the cards from this repo and reports a commit id for them at `/version`; Folio Auth; and the guidance layer that steers ChatGPT's replies, which is Folio's.
+Not in this repository: the hosted servers at `chatgpt.yeet.win` and `mcp.yeet.win` (accounts, limits, XP, the fee payer, the gas wallet), whose code is in the [yeet-server](https://github.com/chaintail/yeet-server) repository; the build that takes the router, the tool contract and the cards from this repo and reports a commit id for them at `/version`; Folio Auth; and the guidance layer that steers ChatGPT's replies, which is Folio's.
 
 ## Tracks
 

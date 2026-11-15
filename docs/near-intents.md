@@ -71,7 +71,7 @@ The trades above deposit on the origin chain and withdraw to the destination cha
 - a sell with the USDC in the person's balance 4 s after the signature;
 - a withdrawal to Solana in 72 s.
 
-The person's key was an ed25519 key (`raw_ed25519` intents); the counterparty was YEET's own solver account, which got the coins from 1Click with `recipientType: INTENTS`, no partner key. Receipts and NEAR transactions: [receipts/intents-jit-buy-20261114.json](receipts/intents-jit-buy-20261114.json), [receipts/intents-live](receipts/intents-live). The code for this route is in the hosted server's private repo; the production cards use the chain-to-chain route described above.
+The person's key was an ed25519 key (`raw_ed25519` intents); the counterparty was YEET's own solver account, which got the coins from 1Click with `recipientType: INTENTS`, no partner key. Receipts and NEAR transactions: [receipts/intents-jit-buy-20261114.json](receipts/intents-jit-buy-20261114.json), [receipts/intents-live](receipts/intents-live). The code for this route is in the [yeet-server](https://github.com/chaintail/yeet-server) repository; the production cards use the chain-to-chain route described above.
 
 ## The ledger route (measured, 14 Nov 2026)
 
