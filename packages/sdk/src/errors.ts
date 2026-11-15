@@ -85,6 +85,8 @@ export class YeetAuthError extends YeetError {
     readonly resourceMetadataUrl: string | null,
     /** The OAuth error in the body (`invalid_token`, `insufficient_scope`), when there is one. */
     readonly oauthError: string | null,
+    /** `error.data` of a JSON-RPC error in the body, e.g. `{error: "WRONG_ROUTE", correct_url}` from the agent endpoint. */
+    readonly rpcData?: unknown,
   ) {
     super(`YEET server answered HTTP ${status}${oauthError ? ` (${oauthError})` : ""}: sign in through the server's OAuth flow and pass the access token`);
   }
