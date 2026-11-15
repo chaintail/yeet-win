@@ -47,7 +47,7 @@
 
 ## What it is
 
-YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is an MCP server that ChatGPT talks to, plus the cards it shows in the chat, and every trade is executed through NEAR Intents.
+YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is a plugin for ChatGPT, with the cards it shows in the chat, and every trade is executed through NEAR Intents.
 
 You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. You can't win if you don't YEET.
 
@@ -56,7 +56,7 @@ You connect once (sign in with Google, then a code sent to your email) and every
 - **NEAR Intents does the swap**, chain to chain, through the 1Click API.
 - **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([docs/safety.md](docs/safety.md)).
 - **A game around the trades.** XP, streaks, a daily wheel with a draw anyone can check, a lucky wheel, stamps and leaderboards ([below](#xp-streaks-wheels-leaderboards)).
-- **Agents too.** A second MCP server at `https://mcp.yeet.win` serves coding agents on the same account ([For AI agents](#for-ai-agents)).
+- **Agents too.** Coding agents connect over MCP at `https://mcp.yeet.win`, on the same account ([For AI agents](#for-ai-agents)).
 
 **Limited beta.** YEET is capped at 140 accounts for the first beta period. When it is full, new people join a waitlist and hear when a spot opens. Every account accepts the [terms](https://yeet.win/terms/) (version 2026-11-15) before it trades. Access from sanctioned countries is blocked. The code is not audited. New accounts trade within 25 USDC per trade, 100 USDC a day and at least 3 USDC per coin ([Limits](#limits)).
 
@@ -306,7 +306,7 @@ npm install
 | agents page | `apps/landing/agents/index.html` is the render of `apps/landing/agents.md` (`node scripts/agents-page.mjs --check`) |
 | fair wheel command | `node packages/fair/verify.mjs packages/fair/examples/spin.json` ends with `MATCH` ([docs/FAIR-WHEEL.md](docs/FAIR-WHEEL.md)) |
 | agent contract | `contracts/yeet-agent-tools.json` has the 10 agent tools, and `agent_quote` and `agent_prepare_trade` take `account` (`owner` or `agent`, optional) |
-| contract counts | `contracts/yeet-tools.json` has 24 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 meme coins |
+| contract counts | `contracts/yeet-tools.json` has 24 tools, 11 cards and 17 failure codes, `packages/widget/fixtures` has 57 card fixtures, and the catalogue lists 9 memecoins |
 | licences | `packages/sdk/package.json` is `yeet-sdk` with `"license": "MIT"` and `packages/sdk/LICENSE` is the MIT text; the root `LICENSE` is all rights reserved |
 | licences, fair and agent-access | `packages/fair` and `examples/agent-access` are under the repo licence |
 | licences, ledger and tx-guard | `packages/ledger/package.json` is `yeet-ledger` (CLI `yeet-ledger`) under the repo licence; `packages/tx-guard` is `folio-tx-guard` under its own all-rights-reserved `LICENSE` |
@@ -460,26 +460,26 @@ Served by [chatgpt.yeet.win/version](https://chatgpt.yeet.win/version) (`limits.
 - Slippage defaults to 1% (100 bps, `DEFAULT_SLIPPAGE_BPS` in `plan.ts`); a quote expires, and the card then offers **Refresh quote** ([fixture](packages/widget/fixtures/receipt-requote.json)).
 - A basket is several independent swaps, so it can partly fill. The receipt says which coins arrived, which were refunded, and where each coin's funds are ([examples/receipt](examples/receipt/README.md)).
 - Without a 1Click partner key (`ONECLICK_JWT`) the [1Click docs](https://docs.near-intents.org/integration/distribution-channels/1click-api/quickstart) state an extra 0.25% fee, which the CLI flags.
-- **Meme coins can go to zero.** The limits bound how much a single trade or a single day can spend; they do not bound price risk.
+- **Memecoins can go to zero.** The limits bound how much a single trade or a single day can spend; they do not bound price risk.
 
 ## XP, streaks, wheels, leaderboards
 
 <table align="center">
   <tr>
-    <td align="center" valign="top"><img src="docs/readme/card-daily-wheel.png" alt="The daily wheel: every slice is a meme coin, with the streak days under it" width="300"><br><sub><b>Daily wheel</b>: XP, streak, stamps</sub></td>
+    <td align="center" valign="top"><img src="docs/readme/card-daily-wheel.png" alt="The daily wheel: every slice is a memecoin, with the streak days under it" width="300"><br><sub><b>Daily wheel</b>: XP, streak, stamps</sub></td>
     <td align="center" valign="top"><img src="docs/readme/card-leaderboard.png" alt="The leaderboard by XP, with your own row" width="300"><br><sub><b>Leaderboard</b></sub></td>
   </tr>
 </table>
 
 - **XP** for every trade and every spin. XP sets your tier, and the tier sets how much you can YEET.
 - **Streaks.** Consecutive days build a streak. Day 3 and day 7 are milestones, and they repeat; each gives an extra spin.
-- **Daily wheel.** Every slice is a meme coin. A spin pays XP and adds a stamp of that coin; stamps fill cards of 7.
+- **Daily wheel.** Every slice is a memecoin. A spin pays XP and adds a stamp of that coin; stamps fill cards of 7.
 - **Lucky wheel.** Today's 5 lucky coins, picked at random. YEET 5 USDC into the coin it lands on for a bonus spin and a stamp.
 - **Leaderboards** rank players by XP, by USDC won and lost on SKEETs, by best percent win, and by coin.
 
 The server draws; the card lands on the slice the server names. The draw table is `x-yeet-spin` in `contracts/yeet-tools.json` ([contracts/README.md](contracts/README.md)); the cards and how they read each field are in `packages/widget/src` and [docs/WHEEL-CARD.md](docs/WHEEL-CARD.md).
 
-**Coins.** `packages/router/src/catalog.json` (at most 25 entries, enforced by `CatalogSchema` in `catalog.ts`). Tradable on Solana: USDC, SOL, and the meme coins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`; `npm run verify` checks they still match.
+**Coins.** `packages/router/src/catalog.json` (at most 25 entries, enforced by `CatalogSchema` in `catalog.ts`). Tradable on Solana: USDC, SOL, and the memecoins WIF, BOME, TRUMP, PENGU, MELANIA, SPX, TURBO, LOUD, NEARKAT. Asset ids and decimals are copied verbatim from 1Click `/tokens`; `npm run verify` checks they still match.
 
 ## Repo layout
 
@@ -535,8 +535,8 @@ Built at the NEAR Hackathon, for two tracks. [docs/judging.md](docs/judging.md) 
 
 | Track | What answers it |
 |---|---|
-| **Agent Economy** | A second MCP server at `mcp.yeet.win` for coding agents, on the same account as ChatGPT. Two ways to hold signing power: the person approves the agent once and it signs with the person's own wallet, or the agent uses its own key and a budget the person funds. Per-trade and per-day caps for agent buys. Each server refuses the other's clients (`WRONG_ROUTE`), and agents are refused (`TERMS_REQUIRED`) until the person accepts the terms. Docs at [yeet.win/agents](https://yeet.win/agents/). In ChatGPT the model cannot trade at all |
-| **Memecoins With Mechanics** | YEET issues no coin. The mechanics sit around existing meme coins: a daily wheel where every slice is a coin, with a draw anyone can check; streaks; stamps; XP tiers that set how much a person can YEET; a lucky wheel that leads into a trade; leaderboards. Nine Solana meme coins bought and sold through NEAR Intents |
+| **Agent Economy** | Coding agents connect over MCP at `mcp.yeet.win`, on the same account as ChatGPT. Two ways to hold signing power: the person approves the agent once and it signs with the person's own wallet, or the agent uses its own key and a budget the person funds. Per-trade and per-day caps for agent buys. Each server refuses the other's clients (`WRONG_ROUTE`), and agents are refused (`TERMS_REQUIRED`) until the person accepts the terms. Docs at [yeet.win/agents](https://yeet.win/agents/). In ChatGPT the model cannot trade at all |
+| **Memecoins With Mechanics** | YEET issues no coin. The mechanics sit around existing memecoins: a daily wheel where every slice is a coin, with a draw anyone can check; streaks; stamps; XP tiers that set how much a person can YEET; a lucky wheel that leads into a trade; leaderboards. Nine Solana memecoins bought and sold through NEAR Intents |
 
 ## Built by
 
