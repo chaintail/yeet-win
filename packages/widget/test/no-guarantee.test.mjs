@@ -18,10 +18,15 @@ for (const [view, name] of [['overview', 'overview'], ['home', 'home'], ['wheel'
   });
 }
 
-test('a basket carries no footnote about winning: it is about the numbers of one trade', async () => {
-  const card = await mount('basket', {initial: fixture('basket').result});
-  try {
-    await flush();
-    assert.equal(card.$$('[data-role=no-guarantee]').length, 0);
-  } finally { await card.close(); }
+test('a basket carries the footnote too, last on the card, at rest and in Preview', async () => {
+  for (const step of [null, 'preview']) {
+    const card = await mount('basket', {step, initial: fixture('basket').result});
+    try {
+      await flush();
+      const lines = card.$$('[data-role=no-guarantee]');
+      assert.equal(lines.length, 1, String(step));
+      assert.equal(lines[0].textContent, LINE);
+      assert.equal(card.$('.yc.basket').lastElementChild, lines[0], 'at the bottom');
+    } finally { await card.close(); }
+  }
 });

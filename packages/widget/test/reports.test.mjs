@@ -41,7 +41,7 @@ for (const bridge of ['apps', 'openai']) {
   });
 
   test(`${bridge}: a trade refused for cost is told with the reason and that nothing left the wallet; the card keeps its own message`, async () => {
-    const card = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => refusal('COST_TOO_HIGH')}});
+    const card = await mount('basket', {step: 'preview', bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => refusal('COST_TOO_HIGH')}});
     try {
       await card.hold(trade(card));
       assert.ok(card.$('.yc.problem'), 'the card shows the refusal'); assert.match(card.text(), /Fees too high right now/);
@@ -53,7 +53,7 @@ for (const bridge of ['apps', 'openai']) {
 
   test(`${bridge}: a finished trade is told once, with what landed and the XP`, async () => {
     const seq = ['receipt-settling', 'receipt-success'];
-    const card = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => fixture('receipt-submitted').result, trade_status: () => fixture(seq.shift() ?? 'receipt-success').result}});
+    const card = await mount('basket', {step: 'preview', bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => fixture('receipt-submitted').result, trade_status: () => fixture(seq.shift() ?? 'receipt-success').result}});
     try {
       await card.hold(trade(card));
       assert.deepEqual(card.reports().said, [], 'nothing while it is on its way');
@@ -76,12 +76,12 @@ test('every refusal has its own sentence and says what was protected; the server
     ['TEMPORARILY_UNAVAILABLE', null, /The trade did not go out \(Try again in a minute\)\. Nothing left their wallet\./],
   ];
   for (const [code, message, want] of cases) {
-    const card = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => refusal(code, message)}});
+    const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => refusal(code, message)}});
     try { await card.hold(trade(card)); const {said} = card.reports(); assert.equal(said.length, 1, code); assert.match(said[0], want, code); } finally { await card.close(); }
   }
   // The price moved at the hold: the answer carries a fresh quote, the card shows it and the model is told.
   const moved = fixture('receipt-requote').result;
-  const card = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => moved}});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => moved}});
   try { await card.hold(trade(card)); assert.match(card.reports().said[0], /the price moved past their minimum/); assert.ok(card.$('.yc.basket'), 'the fresh quote, in the same card'); } finally { await card.close(); }
 });
 
@@ -97,10 +97,10 @@ test('a trade this card only looked up when it was already final is not reported
 
 test('not enough USDC: the YEET button is shut and the reason stands beside it; nothing can be held', async () => {
   const r = withExpiry(fixture('basket').result, VALID_MS); r.structuredContent.warnings = ['BALANCE_LOW'];
-  const card = await mount('basket', {bridge: 'openai', initial: r, tools: {execute_trade: () => fixture('receipt-submitted').result}});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: r, tools: {execute_trade: () => fixture('receipt-submitted').result}});
   try {
     assert.equal(trade(card).disabled, true);
-    assert.equal(card.$('[data-role=short]').textContent, 'Not enough USDC for this basket. Add funds or pick a smaller amount.');
+    assert.equal(card.$('[data-role=short]').textContent, 'Not enough USDC for this basket. Deposit USDC or pick a smaller amount.');
     assert.equal(card.$('[data-role=short]').previousElementSibling, trade(card), 'right under the button');
     assert.equal(card.$('[data-role=hold-hint]'), null); assert.equal(card.$('[data-role=refresh]'), null, 'not an expired quote');
     assert.doesNotMatch(card.$('.chips')?.textContent ?? '', /Not enough funds/);

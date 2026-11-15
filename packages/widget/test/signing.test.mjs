@@ -269,7 +269,7 @@ test('card: signs in inline, signs each coin, shows one row per coin and "n of N
   const wallet = fakeWallet({session: false});
   const legs3 = ['WIF', 'BOME', 'PENGU'];
   let statusN = 0;
-  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: start, tools: {
     execute_trade: () => ({structuredContent: executeAnswer(legs3, legs3.map((_, i) => solRequest(i, i + 1, Date.now() + 60_000)))}),
     submit_trade_signature: (a) => ({structuredContent: submitAnswer('signing', legs3.map((s, i) => [s, i <= a.leg ? 'sent' : 'awaiting_signature']))}),
     trade_status: () => {
@@ -320,7 +320,7 @@ test('card: a coin waiting for its signature, one sending, one swapping, read as
 
 test('card: when nothing was sent, each coin says so and its funds are still in the wallet', async () => {
   const start = basketWithSigner();
-  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: start, tools: {
     execute_trade: () => ({structuredContent: executeAnswer(['WIF', 'BOME'], [solRequest(0, 1, Date.now() + 60_000), solRequest(1, 2, Date.now() + 60_000)])}),
     submit_trade_signature: (a) => ({structuredContent: submitAnswer('signing', [['WIF', 'not_sent'], ['BOME', a.leg ? 'not_sent' : 'awaiting_signature']])}),
   }});
@@ -337,14 +337,14 @@ test('card: when nothing was sent, each coin says so and its funds are still in 
 });
 
 test('card: a buy basket says the tier and what is left today; a sell never does', async () => {
-  const card = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket').result, 110_000)});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(fixture('basket').result, 110_000)});
   try { assert.equal(card.$('.caps').textContent, 'Noob · $75.00 left today'); } finally { await card.close(); }
-  const sell = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket-skeet').result, 110_000)});
+  const sell = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(fixture('basket-skeet').result, 110_000)});
   try { assert.equal(sell.$('.caps'), null); } finally { await sell.close(); }
 });
 
 test('card: LIMIT_EXCEEDED shows the server sentence with the tier and the numbers', async () => {
-  const card = await mount('basket', {bridge: 'apps', initial: fixture('error-LIMIT_EXCEEDED').result});
+  const card = await mount('basket', {step: 'preview', bridge: 'apps', initial: fixture('error-LIMIT_EXCEEDED').result});
   try {
     assert.equal(card.$('.msg').textContent, JSON.parse(fixture('error-LIMIT_EXCEEDED').result.content[0].text).message);
     assert.match(card.text(), /Over your limit/);
@@ -355,10 +355,10 @@ test('card: a sale that is too small shows the server sentence, never the buy wo
   const sell = 'That much WIF is too small to sell right now: a sale has to bring in at least 0.5 USDC per coin. Sell 100% of it, or add to the position first.';
   const refused = (message) => ({isError: true, content: [{type: 'text', text: JSON.stringify({error: 'AMOUNT_TOO_SMALL', message, retryable: false})}], _meta: {'yeet/failure': {error: 'AMOUNT_TOO_SMALL', message}}});
   for (const bridge of ['apps', 'openai']) {
-    const card = await mount('basket', {bridge, initial: refused(sell)});
+    const card = await mount('basket', {step: 'preview', bridge, initial: refused(sell)});
     try { assert.equal(card.$('.msg').textContent, sell, bridge); assert.doesNotMatch(card.text(), /3 USDC|more parts/); } finally { await card.close(); }
   }
-  const buy = await mount('basket', {bridge: 'apps', initial: fixture('error-AMOUNT_TOO_SMALL').result});
+  const buy = await mount('basket', {step: 'preview', bridge: 'apps', initial: fixture('error-AMOUNT_TOO_SMALL').result});
   try { assert.equal(buy.$('.msg').textContent, contract['x-yeet-errors'].AMOUNT_TOO_SMALL.message); } finally { await buy.close(); }
 });
 
@@ -556,7 +556,7 @@ test('card: a 5-coin basket in one transaction shows every row "Signing…" at o
   const wallet = fakeWallet();
   const rpc = wallet.rpc.bind(wallet);
   wallet.rpc = async (id, body) => { await gate; return rpc(id, body); };
-  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: start, tools: {
     execute_trade: () => ({structuredContent: executeAnswer(FIVE, [solBasket(ALL, 1, Date.now() + 60_000)])}),
     submit_trade_signature: () => ({structuredContent: submitAnswer('signing', FIVE.map((s) => [s, 'sent']))}),
     trade_status: () => ({structuredContent: statusAnswer('partial', [['WIF', 'SUCCESS'], ['MELANIA', 'SUCCESS'], ['TRUMP', 'REFUNDED'], ['SPX', 'SUCCESS'], ['NEARKAT', 'REFUNDED']])}),
@@ -798,7 +798,7 @@ test('card: a Base basket in one transaction shows every row "Signing…" throug
   const wallet = fakeWallet();
   const rpc = wallet.rpc.bind(wallet);
   wallet.rpc = async (id, body) => { await gate; return rpc(id, body); };
-  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: start, tools: {
     execute_trade: () => ({structuredContent: executeAnswer(THREE_B, [baseBasket([0, 1, 2], 1, Date.now() + 120_000)])}),
     submit_trade_signature: () => ({structuredContent: submitAnswer('signing', THREE_B.map((s) => [s, 'signing']))}),
     trade_status: () => ({structuredContent: statusAnswer('partial', [['WIF', 'SUCCESS'], ['BOME', 'SUCCESS'], ['PENGU', 'REFUNDED']])}),
@@ -824,7 +824,7 @@ test('card: a Base basket in one transaction shows every row "Signing…" throug
 test('card: the wallet refuses 7702, the card answers `unsupported` and signs each coin; rows read "Network fee on its way"', async () => {
   const start = basketWithSigner();
   const wallet = fakeWallet({refuse7702: Object.assign(Error('Unsupported method'), {code: 'unsupported_method'})});
-  const card = await mount('basket', {bridge: 'openai', initial: start, tools: {
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: start, tools: {
     execute_trade: () => ({structuredContent: executeAnswer(THREE_B, [baseBasket([0, 1, 2], 1, Date.now() + 120_000)])}),
     submit_trade_signature: (a) => ({structuredContent: a.signed === 'unsupported'
       ? submitAnswer('signing', THREE_B.map((s) => [s, 'awaiting_signature']), {sign_requests: [0, 1, 2].map((l) => evmRequest(l, l + 2, Date.now() + 300_000))})
@@ -946,5 +946,5 @@ test('near_intent: an answer that is not a 64-byte signature is never submitted'
 test('card copy: no stress on tapping, the risk line stays', () => {
   const src = readFileSync(new URL('../src/yeet-card.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/trade-signing.js', import.meta.url), 'utf8');
   assert.ok(!/only your tap|tap to trade|you must tap|have to tap|tap (the|a) button/i.test(src));
-  assert.match(src, /Meme coins can go to zero\./);
+  assert.match(src, /Memecoins can go to zero\./);
 });

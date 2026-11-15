@@ -12,7 +12,7 @@ const down = (card, el, at = {}) => { const e = new card.win.Event('pointerdown'
 const send = (card, el, type, at = {}) => { const e = new card.win.Event(type, {bubbles: true}); Object.assign(e, at); el.dispatchEvent(e); };
 const key = (card, el, type, k, extra = {}) => { const e = new card.win.Event(type, {bubbles: true, cancelable: true}); Object.assign(e, {key: k, ...extra}); el.dispatchEvent(e); return e; };
 const click = (card, el, detail) => { const e = new card.win.Event('click', {bubbles: true, cancelable: true}); Object.defineProperty(e, 'detail', {value: detail}); el.dispatchEvent(e); };
-const basket = (bridge = 'apps', name = 'basket') => mount('basket', {bridge, initial: withExpiry(fixture(name).result, VALID_MS), tools: {execute_trade: pending}});
+const basket = (bridge = 'apps', name = 'basket') => mount('basket', {step: 'preview', bridge, initial: withExpiry(fixture(name).result, VALID_MS), tools: {execute_trade: pending}});
 const traded = (card) => card.calls.filter((c) => c.name === 'execute_trade').length;
 
 for (const bridge of ['apps', 'openai']) {
@@ -102,7 +102,7 @@ test('SKEET is press and hold too; a button that cannot trade has no hold hint',
     assert.equal(trade(card).getAttribute('aria-label'), 'Press and hold to SKEET');
     await card.hold(trade(card)); assert.equal(traded(card), 1);
   } finally { await card.close(); }
-  const stale = await mount('basket', {initial: withExpiry(fixture('basket').result, -5000)});
+  const stale = await mount('basket', {step: 'preview', initial: withExpiry(fixture('basket').result, -5000)});
   try { assert.equal(trade(stale).disabled, true); assert.equal(stale.$('[data-role=hold-hint]'), null); down(stale, trade(stale)); assert.ok(!trade(stale).classList.contains('holding')); } finally { await stale.close(); }
 });
 

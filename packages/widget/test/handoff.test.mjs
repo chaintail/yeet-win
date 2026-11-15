@@ -1,7 +1,7 @@
 // The hand-off to the YEET page for an account with no emailed code (it connected with Google or Apple): the machine
 // (src/trade-signing.js) on a virtual clock, then the trade card against a fake host. The page itself is the
 // connector's (the private connector repo, with its own tests); here the card only opens it and follows trade_status.
-//   open                      one tap on the YEET button (it carries a lock and says where the trade finishes),
+//   open                      one tap on the YEET button (it says where the trade finishes),
 //                             execute_trade, the page opens; the press and hold is on the page
 //   polling                   trade_status every 3 s while the trade is `signing`
 //   approved                  the status leaves `signing`: progress, then the result, by itself
@@ -148,15 +148,15 @@ const executes = (card) => card.calls.filter((c) => c.name === 'execute_trade').
 const back = async (card) => { card.doc.dispatchEvent(new card.win.Event('visibilitychange')); await flush(12); };
 const WORDS = /\bsign(?!-in| in\b)\w*|signature/i;   // sign, signing, signed, signature: never in front of the person
 
-test('card, a Google account (no emailed code): the YEET button carries a lock and is a tap; one tap opens the page, the card follows and finishes by itself', async () => {
+test('card, a Google account (no emailed code): the YEET button is a tap, with no lock (owner ruling); one tap opens the page, the card follows and finishes by itself', async () => {
   const state = {now: 'signing'};
   const signer = lockedSigner();
-  const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(), tools: tools(state), signer});
   try {
-    // Decided before the person touches it: the same YEET button with its bolt, plus a lock, and one line under it.
+    // Decided before the person touches it: the same YEET button with its bolt, no lock, and one line under it.
     const b = card.$('button[data-role=trade]');
     assert.equal(b.dataset.mode, 'page'); assert.equal(b.textContent, 'YEET');
-    assert.deepEqual([...b.querySelectorAll('svg use')].map((u) => u.getAttribute('href')), ['#i-bolt', '#i-lock']);
+    assert.deepEqual([...b.querySelectorAll('svg use')].map((u) => u.getAttribute('href')), ['#i-bolt']);
     assert.ok(!b.classList.contains('hold'), 'not a press and hold'); assert.equal(b.querySelector('.hold-fill'), null);
     assert.equal(b.getAttribute('aria-label'), 'YEET. Opens the YEET page.');
     assert.equal(card.$('[data-role=page-hint]').textContent, 'Opens the YEET page.');
@@ -199,7 +199,7 @@ test('card, a Google account (no emailed code): the YEET button carries a lock a
 
 test('card, later trades on that device: the same tap, the page at once', async () => {
   const state = {now: 'signing'};
-  const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
   try {
     card.win.localStorage.setItem('yeet.page-device.did:privy:gina', '1');
     // A press and hold does nothing on this button (the tap is its action), a tap opens the page.
@@ -214,7 +214,7 @@ test('card, later trades on that device: the same tap, the page at once', async 
 
 test('card, closed without approving: back in the chat the card offers the page again or a cancel; cancel says nothing was sent', async () => {
   const state = {now: 'signing'};
-  const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
   try {
     await card.click(card.$('button[data-role=trade]')); await flush(12);
     await back(card);
@@ -241,7 +241,7 @@ test('card, closed without approving: back in the chat the card offers the page 
 
 test('card, mismatch on the page: nobody approved, the server closes the trade, the card says nothing was sent', async () => {
   const state = {now: 'signing'};
-  const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(), tools: tools(state), signer: lockedSigner()});
   try {
     await card.click(card.$('button[data-role=trade]')); await flush(12);
     await back(card);
@@ -257,16 +257,16 @@ test('card, mismatch on the page: nobody approved, the server closes the trade, 
 });
 
 test('card: an Apple account gets the same tap; an account the server could not describe keeps the hold and the email step, with a way to the page', async () => {
-  const apple = await mount('basket', {bridge: 'openai', initial: basket({...GOOGLE, google: false, apple: true}), tools: tools({now: 'signing'}), signer: lockedSigner()});
+  const apple = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket({...GOOGLE, google: false, apple: true}), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     assert.equal(apple.$('button[data-role=trade]').dataset.mode, 'page');
     assert.equal(apple.$('[data-role=page-hint]').textContent, 'Opens the YEET page.');
   } finally { await apple.close(); }
-  const other = await mount('basket', {bridge: 'openai', initial: basket({...GOOGLE, google: false}), tools: tools({now: 'signing'}), signer: lockedSigner()});
+  const other = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket({...GOOGLE, google: false}), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     assert.equal(other.$('button[data-role=trade]').dataset.mode, 'page', 'no email and no provider named: still the page');
   } finally { await other.close(); }
-  const unknown = await mount('basket', {bridge: 'openai', initial: basket(null), tools: tools({now: 'signing'}), signer: lockedSigner()});
+  const unknown = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(null), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     assert.equal(unknown.$('button[data-role=trade]').dataset.mode, 'hold', 'the card cannot know: press and hold, as before');
     await unknown.hold(unknown.$('button[data-role=trade]'));
@@ -279,7 +279,7 @@ test('card: an Apple account gets the same tap; an account the server could not 
 
 test('card: an account with an email login keeps the press and hold and the emailed code, worded as trusting this device; no page, no lock', async () => {
   const email = {user: 'did:privy:owner', email: 'player@yeet.example', masked: 'p•••@y•••.example', google: true, apple: false, wallets: []};
-  const card = await mount('basket', {bridge: 'openai', initial: basket(email), tools: tools({now: 'signing'}), signer: lockedSigner()});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(email), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     card.win.localStorage.setItem('yeet.page-device.did:privy:owner', '1');
     const b = card.$('button[data-role=trade]');
@@ -307,7 +307,7 @@ test('card, the email was confirmed on the page while the card follows the trade
   const state = {now: 'signing', account: null};
   const base = tools(state);
   const server = {...base, trade_status: () => ({...base.trade_status(), ...(state.account ? {_meta: {'yeet/account': state.account}} : {})})};
-  const card = await mount('basket', {bridge: 'openai', initial: basket(), tools: server, signer: lockedSigner()});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(), tools: server, signer: lockedSigner()});
   try {
     await card.click(card.$('button[data-role=trade]')); await flush(12);
     // The status answers repeat "no email" while the person is on the page: nothing is said.
@@ -338,7 +338,7 @@ test('card, the email was confirmed on the page while the card follows the trade
 });
 
 test('card, a later basket on a device that finished a trade on the page: the account now has an email, the model is told once and the card emails the code', async () => {
-  const card = await mount('basket', {bridge: 'openai', initial: basket(null), tools: tools({now: 'signing'}), signer: lockedSigner()});
+  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(null), tools: tools({now: 'signing'}), signer: lockedSigner()});
   try {
     card.win.localStorage.setItem('yeet.page-device.did:privy:gina', '1');
     await card.deliver(basket(GINA_LINKED));
@@ -358,7 +358,7 @@ test('card, a later basket on a device that finished a trade on the page: the ac
 
 test('card: nothing is said when no email was confirmed on the page (still none, always had one, another account, an email account with a stray mark)', async () => {
   const quiet = async (first, mark, then) => {
-    const card = await mount('basket', {bridge: 'openai', initial: basket(first), tools: tools({now: 'signing'}), signer: lockedSigner()});
+    const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: basket(first), tools: tools({now: 'signing'}), signer: lockedSigner()});
     try {
       if (mark) card.win.localStorage.setItem(`yeet.page-device.${mark}`, '1');
       await card.deliver(basket(then));

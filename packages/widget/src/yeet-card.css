@@ -158,8 +158,22 @@ html[data-theme=light]{background:#fff}
 .stp button:active{transform:scale(.86)}
 .stp button svg{width:14px;height:14px}
 .stp .v{width:26px;text-align:center;font:800 16px var(--mono)}
-.bsk-foot{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 12px;font:600 13px var(--mono);color:var(--yc-mute)}
-.bsk-foot b{color:var(--yc-fg);font-size:15px}
+/* The basket at rest: the amount, large and labelled, then the coins with their share; Preview holds the detail. */
+.spend{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:2px 2px 16px}
+.spend .lbl,.rows-h{font:600 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--yc-mute)}
+.spend b{font-weight:800;font-stretch:75%;font-size:56px;line-height:.9;letter-spacing:-.01em}
+.rows-h{display:flex;justify-content:space-between;margin:0 4px 8px}
+.rows.big{gap:10px;margin-bottom:16px}
+.rows.big .row{grid-template-columns:56px minmax(0,1fr) auto;gap:14px;padding:12px 16px 12px 12px;border-radius:20px}
+.rows.big .row .cv{width:56px;height:56px}
+.rows.big .row .tk{font-size:25px}
+.row .sub .cn{color:var(--yc-mute);font:600 13px var(--disp);overflow:hidden;text-overflow:ellipsis}
+.row .shr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;white-space:nowrap}
+.row .shr .pc,.row .shr .amt{font-weight:800;font-stretch:75%;font-size:30px;line-height:1}
+.row .shr .usd{font:600 13px var(--mono);color:var(--yc-mute)}
+.rows:not(.big){margin-bottom:12px}
+.yc.basket>.btn.cta{margin-top:2px}
+.yc.basket .fine.risk{margin-top:14px}
 .route{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:6px;padding:14px 12px;border-radius:18px;background:var(--yc-raise);margin-bottom:12px;box-shadow:inset 0 0 0 1px var(--yc-line)}
 .node{display:grid;justify-items:center;gap:6px;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--yc-mute);text-align:center}
 .node i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
@@ -387,8 +401,6 @@ h1{margin:0}
 .hold-hint{margin:8px 0 0;text-align:center;font:600 12.5px var(--mono);color:var(--yc-mute)}
 .hold-hint.nudge{color:var(--yc-accent);animation:holdnudge .45s var(--spring,ease-out)}
 .hold-hint.warn{color:var(--rose)}
-/* The trade button when the trade finishes on the YEET page: a tap, with a small lock after the mark. */
-.btn .ic.lock,.btn.cta.yeet .ic.lock,.btn.cta.skeet .ic.lock{width:.5em;height:.58em;margin-left:-.1em;opacity:.85;animation:none}
 @keyframes holdnudge{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
 .signin-label{display:block;margin:10px 0 4px;font-size:12.5px;font-weight:600;color:var(--yc-mute)}.ov-lead{margin:6px 0 10px;font-size:14.5px;line-height:1.4}
 /*#if referral*/.ref-row{display:flex;gap:8px;margin:10px 0 4px}.ref-row input{flex:1;min-width:0;height:40px;padding:0 12px;border:0;border-radius:12px;background:var(--yc-bg);color:var(--yc-fg);font:700 16px var(--mono);letter-spacing:.12em;text-transform:uppercase;box-sizing:border-box}.ref-row input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--yc-accent)}.ref-row .btn{flex:0 0 auto}/*#end*/

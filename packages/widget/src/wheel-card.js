@@ -457,7 +457,7 @@ function createWheelCard(deps,cb){
   const b=button('yeet md wide run cta',d.offer.label,null,'i-bolt');b.dataset.role='lucky-yeet';b.disabled=!cb.canCall();
   // The lucky YEET is press and hold, like every button that leads to a trade (cb.holdable: yeet-card.js).
   if(typeof cb.holdable==='function')cb.holdable(b,()=>cb.yeet(d.offer,b),'YEET');else b.onclick=()=>cb.yeet(d.offer,b);
-  offer.replaceChildren(el('p','wx-offer-l',d.offer.line),b,...(b.hint?[b.hint]:[]),el('p','fine','Meme coins can go to zero.'));
+  offer.replaceChildren(el('p','wx-offer-l',d.offer.line),b,...(b.hint?[b.hint]:[]),el('p','fine','Memecoins can go to zero.'));
  }
  function paintFoot(){
   if(model.mode==='lucky'){foot.hidden=true;return}

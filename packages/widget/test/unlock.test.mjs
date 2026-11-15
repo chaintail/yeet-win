@@ -74,7 +74,7 @@ for (const bridge of ['apps', 'openai']) {
 
   test(`${bridge}: the trusted-devices step appears only at the first hold, with one button, one code and the YEET page beside it`, async () => {
     const signer = fakeSigner(null);
-    const card = await mount('basket', {bridge, initial: withExpiry(withMeta('basket'), 110_000), signer,
+    const card = await mount('basket', {step: 'preview', bridge, initial: withExpiry(withMeta('basket'), 110_000), signer,
       tools: {execute_trade: () => fixture('error-TEMPORARILY_UNAVAILABLE').result}});
     try {
       assert.equal(card.$('[data-role=signin]'), null, 'nothing asks before the hold');
@@ -107,7 +107,7 @@ for (const bridge of ['apps', 'openai']) {
 
   test(`${bridge}: a code that lands on another account (or on wallets that are not the account’s) never becomes the account: the session is dropped, and the YEET page is one button away`, async () => {
     for (const signer of [fakeSigner(null, {id: 'did:privy:someone-else'}), fakeSigner(null, {id: 'did:privy:owner'}, [{address: '0xdead000000000000000000000000000000000000'}])]) {
-      const card = await mount('basket', {bridge, initial: withExpiry(withMeta('basket'), 110_000), signer, tools: {execute_trade: () => fixture('error-TEMPORARILY_UNAVAILABLE').result}});
+      const card = await mount('basket', {step: 'preview', bridge, initial: withExpiry(withMeta('basket'), 110_000), signer, tools: {execute_trade: () => fixture('error-TEMPORARILY_UNAVAILABLE').result}});
       try {
         await card.hold(card.$('button[data-role=trade]')); await flush();
         await card.click(card.$('[data-role=signin-send]'));
@@ -125,7 +125,7 @@ for (const bridge of ['apps', 'openai']) {
 
 test('the host names the device when it can: this phone, this computer; otherwise This ChatGPT', async () => {
   for (const [type_, words] of [['mobile', 'This phone'], ['desktop', 'This computer'], ['tablet', 'This tablet'], [undefined, 'This ChatGPT']]) {
-    const card = await mount('basket', {bridge: 'openai', initial: withExpiry(withMeta('basket'), 110_000), signer: fakeSigner(null)});
+    const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(withMeta('basket'), 110_000), signer: fakeSigner(null)});
     try {
       if (type_) card.win.openai.userAgent = {device: {type: type_}};
       await card.hold(card.$('button[data-role=trade]')); await flush();

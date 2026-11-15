@@ -22,7 +22,7 @@ export const flush = async (n = 6) => { for (let i = 0; i < n; i++) await new Pr
  * Mounts one view. `tools` maps a tool name to (args) => result (or a promise of one).
  * Returns the window, the outbound log and helpers. Timers are fake: `fire(ms)` runs those due at that delay.
  */
-export async function mount(view, {bridge = 'apps', initial = null, tools = {}, serverTools = true, widgetState = null, signer = null, html: custom = null} = {}) {
+export async function mount(view, {bridge = 'apps', initial = null, tools = {}, serverTools = true, widgetState = null, signer = null, html: custom = null, step = null} = {}) {
   const win = new Window({url: 'https://card.local/', width: 400, height: 720});
   // `html`: a template built another way than dist/ (a card stamped with a build id).
   const html = custom ?? template(view);
@@ -127,8 +127,14 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
       }
       await flush();
     },
+    /** The basket's Preview step, as a person opens it: the quote detail and the YEET button. */
+    async preview() { const b = win.document.querySelector('button[data-role=preview]'); if (b) await card.click(b); return card; },
+    /** The basket's Change step: the amount chips and the coin steppers. */
+    async change() { const b = win.document.querySelector('button[data-role=edit][aria-expanded=false]'); if (b) await card.click(b); return card; },
     async close() { await win.happyDOM.abort(); await win.happyDOM.close(); },
   };
   if (initial && bridge === 'apps') await card.deliver(initial);
+  // `step`: 'preview' or 'change', taken once the first result is on the card.
+  if (step === 'preview') await card.preview(); else if (step === 'change') await card.change();
   return card;
 }

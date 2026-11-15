@@ -13,7 +13,7 @@ const hub = (card) => card.$('.wx-hub');
 
 for (const bridge of ['apps', 'openai']) {
   test(`${bridge}: basket and trade progress are one card: the basket becomes the progress in place, no second card`, async () => {
-    const card = await mount('basket', {bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => fixture('receipt-submitted').result, trade_status: () => fixture('receipt-settling').result}});
+    const card = await mount('basket', {step: 'preview', bridge, initial: withExpiry(fixture('basket').result, VALID_MS), tools: {execute_trade: () => fixture('receipt-submitted').result, trade_status: () => fixture('receipt-settling').result}});
     try {
       assert.equal(card.$$('#root > .yc:not(.outgoing)').length, 1); assert.ok(card.$('.yc.basket'));
       await card.hold(card.$('button[data-role=trade]'));

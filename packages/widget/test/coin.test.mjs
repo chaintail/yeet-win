@@ -23,7 +23,7 @@ for (const bridge of ['apps', 'openai']) {
       assert.ok(chart.classList.contains('dn'), 'red when the coin is down over 24 hours'); assert.equal(chart.dataset.points, '24');
       assert.match(chart.querySelector('path.line').getAttribute('d'), /^M0 [0-9.]+ L/);
       assert.equal(card.$('[data-k=held]'), null, 'nothing held: no holding line');
-      assert.equal(card.$('[data-k=risk]').textContent, 'Meme coins can go to zero.');
+      assert.equal(card.$('[data-k=risk]').textContent, 'Memecoins can go to zero.');
       assert.equal(card.$$('button').length, 1, 'one action');
       const text = card.text(), html = card.$('.yc.coin').outerHTML;
       // What the project says about itself goes to the model, never onto the card.
@@ -103,7 +103,7 @@ test('the chart is drawn only from sound card-only points: none, too few, or a b
   try { assert.doesNotMatch(flat.$('.coin-chart path.line').getAttribute('d'), /NaN|Infinity/); } finally { await flat.close(); }
 });
 
-test('an unknown coin is the plain refusal card; a host that takes no message gets the words to type', async () => {
+test('an unknown coin is the plain refusal card; a host that takes no message shows no button and never says to type', async () => {
   const card = await mount('coin', {bridge: 'apps'});
   try {
     await card.deliver(fixture('coin-error').result);
@@ -115,7 +115,7 @@ test('an unknown coin is the plain refusal card; a host that takes no message ge
   try {
     delete bare.win.openai.sendFollowUpMessage;
     await bare.deliver({...r, structuredContent: {...r.structuredContent, as_of: '2026-11-14T12:29:30Z'}});
-    assert.equal(bare.$('button[data-role=coin-yeet]'), null); assert.match(bare.text(), /Type YEET WIF in the chat for a basket\./);
+    assert.equal(bare.$('button[data-role=coin-yeet]'), null); assert.doesNotMatch(bare.text(), /\bType\b|in the chat/);
   } finally { await bare.close(); }
 });
 

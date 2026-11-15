@@ -43,6 +43,8 @@ let back=null;             // the holdings a basket was opened from, for the Bac
 let shareOpen=false,shareSay=null,lastKind=null,prevKeys=new Map();
 let roster=null;           // {proposal_id,symbols}: every coin of the YEET basket, also those stepped to 0 parts
 let hold=null;             // {title,text}: why the stepped parts can't be quoted yet (a coin under the minimum, or no parts)
+let peek=null;             // the proposal_id whose Preview (the quote detail and the YEET button) is open; null: the basket itself
+let editing=false;         // the basket shows its amount chips and the coin steppers
 let spinBusy=false,spinRecalled=false,luckyData=null,homeStack=null;
 spinWon=(VIEW==='home'||VIEW==='wheel')&&state.spin?state.spin:null;
 let expiryTimer=null,pollTimer=null,polls=0,pollFailures=0,lastKey=null,lastHeight=-1,heightFrame=null;
@@ -253,7 +255,7 @@ function takeConfirm(p,meta){
  if(confirm){const left=confirm.expires-SKEW_MS-now();if(left>0)expiryTimer=window.setTimeout(onExpiry,Math.min(left+50,2147483000))}
 }
 // The offer ran out while the card was open and idle: ask for a fresh one, once per basket and without a word.
-// If none comes, the card says "Ask again for a fresh basket." No countdown leads up to this.
+// If none comes, Preview says "This quote ran out." beside Refresh quote. No countdown leads up to this.
 const freshened=new Set();
 function onExpiry(){
  const p=current?.kind==='basket'?current.data:null;
@@ -274,6 +276,8 @@ function show(data,meta){
   const cur=current?.kind==='basket'?current.data:null;
   if(cur&&cur.proposal_id===data.proposal_id&&data.revision<cur.revision)return;
   if(state.trade_id&&state.proposal_id===data.proposal_id){current={kind:'receipt',data:{trade_id:state.trade_id,direction:data.direction,status:'submitted',legs:[]}};render();poll(0);return}
+  // A new basket opens on its coins; a new revision of the one in Preview (a requote, the price moved) stays there.
+  if(peek!==data.proposal_id)peek=null;if(!cur||cur.proposal_id!==data.proposal_id)editing=false;
   takeConfirm(data,meta);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
   // A new quote, or a new revision of it, starts with an idle trade button.
   if(TRADE.key!==`${data.proposal_id}:${data.revision}`&&!busy){TRADE.phase='idle';TRADE.key=null}
@@ -615,7 +619,7 @@ function onAmountInput(raw){
  const p=current?.data,ui=basketUi;if(current?.kind!=='basket'||p.direction==='skeet'||busy||!ui||!roster)return;
  const n=Number(raw);if(raw===''||!Number.isFinite(n))return;
  const v=Math.min(ui.bounds.max,Math.max(ui.bounds.min,Math.round(n*100)/100));
- touchAmount();amountDraft=trimAmount(v);ui.trade.disabled=true;
+ touchAmount();amountDraft=trimAmount(v);if(ui.trade)ui.trade.disabled=true;if(ui.preview)ui.preview.disabled=true;
  for(const [c,x] of ui.chips)x.setAttribute('aria-pressed','false');ui.label?.classList.add('on');
  if(v!==n){if(ui.note)ui.note.textContent=`Pick an amount from ${ui.bounds.min} to ${ui.bounds.max} USDC.`;return}
  const parts=partsOf(p),shares=split(micro(amountDraft),parts),dir=Math.sign(v-(numIn(ui.total?.textContent)||0));
@@ -660,7 +664,7 @@ async function fromHolding(tool,args,button){
 }
 const skeet=(symbol,button)=>fromHolding('skeet_propose',{legs:[{symbol,percent:100}]},button);
 const yeetMore=(symbol,button)=>fromHolding('yeet_propose',{amount_usdc:MORE_USDC,legs:[{symbol,parts:1}]},button);
-function goBack(){if(!back||busy)return;current=back;back=null;draft=null;amountDraft=null;hold=null;note=null;inlineError=null;window.clearTimeout(expiryTimer);render()}
+function goBack(){if(!back||busy)return;current=back;back=null;peek=null;editing=false;draft=null;amountDraft=null;hold=null;note=null;inlineError=null;window.clearTimeout(expiryTimer);render()}
 // ---- Daily spin: the wheel card (src/wheel-card.js). It starts on the tap of its hub, the server draws, it lands on the coin it names ----
 const BASE_XP=Number.isInteger(SPIN?.base_xp)?SPIN.base_xp:0;
 /** The catalog's coins, for a wheel drawn before the server has named one (an older home block without stamps). */
@@ -881,9 +885,9 @@ function tradeButton(p,live){
  if(ph!=='idle')return b;
  // Two modes, decided before the person touches it. The card can finish the trade itself (the wallet is unlocked
  // here, or unlocks with the emailed code): press and hold. The trade finishes on the YEET page (pageMode): the
- // same button with a lock, a plain tap that only makes the trade and opens the page; the press and hold is there.
+ // same button, a plain tap that only makes the trade and opens the page; the press and hold is there.
  if(pageMode()){
-  b.dataset.mode='page';b.querySelector('.bl').append(use('i-lock','ic lock'));
+  b.dataset.mode='page';
   b.setAttribute('aria-label',`${skeet?'SKEET':'YEET'}. ${PAGE_HINT}`);
   const hint=el('p','hold-hint',PAGE_HINT);hint.dataset.role='page-hint';b.hint=hint;
   b.onclick=e=>{e.preventDefault();if(!b.disabled)tap()};
@@ -955,7 +959,7 @@ async function sendPicture(mode,cv){
  catch{shareSay='This picture can’t be saved here. Take a screenshot of it.'}
  render();
 }
-function shareButton(){const b=button('ghost sm',shareOpen?'Close':'Share',()=>{shareOpen=!shareOpen;shareSay=null;render()},shareOpen?null:'i-send');b.dataset.role='share';b.setAttribute('aria-expanded',String(shareOpen));return b}
+function shareButton(){const b=button('ghost sm',shareOpen?'Close':'Share',()=>{shareOpen=!shareOpen;shareSay=null;render()},null);b.dataset.role='share';b.setAttribute('aria-expanded',String(shareOpen));return b}
 function sharePanel(scene){
  const box=mark(el('div','share-panel'),'share');const cv=el('canvas');cv.setAttribute('role','img');cv.setAttribute('aria-label',`YEET share picture: ${scene.lines.join(' ')} ${listOf(scene.coins.slice(0,5))}`);
  box.append(cv);
@@ -984,6 +988,10 @@ function route(direction,symbols,state,say){
 }
 // Measured trades land in 2 to 3 minutes. A server estimate is never shown as seconds; only a longer one changes the words.
 const landsIn=s=>Number.isInteger(s)&&s>=240?`About ${Math.round(s/60)} minutes`:'Usually 2 to 3 minutes';
+// Preview: the quote detail and the YEET button. The basket itself shows the coins and the amount only, so the
+// detail is always on screen before a trade can start. Nothing opens Preview while the numbers are being changed.
+function openPreview(p){if(busy||quoting||draft||amountDraft!==null||hold)return;peek=p.proposal_id;editing=false;note=null;render()}
+function closePreview(){if(busy)return;peek=null;render()}
 function renderBasket(p){
  const skeet=p.direction==='skeet';
  if(!skeet&&(!roster||roster.proposal_id!==p.proposal_id))keepRoster(p);
@@ -991,53 +999,88 @@ function renderBasket(p){
  const rows=skeet?p.legs.slice(0,5).map(l=>({sym:safeSymbol(l.symbol),leg:l})):roster.symbols.map(s=>({sym:s,leg:legOf(p,s)}));
  const traded=rows.filter((r,i)=>skeet||parts[i]>0).map(r=>r.sym).filter(Boolean);
  const sum=parts.reduce((a,b)=>a+b,0),amt=amountOf(p),shares=skeet?null:split(micro(amt),parts);
- const ests=skeet?null:estimates(p,parts);
- const c=card('basket',skeet?'SKEET to USDC':'Your basket',skeet?'Coins → USDC':'USDC → coins');c.dataset.direction=skeet?'skeet':'yeet';
- const ui={rows:[],gets:null,pay:null,total:null,trade:null,note:null,field:null,chips:[],bounds:null,mins:null};
- if(!skeet){
-  // Amount: three of Marlin's chips, the fourth one takes any amount. The parts stay; the quote follows.
-  const b=amountBounds(p,parts),cur=Number(amt)||0;ui.bounds=b;
-  const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount');
-  // The chips follow the person's tier and never offer more than is left today; with four, the one beside the quoted amount gives way.
-  const presets=presetsOf(perTrade(p)).filter(v=>v>=b.min&&v<=b.cap);if(presets.length>3)presets.splice(cur===presets[2]?1:2,1);
-  const off=busy||!canCall();
-  for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.setAttribute('aria-pressed',String(v===cur));x.disabled=off;x.onclick=()=>onAmountPick(v);box.append(x);ui.chips.push([v,x])}
-  const lab=el('label',presets.includes(cur)?null:'on');lab.append(el('span',null,'$'));
-  const f=el('input');f.type='number';f.inputMode='decimal';f.min=String(b.min);f.max=String(b.max);f.step='0.5';f.value=presets.includes(cur)?'':trimAmount(cur);
-  const hint=el('span','hint','Other');hint.setAttribute('aria-hidden','true');lab.classList.toggle('empty',f.value==='');
-  f.setAttribute('aria-label','Amount in USDC');f.dataset.role='amount';f.disabled=off;
-  f.oninput=()=>{lab.classList.toggle('empty',f.value==='');onAmountInput(f.value)};f.onchange=()=>onAmountCommit(f.value);
-  lab.append(f,hint);box.append(lab);ui.field=f;ui.label=lab;c.append(box);
- }
- const list=el('div','rows');
- rows.forEach(({sym,leg:l},i)=>{
-  const zero=!skeet&&parts[i]===0;
-  const r=mark(el('div',zero?'row zero':'row'),`row:${sym}`);r.append(cv(sym));
-  const nm=el('div','nm');nm.append(el('div','tk',sym??'?'));const sub=el('div','sub');
-  if(skeet)sub.append(el('span','pc',`${amount(l.amount_in)??'—'} ${sym??''}`.trim()));
-  else{const pc=num('pc',pctOf(parts,i),`pc:${sym}`),usd=num('usd',shares?usdMicro(shares[i]):'$0.00',`usd:${sym}`);pc.dataset.role='share';sub.append(pc,usd);ui.rows[i]={pc,usd}}
-  nm.append(sub);r.append(nm);
-  if(!skeet&&Number.isInteger(parts[i])){
-   const s=el('div','stp');s.setAttribute('role','group');s.setAttribute('aria-label',`${sym} parts`);
-   const minus=el('button');minus.type='button';minus.append(use('i-minus'));minus.setAttribute('aria-label',`Less ${sym}`);minus.onclick=()=>onStep(i,-1);minus.disabled=busy||!step(parts,i,-1);
-   const plus=el('button');plus.type='button';plus.append(use('i-plus'));plus.setAttribute('aria-label',`More ${sym}`);plus.onclick=()=>onStep(i,1);plus.disabled=busy||!step(parts,i,1);
-   const v=num('v',String(parts[i]),`v:${sym}`);v.dataset.role='parts';v.setAttribute('aria-label',`${parts[i]} of ${sum} parts`);
-   s.append(minus,v,plus);r.append(s);
-  }else if(skeet){const e=el('div','est');e.append(el('b',null,money(l.est_out_usd)?`≈ ${money(l.est_out_usd)}`:'—'));r.append(e)}
-  list.append(r);
- });
- c.append(list);
- const t=p.totals||{};
- {const f=el('div','bsk-foot');const a=el('span'),z=el('span');
-  if(skeet){a.append(num(null,String(traded.length),'parts'),document.createTextNode(` coin${traded.length===1?'':'s'}`));z.append(document.createTextNode('Get '),mark(el('b','num',`≈ ${money(t.out_usd)??'—'}`),'total',true))}
-  else{a.append(num(null,String(sum),'parts'),document.createTextNode(' parts'));const tb=mark(el('b','num',usdFmt.format(Number(amt)||0)),'total',true);z.append(document.createTextNode('Total '),tb);ui.total=tb}
-  f.append(a,z);c.append(f)}
- // Not enough USDC: the YEET button is shut and says why beside it (owner, voice 39611); no chip repeats it.
+ const t=p.totals||{},key=`${p.proposal_id}:${p.revision}`;
+ // A trade that runs, a sign-in for it, or its outcome on the button keeps Preview open.
+ const open=peek===p.proposal_id||busy||(!!signin||TRADE.phase!=='idle')&&TRADE.key===key;
+ const n=traded.length,coins=`${n} coin${n===1?'':'s'}`,verb=skeet?'SKEET':'YEET';
+ const c=card(open?'basket peek':'basket',open?'Preview':skeet?'SKEET to USDC':'Your basket',open?`${verb} · ${coins}`:coins);
+ c.dataset.direction=skeet?'skeet':'yeet';c.dataset.step=open?'preview':'basket';
+ const ui={rows:[],gets:null,pay:null,total:null,trade:null,preview:null,note:null,field:null,chips:[],bounds:null,mins:null};
  const short=!skeet&&(Array.isArray(p.warnings)?p.warnings:[]).includes('BALANCE_LOW');
+ const alerts=()=>{
+  if(hold){const h=alertBox(hold.title,hold.text,'hold');h.dataset.role='hold';c.append(h)}
+  else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;c.append(alertBox(e[0],OWN_MESSAGE.has(inlineError)&&inlineMessage?inlineMessage.slice(0,500):e[1],'problem'))}
+ };
+ const foot=()=>{
+  if(!skeet)c.append(mark(el('p','fine risk','Memecoins can go to zero.'),'risk',true));
+  c.append(noGuarantee());
+ };
+ if(!open){
+  // ---- The basket: what you spend, and the coins with their share of it. ----
+  {const s=mark(el('div','spend'),'spend');s.dataset.role='spend';
+   const v=skeet?mark(el('b','num',`≈ ${money(t.out_usd)??'—'}`),'total',true):mark(el('b','num',usdFmt.format(Number(amt)||0)),'total',true);
+   s.append(el('span','lbl',skeet?'You get':'You spend'),v);if(!skeet)ui.total=v;c.append(s)}
+  if(!skeet&&editing){
+   // Amount: three of Marlin's chips, the fourth one takes any amount. The parts stay; the quote follows.
+   const b=amountBounds(p,parts),cur=Number(amt)||0;ui.bounds=b;
+   const box=mark(el('div','amts'),'amts');box.setAttribute('role','group');box.setAttribute('aria-label','Amount');
+   // The chips follow the person's tier and never offer more than is left today; with four, the one beside the quoted amount gives way.
+   const presets=presetsOf(perTrade(p)).filter(v=>v>=b.min&&v<=b.cap);if(presets.length>3)presets.splice(cur===presets[2]?1:2,1);
+   const off=busy||!canCall();
+   for(const v of presets){const x=el('button',null,`$${v}`);x.type='button';x.setAttribute('aria-pressed',String(v===cur));x.disabled=off;x.onclick=()=>onAmountPick(v);box.append(x);ui.chips.push([v,x])}
+   const lab=el('label',presets.includes(cur)?null:'on');lab.append(el('span',null,'$'));
+   const f=el('input');f.type='number';f.inputMode='decimal';f.min=String(b.min);f.max=String(b.max);f.step='0.5';f.value=presets.includes(cur)?'':trimAmount(cur);
+   const hint=el('span','hint','Other');hint.setAttribute('aria-hidden','true');lab.classList.toggle('empty',f.value==='');
+   f.setAttribute('aria-label','Amount in USDC');f.dataset.role='amount';f.disabled=off;
+   f.oninput=()=>{lab.classList.toggle('empty',f.value==='');onAmountInput(f.value)};f.onchange=()=>onAmountCommit(f.value);
+   lab.append(f,hint);box.append(lab);ui.field=f;ui.label=lab;c.append(box);
+  }
+  const head=el('div','rows-h');head.append(el('span',null,'Coins'),el('span',null,skeet?'You sell':editing?'Parts':'Share'));c.append(head);
+  const list=el('div',editing?'rows':'rows big');
+  rows.forEach(({sym,leg:l},i)=>{
+   const zero=!skeet&&parts[i]===0;
+   const r=mark(el('div',zero?'row zero':'row'),`row:${sym}`);r.append(cv(sym));
+   const nm=el('div','nm');nm.append(el('div','tk',sym??'?'));const sub=el('div','sub');
+   const usd=!skeet?num('usd',shares?usdMicro(shares[i]):'$0.00',`usd:${sym}`):null,pc=!skeet?num('pc',pctOf(parts,i),`pc:${sym}`):null;
+   if(pc){pc.dataset.role='share';ui.rows[i]={pc,usd}}
+   if(skeet||!editing){const name=coinName(sym);if(name&&name!==sym)sub.append(el('span','cn',name))}
+   else sub.append(pc,usd);
+   nm.append(sub);r.append(nm);
+   if(skeet){const e=el('div','shr');e.append(num('amt',amount(l.amount_in)??'—'),num('usd',money(l.est_out_usd)?`≈ ${money(l.est_out_usd)}`:'—'));r.append(e)}
+   else if(!editing){const e=el('div','shr');e.append(pc,usd);r.append(e)}
+   else if(Number.isInteger(parts[i])){
+    const s=el('div','stp');s.setAttribute('role','group');s.setAttribute('aria-label',`${sym} parts`);
+    const minus=el('button');minus.type='button';minus.append(use('i-minus'));minus.setAttribute('aria-label',`Less ${sym}`);minus.onclick=()=>onStep(i,-1);minus.disabled=busy||!step(parts,i,-1);
+    const plus=el('button');plus.type='button';plus.append(use('i-plus'));plus.setAttribute('aria-label',`More ${sym}`);plus.onclick=()=>onStep(i,1);plus.disabled=busy||!step(parts,i,1);
+    const v=num('v',String(parts[i]),`v:${sym}`);v.dataset.role='parts';v.setAttribute('aria-label',`${parts[i]} of ${sum} parts`);
+    s.append(minus,v,plus);r.append(s);
+   }
+   list.append(r);
+  });
+  c.append(list);
+  alerts();
+  const pv=button(`${skeet?'skeet':'yeet'} lg wide run cta`,'Preview',()=>openPreview(p));pv.dataset.role='preview';
+  pv.disabled=busy||quoting||!!draft||amountDraft!==null||!!hold;ui.preview=pv;
+  c.append(mark(pv,'preview'));
+  const acts=el('div','acts-row');
+  if(!skeet&&canCall()&&!busy){const e=button('ghost sm',editing?'Done':'Change',()=>{editing=!editing;render()});e.dataset.role='edit';e.setAttribute('aria-expanded',String(editing));acts.append(e)}
+  if(back&&!busy){const r=button('ghost sm','Back',goBack);r.dataset.role='back';acts.append(r)}
+  if(acts.childElementCount)c.append(mark(acts,'actions'));
+  let said=null;
+  if(note)said=noteLine(note);
+  else if(hold)said=noteLine(skeet?'Change the coins to get a new quote.':'Change the parts or the amount to get a new quote.');
+  else if(quoting||draft||amountDraft!==null)said=noteLine('Updating quote…');
+  else if(!canCall())said=noteLine('Open this card in the chat to trade.');
+  if(said){ui.note=said;c.append(said)}
+  foot();
+  basketUi=skeet?null:ui;
+  return c;
+ }
+ // ---- Preview: the route, what you pay and get, the floor, the cost, the time; then the YEET button and Back. ----
+ const ests=skeet?null:estimates(p,parts);
  const warns=(Array.isArray(p.warnings)?p.warnings:[]).filter(w=>Object.hasOwn(WARN,w)&&w!=='COST_HIGH'&&w!=='BALANCE_LOW');
  if(warns.length){const box=mark(el('div','chips'),'warns');for(const w of warns)box.append(el('span','chip plain',WARN[w]));c.append(box)}
- if(hold){const h=alertBox(hold.title,hold.text,'hold');h.dataset.role='hold';c.append(h)}
- else if(inlineError){const e=ERRORS[inlineError]||ERRORS.TEMPORARILY_UNAVAILABLE;c.append(alertBox(e[0],OWN_MESSAGE.has(inlineError)&&inlineMessage?inlineMessage.slice(0,500):e[1],'problem'))}
+ alerts();
  // The route names no network: which one pays (funding.chosen) and where a SKEET pays out (lands_on) stay data.
  c.append(route(p.direction,traded,busy?'run':'idle',busy?'On its way':'Quote'));
  const kv=mark(el('dl','kv'),'kv');
@@ -1064,27 +1107,26 @@ function renderBasket(p){
  c.append(kv);
  const live=canTap(p)&&!short;
  // Nothing holds a price: the numbers are an estimate, and the trade takes the live price or does not happen.
- {const e=mark(el('p','est-note',`Estimate. The live price is taken when you ${skeet?'SKEET':'YEET'}.`),'estimate',true);e.dataset.role='estimate';c.append(e)}
- if(signin&&TRADE.key===`${p.proposal_id}:${p.revision}`)c.append(signinBox());
+ {const e=mark(el('p','est-note',`Estimate. The live price is taken when you ${verb}.`),'estimate',true);e.dataset.role='estimate';c.append(e)}
+ if(signin&&TRADE.key===key)c.append(signinBox());
  // The signer loads while the quote is up, so a tap goes straight to signing.
  else if(live&&canCall()&&signerCfg.script&&!signerP)loadSigner().then(s=>s?.session()).catch(()=>{});
- const primary=tradeButton(p,live);ui.trade=primary;if(!signin){c.append(primary);if(short&&TRADE.phase==='idle'){const w=mark(el('p','hold-hint warn','Not enough USDC for this basket. Add funds or pick a smaller amount.'),'short',true);w.dataset.role='short';w.setAttribute('role','status');c.append(w)}else if(primary.hint&&live)c.append(primary.hint)}
+ const primary=tradeButton(p,live);ui.trade=primary;if(!signin){c.append(primary);if(short&&TRADE.phase==='idle'){const w=mark(el('p','hold-hint warn','Not enough USDC for this basket. Deposit USDC or pick a smaller amount.'),'short',true);w.dataset.role='short';w.setAttribute('role','status');c.append(w)}else if(primary.hint&&live)c.append(primary.hint)}
  const expired=!busy&&!quoting&&!draft&&amountDraft===null&&!live&&!short&&TRADE.phase==='idle';
  const acts=el('div','acts-row');
  if(expired&&canCall()){const r=button('ghost sm','Refresh quote',()=>refresh(p.proposal_id));r.dataset.role='refresh';acts.append(r)}
- if(back&&!busy){const r=button('ghost sm','Back',goBack);r.dataset.role='back';acts.append(r)}
+ if(!busy&&!signin){const r=button('ghost sm','Back',closePreview);r.dataset.role='preview-back';acts.append(r)}
  if(acts.childElementCount)c.append(mark(acts,'actions'));
  let said=null;
  if(note)said=noteLine(note);
- else if(hold)said=noteLine(skeet?'Change the coins to get a new quote.':'Change the parts or the amount to get a new quote.');
- else if(quoting||draft||amountDraft!==null)said=noteLine('Updating quote…');
+ else if(quoting)said=noteLine('Updating quote…');
  else if(signin)said=null;
  else if(busy)said=noteLine(TRADE.phase==='preparing'?'Getting your trade ready…':'Sending your trade…');
  else if(!canCall())said=noteLine('Open this card in the chat to trade.');
- else if(expired)said=noteLine('Ask again for a fresh basket.');
+ else if(expired)said=noteLine('This quote ran out.');
  if(said){ui.note=said;c.append(said)}
  const cap=!skeet?limitsLine(p.limits):null;if(cap)c.append(mark(el('p','fine caps',cap),'caps',true));
- if(!skeet)c.append(el('p','fine','Meme coins can go to zero.'));
+ foot();
  basketUi=skeet?null:ui;
  return c;
 }
@@ -1417,7 +1459,7 @@ function renderFund(d){
   if(ways.includes('crypto'))c.append(fundSwap('Deposit USDC','crypto'));
  }else{
   const pick=mark(el('div',`fund-pick${fresh?' in':''}`),'pick');
-  const send=button('yeet lg wide run cta','Deposit USDC',()=>fundGo('crypto'),'i-send');send.dataset.role='pick-crypto';
+  const send=button('yeet lg wide run cta','Deposit USDC',()=>fundGo('crypto'));send.dataset.role='pick-crypto';
   const pay=button('skeet lg wide','Pay by card',()=>fundGo('card'));pay.dataset.role='pick-card';
   pick.append(send,pay);c.append(pick);
   sayNote();
@@ -1537,8 +1579,8 @@ function renderCoin(d){
  else if(canAsk()){
   const b=button('yeet lg wide run cta',say,()=>{if(ask(say)){coinAsked=sym;render()}},'i-bolt');b.dataset.role='coin-yeet';b.setAttribute('aria-label',`${say}: ask the chat for a basket`);
   const box=mark(el('div','acts-row'),'actions');box.append(b);c.append(box);
- }else c.append(noteLine(`Type ${say} in the chat for a basket.`));
- if(d.kind==='meme')c.append(mark(el('p','fine coin-foot','Meme coins can go to zero.'),'risk',true));
+ }
+ if(d.kind==='meme')c.append(mark(el('p','fine coin-foot','Memecoins can go to zero.'),'risk',true));
  if(note)c.append(noteLine(note));
  return c;
 }
@@ -1564,7 +1606,7 @@ function renderPortfolio(d){
   r.append(acts);list.append(r);
  }
  c.append(list);
- if(!rows.length)c.append(noteLine('No coins yet. Type @yeet me a win in the chat.'));
+ if(!rows.length)c.append(noteLine('No coins yet.'));
  const scene=shareScene();
  if(scene){const acts=mark(el('div','acts-row'),'actions');acts.append(shareButton());c.append(acts);if(shareOpen)c.append(sharePanel(scene))}
  if(note)c.append(noteLine(note));
