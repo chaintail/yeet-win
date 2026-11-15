@@ -8,7 +8,9 @@
  * - `version.ts`: the public `GET /version` and the OAuth protected-resource metadata.
  */
 export * from "./generated.js";
+export * from "./generated-agent.js";
 export * from "./errors.js";
 export * from "./result.js";
 export * from "./version.js";
 export * from "./client.js";
+export * from "./agent.js";

@@ -35,7 +35,7 @@ const SUITES = [
   ['fair wheel', 'fair wheel tests: commit-reveal vectors, rejection sampling, weights against the contract', ['test', '-w', '@yeet/fair'], 6, 0, 'fair wheel tests'],
   ['ledger', 'ledger tests: token_diff and withdraw payloads against chain fixtures, quote, status, CLI dry mode', ['test', '-w', 'yeet-ledger'], 95, 0, 'ledger tests'],
   ['router', 'router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95, 3, 'router tests'],
-  ['server SDK', 'SDK tests: generated schemas, error model, MCP client, every card fixture (offline)', ['test', '-w', 'yeet-sdk'], 93, 2, 'SDK tests'],
+  ['server SDK', 'SDK tests: generated schemas for both contracts, error model, both clients, every card fixture, the ported agent example (offline)', ['test', '-w', 'yeet-sdk'], 118, 2, 'SDK tests'],
   ['tx-guard', 'tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32, 0, 'tx-guard tests'],
   ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 273, 0, 'widget tests'],
   ['agent access', 'agent access tests: examples/agent-access against a local Privy stand-in', ['test', '-w', '@yeet/agent-access'], 20, 0, 'agent access tests'],

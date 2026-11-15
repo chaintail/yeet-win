@@ -2,6 +2,10 @@
  * Generates src/generated.ts from contracts/yeet-tools.json: one Zod schema per `$defs` entry, and per tool its
  * input, its structured output and its card-only result `_meta`, plus the error catalogue, scopes and cards.
  *
+ * It also writes src/generated-agent.ts from contracts/yeet-agent-tools.json (the agent endpoint, mcp.yeet.win): per
+ * tool its input schema, scope and annotations, the agent failure codes with the meaning the agent guide
+ * (apps/landing/agents.md, "### Codes") gives each, and the default limits. That contract has no output schemas.
+ *
  *   npm run gen -w yeet-sdk
  *
  * The contract uses a small JSON-schema subset (contracts/README.md "Schema subset"). Anything outside it stops the
@@ -14,6 +18,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const CONTRACT_PATH = fileURLToPath(new URL("../../../contracts/yeet-tools.json", import.meta.url));
 export const GENERATED_PATH = fileURLToPath(new URL("../src/generated.ts", import.meta.url));
+export const AGENT_CONTRACT_PATH = fileURLToPath(new URL("../../../contracts/yeet-agent-tools.json", import.meta.url));
+export const AGENT_GUIDE_PATH = fileURLToPath(new URL("../../../apps/landing/agents.md", import.meta.url));
+export const AGENT_GENERATED_PATH = fileURLToPath(new URL("../src/generated-agent.ts", import.meta.url));
 
 type Node = Record<string, unknown>;
 
@@ -47,7 +54,7 @@ const refName = (ref: unknown, path: string): string => {
 };
 
 /** The Zod expression for one schema node. */
-function expr(s: Node, path: string, defs: Record<string, Node>, pad = ""): string {
+function expr(s: Node, path: string, defs: Record<string, Node>, pad = "", nameOf: (def: string) => string = pascal): string {
   if (!s || typeof s !== "object" || Array.isArray(s)) throw new Error(`${path}: not a schema`);
   for (const k of Object.keys(s)) if (!KEYWORDS.has(k)) throw new Error(`${path}: keyword ${k} is outside the contract's subset`);
   const rest = Object.keys(s).filter((k) => k !== "description");
@@ -56,7 +63,7 @@ function expr(s: Node, path: string, defs: Record<string, Node>, pad = ""): stri
     if (rest.length !== 1) throw new Error(`${path}: $ref next to ${rest.filter((k) => k !== "$ref").join(", ")}`);
     const name = refName(s.$ref, path);
     if (!Object.hasOwn(defs, name)) throw new Error(`${path}: unresolved $ref ${String(s.$ref)}`);
-    return pascal(name);
+    return nameOf(name);
   }
 
   const types = s.type === undefined ? [] : ([s.type].flat() as string[]);
@@ -79,7 +86,7 @@ function expr(s: Node, path: string, defs: Record<string, Node>, pad = ""): stri
     }
     if (types.length) throw new Error(`${path}: type next to anyOf/oneOf`);
     const word = s.anyOf !== undefined ? "anyOf" : "oneOf";
-    const subs = (s[word] as Node[]).map((sub, i) => expr(sub, `${path}/${word}/${i}`, defs, pad + "  "));
+    const subs = (s[word] as Node[]).map((sub, i) => expr(sub, `${path}/${word}/${i}`, defs, pad + "  ", nameOf));
     if (subs.length === 1) return subs[0]!;
     return word === "anyOf" ? `z.union([${subs.join(", ")}])` : `exactlyOne([${subs.join(", ")}])`;
   }
@@ -111,7 +118,7 @@ function expr(s: Node, path: string, defs: Record<string, Node>, pad = ""): stri
       }
       case "array": {
         if (!s.items) throw new Error(`${path}: array without items`);
-        let out = `z.array(${expr(s.items as Node, `${path}/items`, defs, pad)})`;
+        let out = `z.array(${expr(s.items as Node, `${path}/items`, defs, pad, nameOf)})`;
         if (s.minItems !== undefined) out += `.min(${lit(s.minItems)})`;
         if (s.maxItems !== undefined) out += `.max(${lit(s.maxItems)})`;
         if (s.uniqueItems) out += `.refine(unique, "items must be unique")`;
@@ -126,7 +133,7 @@ function expr(s: Node, path: string, defs: Record<string, Node>, pad = ""): stri
         const names = Object.keys(props);
         if (!names.length) return `${ctor}({})`;
         const inner = pad + "  ";
-        const lines = names.map((k) => `${inner}${key(k)}: ${expr(props[k]!, `${path}/properties/${k}`, defs, inner)}${required.has(k) ? "" : ".optional()"},`);
+        const lines = names.map((k) => `${inner}${key(k)}: ${expr(props[k]!, `${path}/properties/${k}`, defs, inner, nameOf)}${required.has(k) ? "" : ".optional()"},`);
         return `${ctor}({\n${lines.join("\n")}\n${pad}})`;
       }
     }
@@ -271,8 +278,83 @@ export function generate(contractText: string = readFileSync(CONTRACT_PATH, "utf
   return body.replace('"@@RUNTIME@@"\n', "").replace("@@RUNTIME@@\n", helpers.length ? `import { ${helpers.join(", ")} } from "./runtime.js";\n` : "");
 }
 
+/** The agent guide's meaning of each agent failure code: the `- \`CODE\`: meaning` lines under "### Codes". */
+export function agentCodeMeanings(guideText: string): Record<string, string> {
+  const start = guideText.indexOf("\n### Codes\n");
+  if (start < 0) throw new Error("apps/landing/agents.md: no ### Codes section");
+  const rest = guideText.slice(start + 1);
+  const section = rest.slice(0, rest.slice(1).search(/\n#{1,3} /) + 1 || undefined);
+  const out: Record<string, string> = {};
+  for (const m of section.matchAll(/^- `([A-Z_]+)`: (.+)$/gm)) out[m[1]!] = m[2]!.trim();
+  return out;
+}
+
+/** Agent `$defs` names carry an `Agent` prefix, so they never collide with the ChatGPT contract's. */
+const agentName = (def: string): string => `Agent${pascal(def === "symbol" ? "coin_symbol" : def)}`;
+
+export function generateAgent(contractText: string = readFileSync(AGENT_CONTRACT_PATH, "utf8"), guideText: string = readFileSync(AGENT_GUIDE_PATH, "utf8")): string {
+  const c = JSON.parse(contractText) as Record<string, any>;
+  const defs = c.$defs as Record<string, Node>;
+  const tools = c.tools as Record<string, Record<string, any>>;
+  const codes = c["x-yeet-errors"] as string[];
+  const meanings = agentCodeMeanings(guideText);
+  const missing = codes.filter((k) => !meanings[k]);
+  const extra = Object.keys(meanings).filter((k) => !codes.includes(k));
+  if (missing.length || extra.length) throw new Error(`agent codes and apps/landing/agents.md "Codes" differ: missing ${missing.join(", ") || "none"}, extra ${extra.join(", ") || "none"}`);
+
+  const out: string[] = [
+    "// GENERATED from contracts/yeet-agent-tools.json and apps/landing/agents.md (\"### Codes\") by scripts/gen.ts.",
+    "// Do not edit by hand. Regenerate: npm run gen -w yeet-sdk   (test/generated.test.ts fails when this file is stale)",
+    'import { z } from "zod";',
+    "@@RUNTIME@@",
+    "",
+    "/** sha256 of the contracts/yeet-agent-tools.json this file was generated from. */",
+    `export const AGENT_CONTRACT_SHA256 = ${lit(createHash("sha256").update(contractText).digest("hex"))};`,
+    `export const AGENT_CONTRACT_VERSION = ${lit(c.version)};`,
+    "/** The agent endpoint: URL, transport, sign-in and the guide. */",
+    `export const AGENT_ENDPOINT = ${JSON.stringify(c["x-yeet-endpoint"], null, 2)} as const;`,
+    "",
+    "// ---- $defs: the shared pieces ----",
+    "",
+  ];
+  for (const name of ordered(defs)) {
+    const id = agentName(name);
+    out.push(`${doc(defs[name]!.description)}export const ${id} = ${expr(defs[name]!, `#/$defs/${name}`, defs, "", agentName)};`, `export type ${id} = z.infer<typeof ${id}>;`, "");
+  }
+  out.push("// ---- tools: input (the agent contract has no output schemas) ----", "");
+  const entries: string[] = [];
+  const defIds = new Set(Object.keys(defs).map(agentName));
+  for (const [name, t] of Object.entries(tools)) {
+    const id = `${pascal(name)}Input`;
+    if (defIds.has(id)) throw new Error(`tools/${name}: ${id} collides with a $defs entry`);
+    if (t.outputSchema !== undefined) throw new Error(`tools/${name}: outputSchema is new in the agent contract; teach scripts/gen.ts to write it`);
+    out.push(`/** ${name}: ${String(t.title)}. Arguments. */`, `export const ${id} = ${expr(t.inputSchema, `#/tools/${name}/inputSchema`, defs, "", agentName)};`, `export type ${id} = z.infer<typeof ${id}>;`, "");
+    entries.push([`  ${key(name)}: {`, `    name: ${lit(name)},`, `    title: ${lit(t.title)},`, `    scope: ${lit(t.scope)},`, `    annotations: ${lit(t.annotations)},`, `    input: ${id},`, "  },"].join("\n"));
+  }
+  out.push(
+    "/** Every tool of the agent endpoint. `scope`: the OAuth scope it needs. */",
+    `export const agentTools = {\n${entries.join("\n")}\n} as const;`,
+    "",
+    "// ---- errors, limits ----",
+    "",
+    "/** Every failure code of the agent endpoint (`x-yeet-errors`). */",
+    `export const AGENT_ERROR_CODES = ${lit(codes)} as const;`,
+    "/** Per code: its meaning, from the agent guide. */",
+    `export const agentErrorCatalog = ${JSON.stringify(Object.fromEntries(codes.map((k) => [k, { message: meanings[k] }])), null, 2)} as const;`,
+    "/** The agent route's default limits (`x-yeet-limits-default`). `agent_overview` reports the values in force. */",
+    `export const AGENT_DEFAULT_LIMITS = ${JSON.stringify(c["x-yeet-limits-default"], null, 2)} as const;`,
+    "",
+  );
+  const body = out.join("\n");
+  const helpers = ["exactlyOne", "unique"].filter((h) => new RegExp(`\\b${h}\\b`).test(body));
+  return body.replace("@@RUNTIME@@\n", helpers.length ? `import { ${helpers.join(", ")} } from "./runtime.js";\n` : "");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const text = generate();
   writeFileSync(GENERATED_PATH, text);
   console.log(`wrote src/generated.ts (${text.length} bytes, ${(text.match(/^export const \w+Input = /gm) ?? []).length} tools)`);
+  const agent = generateAgent();
+  writeFileSync(AGENT_GENERATED_PATH, agent);
+  console.log(`wrote src/generated-agent.ts (${agent.length} bytes, ${(agent.match(/^export const \w+Input = /gm) ?? []).length} tools)`);
 }

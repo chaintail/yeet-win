@@ -1,10 +1,12 @@
 # yeet-sdk
 
-The public, typed description of the YEET server's interface.
+The public, typed description of YEET's two endpoints: the plugin for ChatGPT at `https://chatgpt.yeet.win` and the
+agent endpoint for coding agents at `https://mcp.yeet.win`.
 
-The MCP server at `https://chatgpt.yeet.win` is built from a private repo. What it accepts and what it answers is
-public: the tool contract in [`contracts/yeet-tools.json`](../../contracts/README.md). This package turns that
-contract into code you can run against the server:
+Both servers are built from a private repo. What they accept and what they answer is public: the tool contracts
+[`contracts/yeet-tools.json`](../../contracts/README.md) and
+[`contracts/yeet-agent-tools.json`](../../contracts/yeet-agent-tools.json). This package turns them into code you can
+run against the servers:
 
 | Part | File | What it is |
 |---|---|---|
@@ -12,19 +14,66 @@ contract into code you can run against the server:
 | Error model | [`src/errors.ts`](src/errors.ts) | `YeetErrorCode`, the 17 failure codes as a union, `describeError(code)` (meaning, retryable, which tools return it), `FailureMeta` (`_meta["yeet/failure"]`), and one error class per way a call can fail |
 | Client | [`src/client.ts`](src/client.ts) | `createYeetClient({ baseUrl, accessToken, fetch? })`: `initialize`, `listTools`, `callTool`, `getVersion`, `getProtectedResource` |
 | Public endpoints | [`src/version.ts`](src/version.ts) | Schemas for `GET /version` (commits, trading state, limits, tiers) and for the OAuth protected-resource metadata |
+| Agent schemas | [`src/generated-agent.ts`](src/generated-agent.ts) | The input schema of each of the 10 agent tools (`AgentQuoteInput`, ...), `agentTools` (scope, annotations), the 16 agent failure codes with the meaning the [agent guide](../../apps/landing/agents.md) gives each, `AGENT_DEFAULT_LIMITS` and `AGENT_ENDPOINT`. Generated |
+| Agent client | [`src/agent.ts`](src/agent.ts) | `createYeetAgentClient({ baseUrl, getAccessToken, call? })` with one method per agent tool, `signRequest`, `YeetAgentToolError` |
+| Node helpers | [`src/node.ts`](src/node.ts) (`yeet-sdk/node`) | `signIn(endpoint)`: the MCP OAuth sign-in with a loopback redirect; `loadOrCreateKey(file)`: the agent's own ed25519 key, mode 0600 |
 
-## Use it
+## Quickstart: an agent on mcp.yeet.win
+
+```ts
+import { createYeetAgentClient, signRequest, YeetAgentToolError } from "yeet-sdk";
+import { loadOrCreateKey, signIn } from "yeet-sdk/node";
+
+const key = loadOrCreateKey(".yeet-agent-key.json");          // ed25519, never leaves this machine
+const token = await signIn("https://mcp.yeet.win");          // prints the sign-in link; the code returns to 127.0.0.1
+const yeet = createYeetAgentClient({ getAccessToken: () => token });
+
+const ov = await yeet.overview();
+if (ov.state === "not_registered") {
+  const { budget_url } = await yeet.registerKey({ public_key: key.publicKeyHex, budget_usdc: "20" });
+  console.log("Approve the budget:", budget_url);             // the person signs this transfer with their own wallet
+} else {
+  try {
+    const quote = await yeet.quote({ side: "buy", coins: ["WIF"], amount_usdc: "3" });
+    const trade = await yeet.prepareTrade(quote);              // the unsigned NEAR Intents message; nothing moved
+    await yeet.submitSignature(await signRequest(trade.request!, key));
+    console.log((await yeet.waitForTrade(trade.trade_id)).status);
+  } catch (e) {
+    if (e instanceof YeetAgentToolError) console.log(e.code, e.message);  // e.g. LIMIT_EXCEEDED, TERMS_REQUIRED
+    else throw e;
+  }
+}
+```
+
+To trade in the person's own account instead, pass `account: "owner"` to `quote` and `prepareTrade` and sign with
+their YEET wallet through [`examples/agent-access`](../../examples/agent-access/README.md):
+`signRequest(trade.request, wallet, { requireSignerId: true })`. The full agent, both accounts and dry mode, is
+[`examples/agent-mcp.ts`](examples/agent-mcp.ts) (100 lines; the same agent without the SDK,
+[`examples/agent-mcp/agent.mjs`](../../examples/agent-mcp/agent.mjs), is 277).
+
+**What the types guarantee.**
+
+- Arguments are checked against the contract before anything is sent: `amount_usdc: 3` does not compile, and does not leave the process.
+- `quote` and `prepareTrade` move nothing. `submitSignature` accepts a `SignedRequest` only, and only `signRequest` makes one.
+- `signRequest` refuses a message addressed to another ledger account than the signer's (`YeetSignerMismatchError`).
+- Every refusal is `YeetAgentToolError` with `code` from `AgentErrorCode`: the 16 agent codes plus the account checks such as `TERMS_REQUIRED`; `WRONG_ROUTE` carries `failure.correct_url`.
+- A result without the fields the trade path needs (`quote_id`, `trade_id`, `request.message`) is `YeetValidationError`, not a silent `undefined`.
+
+The agent contract has input schemas only. The agent results are typed for the fields the [agent
+guide](../../apps/landing/agents.md) documents and the trade path reads; other fields pass through as plain JSON.
+
+## Use it with the plugin for ChatGPT
 
 ```ts
 import { createYeetClient, YeetToolError } from "yeet-sdk";
 
-const yeet = createYeetClient({ baseUrl: "https://chatgpt.yeet.win", accessToken: process.env.YEET_ACCESS_TOKEN });
+const yeet = createYeetClient({ baseUrl: "https://chatgpt.yeet.win", getAccessToken: () => process.env.YEET_ACCESS_TOKEN });
 
 const version = await yeet.getVersion();                 // no token needed
 console.log(version.trading, version.limits.tiers.map((t) => `${t.name} ${t.max_trade_usdc}`));
 
 try {
-  const quote = await yeet.callTool("yeet_propose", {    // arguments are checked before anything is sent
+  const quote = await yeet.propose({                     // one method per tool; arguments are checked before anything is sent
     request_id: crypto.randomUUID(),
     amount_usdc: "20",                                   // a decimal string; a number does not compile
     legs: [{ symbol: "WIF", parts: 6 }, { symbol: "BOME", parts: 4 }],
@@ -36,6 +85,10 @@ try {
   else throw e;
 }
 ```
+
+Every tool has its method: `yeet.coins()`, `yeet.coin({ symbol: "WIF" })`, `yeet.quote(...)`, `yeet.tradeStatus(...)`;
+`callTool(name, input)` is the same by name. Inside a host that already holds the connection (a card in ChatGPT, any
+MCP client), pass `call: (name, args) => host.callTool(name, args)` instead of a token; validation is the same.
 
 **Sign-in.** The client takes a bearer access token and does not sign anyone in. A token comes from the server's own
 OAuth 2.1 flow (Folio Auth, see the root README, "Authentication, security and privacy"), which is what ChatGPT runs
@@ -61,18 +114,18 @@ client throws `YeetAuthError` carrying that URL, and `getProtectedResource()` re
 ## Generated from the contract
 
 ```bash
-npm run gen -w yeet-sdk     # rewrites src/generated.ts from contracts/yeet-tools.json
+npm run gen -w yeet-sdk     # rewrites src/generated.ts and src/generated-agent.ts from the two contracts
 ```
 
 [`scripts/gen.ts`](scripts/gen.ts) reads the contract's JSON-schema subset and writes Zod. A keyword outside the
-subset stops the generator; none is dropped. `test/generated.test.ts` regenerates and compares, so a change to the
-contract without `npm run gen` fails `npm test`. `CONTRACT_SHA256` in the generated file is the hash of the contract
+subset stops the generator; none is dropped. `test/generated.test.ts` and `test/generated-agent.test.ts` regenerate and
+compare, so a change to either contract, or to the agent guide's list of codes, without `npm run gen` fails `npm test`. `CONTRACT_SHA256` in the generated file is the hash of the contract
 it came from, and `TOOLS_HASH` is the contract's own hash of the tool list.
 
 ## Tests
 
 ```bash
-npm test -w yeet-sdk          # 93 tests, no network
+npm test -w yeet-sdk          # 118 tests, no network
 npm run test:live -w yeet-sdk # 2 tests against https://chatgpt.yeet.win, public endpoints only
 ```
 
@@ -84,6 +137,10 @@ npm run test:live -w yeet-sdk # 2 tests against https://chatgpt.yeet.win, public
   give the same verdict.
 - **Client.** Against a local server that stands in for the HTTP surface: the bearer check and its 401, JSON and
   event-stream answers, the session id, paged `tools/list`, refusals, a drifted result, JSON-RPC errors.
+- **Agent client.** Against a local stand-in for `mcp.yeet.win` ([`test/agent-stub.ts`](test/agent-stub.ts)): the loopback
+  sign-in with PKCE, quote to settled trade with a signature the stand-in verifies, a message for another account
+  that is never signed, a forged `SignedRequest`, refusals with their codes, `WRONG_ROUTE`, malformed results, unknown
+  tools. The ported example runs against the same stand-in in both accounts.
 - **Live.** `GET /version` validates against `Version`; an `initialize` without sign-in gets 401, and the metadata it
   points to advertises `yeet:read`, `yeet:write` and `yeet:prepare`. Skipped unless `RUN_LIVE=1`, and when the network
   cannot be reached.
