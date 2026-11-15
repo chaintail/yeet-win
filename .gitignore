@@ -5,3 +5,4 @@ dist/
 /receipts/
 /packages/*/receipts/
 *.log
+/packages/widget/gallery-terms.html

@@ -269,6 +269,10 @@ async function freshen(p){
 }
 function show(data,meta){
  let kind=kindOf(data);
+//#if terms,overview
+ // The terms card: a yeet_terms or yeet_accept_terms answer, or the welcome while the current terms wait in the chat.
+ if(VIEW==='terms'?!kind&&termsOf(data):kind==='overview'&&pendingTerms(data))kind='terms';
+//#end
  if(data?.error==='TERMS_REQUIRED')markTerms(data.terms);else if(kind&&kind!=='error')termsDue=null;
  if(kind==='basket'){
   const cur=current?.kind==='basket'?current.data:null;
@@ -1242,6 +1246,91 @@ function renderOverview(d){
  return c;
 }
 //#end
+//#if terms,overview
+// ---- The terms card (yeet_terms; the welcome card shows it too while the current terms are not accepted in the chat).
+// One row per statement, in the server's order and words. The person ticks each one: the whole row is the checkbox,
+// and there is no control that ticks several. Read opens that statement's own document. Optional statements sit in
+// their own group and never hold the button back. Accept and start calls yeet_accept_terms with the version shown
+// and exactly the ticked ids; the card reports the acceptance once (`told` survives a reload, so a reopened card shows
+// it accepted). ----
+WAITING.terms='Getting the YEET terms…';SAY.add('accepted');
+let tick=new Set(),tickV=null,consent=null;   // consent: null, 'busy', 'done' or 'error'
+const T_DATE=/^(\d{4})-(\d{2})-(\d{2})/;
+const dayOf=v=>{const m=T_DATE.exec(typeof v==='string'?v:'');return m?new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):null};
+function termsOf(d){const t=d?.terms;return t&&typeof t==='object'&&T_DATE.test(t.version??'')&&Array.isArray(t.statements)&&t.statements.length?t:null}
+function pendingTerms(d){const t=termsOf(d);return !!t&&t.accepted===false&&t.mode!=='page'}
+const acceptedKey=v=>`accepted:${v}`;
+// A refusal's own JSON text: with TERMS_REQUIRED it names the current terms (errorEnvelope keeps only where to accept).
+function refusalBody(r){try{return JSON.parse(r.content.find(c=>c?.type==='text').text)}catch{return null}}
+async function acceptTerms(t){
+ if(consent==='busy'||!canCall())return;
+ consent='busy';note=null;render();
+ const confirmed=t.statements.filter(s=>tick.has(s.id)).map(s=>s.id),args={version:t.version,confirmed};
+ let r=null;
+ try{r=await callHost('yeet_accept_terms',BUILD?{...args,card_build:BUILD}:args,20000);takeBuild(r?._meta)}catch(e){if(unknownTool(e))markStale()}
+ const d=r&&r.isError!==true?unwrap(r).data:null;
+ if(termsOf(d)?.accepted===true){
+  consent='done';
+  const extra=t.statements.filter(s=>!s.required&&tick.has(s.id)).map(s=>s.text);
+  tell('accepted',acceptedKey(t.version),`The person ticked every required statement and accepted the YEET terms, version ${t.version}, in the card. Optional statements ticked: ${extra.length?extra.map(x=>`"${x}"`).join(', '):'none'}. The acceptance is recorded.`);
+  // The welcome card goes on as the welcome card, with the overview the acceptance answers with.
+  if(VIEW==='overview'&&d.overview&&typeof d.overview==='object'&&typeof d.overview.username==='string'){show(d.overview,null);note='You’re in.';render();return}
+  current={kind:'terms',data:d};render();return;
+ }
+ // The terms changed since this card opened: the refusal names the current ones, and the rows start again.
+ const v=r?.isError===true?refusalBody(r):null;
+ if(v?.error==='TERMS_REQUIRED'&&termsOf(v)&&v.terms.version!==t.version){consent=null;current={kind:'terms',data:{terms:v.terms}};note='The rules changed. Tick them again.';render();return}
+ consent='error';render();
+}
+function renderConsent(d){
+ const t=termsOf(d);if(!t)return renderError({error:'TEMPORARILY_UNAVAILABLE'});
+ if(tickV!==t.version){tickV=t.version;tick=new Set();if(consent!=='busy')consent=null}
+ const day=dayOf(t.version),c=card('consent','The yeet rules',day?`Version ${day}`:null);c.dataset.version=t.version;
+ const before=t.accepted===true&&consent!=='done'||t.accepted===false&&told.has(acceptedKey(t.version));
+ if(consent==='done'||before){
+  c.dataset.state=before?'accepted':'done';
+  if(!before){const h=mark(el('p','ct-done'),'done',true);h.append(el('span','shim','You’re in.'));c.append(h)}
+  const at=dayOf(t.accepted_at);
+  c.append(el('p','ct-intro',before?(at?`You accepted these rules on ${at}.`:'You accepted these rules.'):'Accepted. You can start now.'));
+  const g=el('div','ct-rows');for(const s of t.statements.filter(s=>s.required))g.append(consentRow(s,null));c.append(g);
+  if(note)c.append(noteLine(note));
+  c.append(noGuarantee());return c;
+ }
+ const req=t.statements.filter(s=>s.required),opt=t.statements.filter(s=>!s.required),busyNow=consent==='busy';
+ c.dataset.state=busyNow?'accepting':consent==='error'?'error':'open';
+ c.append(el('p','ct-intro','Tick each rule to start. Read opens the full text.'));
+ const prog=mark(el('p','ct-prog'),'progress');prog.setAttribute('aria-live','polite');
+ const bar=el('div','settle ct-bar'),fill=el('i');bar.append(fill);bar.setAttribute('aria-hidden','true');
+ const go=button(`yeet md wide run cta${busyNow?' signing':''}`,busyNow?'Accepting…':consent==='error'?'Try again':'Accept and start',()=>acceptTerms(t));
+ go.dataset.role=consent==='error'?'terms-retry':'terms-accept';if(busyNow)go.setAttribute('aria-busy','true');
+ const sync=()=>{
+  const n=req.filter(s=>tick.has(s.id)).length;prog.textContent=`${n} of ${req.length} ticked`;
+  fill.style.transform=`scaleX(${req.length?Math.max(.04,n/req.length):1})`;go.disabled=busyNow||n<req.length||!canCall();
+ };
+ const group=(items,label)=>{const g=el('div','ct-rows');g.setAttribute('role','group');g.setAttribute('aria-label',label);for(const s of items)g.append(consentRow(s,sync,busyNow));return g};
+ c.append(group(req,'Required'));
+ if(opt.length){c.append(el('p','ct-l','Optional'),group(opt,'Optional'))}
+ if(consent==='error')c.append(alertBox('That didn’t go through','Nothing was recorded. Your ticks are still here.','terms-error'));
+ c.append(prog,bar);sync();
+ const box=mark(el('div','acts-row'),'actions');box.append(go);c.append(box);
+ const page=t.page_url?fundUrl(t.page_url):null;
+ if(!canCall()&&page){const a=link('Open the YEET terms page',page);a.dataset.role='terms-link';c.append(a)}
+ if(note)c.append(noteLine(note));
+ c.append(noGuarantee());
+ return c;
+}
+/** One statement: the whole row toggles its checkbox; Read opens the statement's document. sync null: read only. */
+function consentRow(s,sync,off){
+ const r=el('div','ct-row'),b=el('button','ct-tick'),box=el('i','ct-box');r.dataset.id=s.id;
+ const set=on=>{r.dataset.on=String(on);b.setAttribute('aria-checked',String(on));box.replaceChildren(...(on?[use('i-check')]:[]))};
+ b.type='button';b.setAttribute('role','checkbox');b.append(box,el('span','ct-tx',s.text));
+ if(sync){set(tick.has(s.id));b.disabled=!!off;b.onclick=()=>{if(tick.has(s.id))tick.delete(s.id);else tick.add(s.id);set(tick.has(s.id));if(consent==='error'){consent=null;render();return}sync()}}
+ else{set(true);b.disabled=true}
+ r.append(b);
+ const u=fundUrl(s.url);if(u){const a=link('Read',u);a.classList.add('ct-read');a.setAttribute('aria-label',`Read: ${s.text}`);r.append(a)}
+ return r;
+}
+//#end
 //#if fund
 // ---- Add funds: two ways. "Send USDC" shows the person's own YEET deposit address in full (card-only
 // _meta['yeet/deposit'], never in what the model reads), a Copy button, a QR code and the one network to send on.
@@ -1678,6 +1767,9 @@ function render(){
  let node;const kind=!current||current.kind==='waiting'?'waiting':current.kind;
  if(kind==='waiting')node=el('div','yc waiting',WAITING[VIEW]??'Loading…');
  else try{
+//#if terms,overview
+  if(current.kind==='terms')node=renderConsent(current.data);else
+//#end
   node=current.kind==='overview'?renderOverview(current.data):current.kind==='coin'?renderCoin(current.data):current.kind==='fund'?renderFund(current.data):current.kind==='referral'?renderReferral(current.data):current.kind==='basket'?renderBasket(current.data):current.kind==='receipt'?renderReceipt(current.data):current.kind==='home'?renderHome(current.data)
    :current.kind==='portfolio'?renderPortfolio(current.data):current.kind==='leaderboard'?renderLeaderboard(current.data):current.kind==='spin'?renderSpin(current.data)
    :current.kind==='lucky'?renderLucky(current.data):current.kind==='checkin'?renderCheckin(current.data):renderError(current.data,current.proposal_id);
