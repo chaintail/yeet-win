@@ -27,17 +27,23 @@ for (const bridge of ['apps', 'openai']) {
     } finally { await card.close(); }
   });
 
-  // With a streak of 2 days or more and today's spins done, the report says the spins are done.
-  test(`${bridge}: a daily spin at a streak of 2 or more says the spins are done; never at 0 or 1, never while a spin is left`, async () => {
-    const REMIND = (n) => ` Today's spins are done.`;
+  // A spin that landed with today's spins done: the report says today's spins are done.
+  test(`${bridge}: a landed spin with today's spins done says today's spins are done; never while a spin is left or when the spin fails`, async () => {
+    const REMIND = () => ` Today's spins are done.`;
     const spun = async (streak, left = 0) => {
       const drawn = fixture('spin').result; Object.assign(drawn.structuredContent, {streak_days: streak, spins_available: left, next_spin_at: new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z')});
       const card = await mount('wheel', {bridge, initial: fixture('wheel').result, tools: {daily_spin: () => drawn}});
       try { await card.click(hub(card)); await land(card); const {said} = card.reports(); assert.equal(said.length, 1); assert.ok(said[0].length <= 600 + 'YEET card: '.length); return said[0]; } finally { await card.close(); }
     };
-    for (const n of [2, 5]) { const s = await spun(n); assert.ok(s.endsWith(` XP in all.${REMIND(n)}`), s); assert.match(s, new RegExp(`Streak: ${n} days;`)); }
-    for (const n of [0, 1]) assert.doesNotMatch(await spun(n), /spins are done/);
-    assert.doesNotMatch(await spun(5, 1), /spins are done/, 'a spin is still waiting');
+    for (const n of [1, 2, 5]) {
+      const s = await spun(n); assert.ok(s.endsWith(` XP in all.${REMIND()}`), s); assert.match(s, new RegExp(`Streak: ${n} days?;`));
+      assert.doesNotMatch(s, /Not now|about this time/);
+    }
+    const waiting = await spun(5, 1);
+    assert.doesNotMatch(waiting, /spins are done|Remind me/, 'a spin is still waiting');
+    // A draw that fails tells the model nothing, so no reminder is offered.
+    const card = await mount('wheel', {bridge, initial: fixture('wheel').result});
+    try { await card.click(hub(card)); await land(card); await flush(); assert.deepEqual(card.reports().said.filter((t) => /Remind me|spins are done/.test(t)), []); } finally { await card.close(); }
   });
 
   test(`${bridge}: a trade refused for cost is told with the reason and that nothing left the wallet; the card keeps its own message`, async () => {

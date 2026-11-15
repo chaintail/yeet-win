@@ -713,6 +713,8 @@ function fairArgs(){
 }
 //#end
 /** A spin the person just made, for the model: the coin, the XP, the stamp count, the streak, an extra spin. */
+//#if wheel
+//#end
 function tellSpin(d){
  const L=WheelCard.logic.normalizeLucky(d);
  if(L){if(L.coin)tell('lucky',`lucky:${L.lucky_id}`,`The lucky wheel landed on ${L.coin}. The offer on the card: YEET ${L.amount_usdc} USDC into ${L.coin} for a bonus daily spin and a ${L.coin} stamp.`);return}
@@ -720,8 +722,8 @@ function tellSpin(d){
  const s=d.stamp&&safeSymbol(d.stamp.coin)?d.stamp:null,left=Number.isInteger(d.spins_available)?d.spins_available:0;
  const stamp=s?` and a ${s.coin} stamp, ${s.filled} of ${s.slots} on their ${s.coin} card${s.set_completed?` (the set is complete${d.set_bonus_xp>0?`, ${d.set_bonus_xp} bonus XP`:''})`:''}`:'';
  const extra=left>0?`${left} extra spin${left===1?'':'s'} earned and waiting${d.extra_spin_reason==='streak_milestone'?' (streak milestone)':d.extra_spin_reason==='trade_bonus'?' (bonus from their YEET)':''}`:'no extra spin';
- // A streak of 2 days or more, and today's spins done: the report says so.
- const remind=Number.isInteger(d.streak_days)&&d.streak_days>=2&&left===0?` Today's spins are done.`:'';
+ // A spin that landed and today's spins done: the report says so.
+ const remind=Number.isInteger(d.streak_days)&&left===0?` Today's spins are done.`:'';
  tell('spin',`spin:${d.next_spin_at}:${d.total}`,`Daily check-in done. The wheel${s?` landed on ${s.coin}:`:' paid'} ${d.xp_won} XP${stamp}. Streak: ${d.streak_days} day${d.streak_days===1?'':'s'}; ${extra}; ${Number(d.total).toLocaleString('en-US')} XP in all.${remind}`);
 }
 /** The wheel card for what the card holds now: the home xp block, today's last spin, a lucky wheel. */
