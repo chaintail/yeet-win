@@ -127,10 +127,10 @@ export async function mount(view, {bridge = 'apps', initial = null, tools = {}, 
       }
       await flush();
     },
-    /** The basket's Preview step, as a person opens it: the quote detail and the YEET button. */
+    /** Preview YEET, as a person taps it: the shares lock, each coin shows its estimate, the YEET button appears. */
     async preview() { const b = win.document.querySelector('button[data-role=preview]'); if (b) await card.click(b); return card; },
-    /** The basket's Change step: the amount chips and the coin steppers. */
-    async change() { const b = win.document.querySelector('button[data-role=edit][aria-expanded=false]'); if (b) await card.click(b); return card; },
+    /** Change, as a person taps it on a locked basket: back to the steppers and the amount (the basket opens there). */
+    async change() { const b = win.document.querySelector('button[data-role=change]'); if (b) await card.click(b); return card; },
     async close() { await win.happyDOM.abort(); await win.happyDOM.close(); },
   };
   if (initial && bridge === 'apps') await card.deliver(initial);

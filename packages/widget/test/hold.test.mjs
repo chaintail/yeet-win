@@ -102,7 +102,7 @@ test('SKEET is press and hold too; a button that cannot trade has no hold hint',
     assert.equal(trade(card).getAttribute('aria-label'), 'Press and hold to SKEET');
     await card.hold(trade(card)); assert.equal(traded(card), 1);
   } finally { await card.close(); }
-  const stale = await mount('basket', {step: 'preview', initial: withExpiry(fixture('basket').result, -5000)});
+  const stale = await mount('basket', {step: 'preview', serverTools: false, initial: withExpiry(fixture('basket').result, -5000)});
   try { assert.equal(trade(stale).disabled, true); assert.equal(stale.$('[data-role=hold-hint]'), null); down(stale, trade(stale)); assert.ok(!trade(stale).classList.contains('holding')); } finally { await stale.close(); }
 });
 

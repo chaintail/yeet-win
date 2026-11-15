@@ -336,10 +336,10 @@ test('card: when nothing was sent, each coin says so and its funds are still in 
   } finally { await card.close(); }
 });
 
-test('card: a buy basket says the tier and what is left today; a sell never does', async () => {
-  const card = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(fixture('basket').result, 110_000)});
+test('card: a buy basket says the tier and what is left today beside the amount; a sell never does', async () => {
+  const card = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket').result, 110_000)});
   try { assert.equal(card.$('.caps').textContent, 'Noob · $75.00 left today'); } finally { await card.close(); }
-  const sell = await mount('basket', {step: 'preview', bridge: 'openai', initial: withExpiry(fixture('basket-skeet').result, 110_000)});
+  const sell = await mount('basket', {bridge: 'openai', initial: withExpiry(fixture('basket-skeet').result, 110_000)});
   try { assert.equal(sell.$('.caps'), null); } finally { await sell.close(); }
 });
 
