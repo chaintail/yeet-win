@@ -1,4 +1,4 @@
-<p align="center"><a href="https://x.com/ClaudeDotDo/status/2121747598432206915">YEET on X</a> · <a href="https://yeet.win/blog/magic-of-near-intents/">Blog: The Magic of NEAR Intents</a></p>
+<p align="center"><a href="https://x.com/ClaudeDotDo/status/2121747598432206915">YEET on X</a> · <a href="https://tryfolio.io/blog/magic-of-near-intents/">Blog: Many Doors, One Ledger</a></p>
 
 <p align="center">
   <a href="https://yeet.win"><img src="brand/mark.svg" alt="YEET" width="88"></a>
