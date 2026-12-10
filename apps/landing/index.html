@@ -33,7 +33,7 @@
 <link rel="stylesheet" href="tokens.css?v=16">
 <link rel="stylesheet" href="ui.css?v=16">
 <link rel="stylesheet" href="wheel.css?v=16">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=20">
 <link rel="stylesheet" href="marlin.css?v=16">
 <link rel="stylesheet" href="agents.css?v=2">
 <script>document.documentElement.className = "js";
@@ -225,14 +225,25 @@
     <button class="modal-x" type="button" data-close aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <h3 id="add-h">Add YEET to ChatGPT</h3>
     <div class="vid" id="vid">
+      <div class="clip" aria-hidden="true">
+        <video id="clip" autoplay muted loop playsinline disablepictureinpicture preload="metadata" tabindex="-1" data-poster="media/install-clip-poster.jpg?v=3">
+          <source data-src="media/install-clip.webm?v=3" type="video/webm">
+          <source data-src="media/install-clip.mp4?v=3" type="video/mp4">
+        </video>
+      </div>
+      <button class="clip-play" id="clip-play" type="button" aria-label="Play the clip" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>Play</button>
       <ol class="vid-lines" id="vid-lines">
-        <li>Open Plugins in ChatGPT.</li>
-        <li>Tap the plus button, then <b>Add custom MCP server</b>.</li>
-        <li>Type the name <b>yeet</b>.</li>
-        <li>Paste the link you just copied.</li>
-        <li>Tick the box and you're ready to go.</li>
+        <li data-t="0">In Plugins, open the <b>Personal</b> tab, tap <b>+</b> and pick <b>Add custom MCP server</b>.</li>
+        <li data-t="2.33">Name it <b>yeet</b>.</li>
+        <li data-t="5.07">Paste the link into <b>Connection</b>.</li>
+        <li data-t="7.03">Tick the box, then tap <b>Create as a plugin</b>.</li>
+        <li data-t="10.43">Tap <b>Connect yeet</b> and sign in.</li>
       </ol>
     </div>
+    <button class="urlchip" id="copy-url-m" type="button" data-copy="https://chatgpt.yeet.win" aria-label="Copy https://chatgpt.yeet.win">
+      <span class="url">https://chatgpt.yeet.win</span>
+      <span class="cp"><svg><use href="#i-copy"/></svg><span class="cpt" data-idle="Copy" data-done="Copied">Copy</span></span>
+    </button>
     <p class="back">Come back here when you're done.</p>
     <a class="btn act big" id="open-gpt" href="https://chatgpt.com/plugins?directoryTab=personal" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
   </div>
@@ -243,7 +254,7 @@
 <script src="wheel.js?v=16"></script>
 <script src="coins.js?v=16"></script>
 <script src="shatter.js?v=16"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=20"></script>
 <script src="marlin.js?v=16"></script>
 </body>
 </html>

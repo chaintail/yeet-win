@@ -261,7 +261,10 @@
   });
 
   var copyBtn = $("#copy-url"), status = $("#status");
-  if (copyBtn) {
+  // the step 1 chip and the one in the add-to-ChatGPT modal copy the same link
+  bindCopy(copyBtn); bindCopy($("#copy-url-m"));
+  function bindCopy(copyBtn) {
+    if (!copyBtn) return;
     var label = copyBtn.querySelector(".cpt"), timer;
     copyBtn.addEventListener("click", function (e) {
       UI.copy(copyBtn.getAttribute("data-copy")).then(function (ok) {
@@ -324,16 +327,53 @@
   // ---------- add-to-ChatGPT modal ----------
   var modal = $("#add-modal"), card = modal && $(".modal-card", modal), openGpt = $("#open-gpt"), addBtn = $("#add-btn"), lastFocus = null, opened = false;
   function focusables() { return $$('a[href], button:not([disabled])', card).filter(function (el) { return el.offsetParent !== null; }); }
-  function loadVideo() {
-    var box = $("#vid");
-    if (!box || box.querySelector("video")) return;
-    var v = doc.createElement("video");
-    v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
-    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-label", "Adding YEET in ChatGPT");
-    v.addEventListener("loadeddata", function () { box.classList.add("has-video"); try { v.play(); } catch (e) { /* stays on its first frame */ } });
-    v.addEventListener("error", function () { v.remove(); });
-    v.src = "/media/add-to-chatgpt.mp4";
-    box.insertBefore(v, box.firstChild);
+  // the install clip: nothing is fetched until the modal opens; reduced motion and Save-Data get the poster and a Play button
+  var vid = $("#vid"), clip = $("#clip"), clipPlay = $("#clip-play"), clipSteps = $$("#vid-lines li");
+  var STEP_AT = clipSteps.map(function (li) { return parseFloat(li.getAttribute("data-t")) || 0; });
+  var still = RM || !!(navigator.connection && navigator.connection.saveData);
+  function clipSources() {
+    if (!clip || clip.dataset.on) return;
+    clip.dataset.on = "1";
+    $$("source", clip).forEach(function (s) { s.src = s.getAttribute("data-src"); });
+    clip.load();
+  }
+  function clipPlayNow() {
+    if (!clip) return;
+    var p = clip.play();
+    if (p && p.catch) p.catch(function () { if (clipPlay) clipPlay.hidden = false; });
+  }
+  function lightStep(n) { clipSteps.forEach(function (li, i) { li.classList.toggle("on", i === n); }); }
+  function clipOpen() {
+    if (!clip) return;
+    if (!clip.poster) clip.poster = clip.getAttribute("data-poster");
+    if (still && !clip.dataset.on) { clip.autoplay = false; clip.removeAttribute("autoplay"); if (clipPlay) clipPlay.hidden = false; return; }
+    clipSources();
+    if (clipPlay) clipPlay.hidden = true;
+    clipPlayNow();
+  }
+  function clipClose() {
+    if (!clip || !clip.dataset.on) return;
+    clip.pause();
+    try { clip.currentTime = 0; } catch (e) { /* not seekable yet */ }
+    lightStep(-1);
+  }
+  if (clip && vid && clipSteps.length) {
+    clip.addEventListener("timeupdate", function () {
+      var t = clip.currentTime, n = 0;
+      for (var i = 0; i < STEP_AT.length; i++) if (t >= STEP_AT[i]) n = i;
+      lightStep(n);
+    });
+    clip.addEventListener("playing", function () { vid.classList.add("sync"); if (clipPlay) clipPlay.hidden = true; });
+    // tapping a step jumps the clip to it
+    clipSteps.forEach(function (li, i) {
+      li.addEventListener("click", function () {
+        if (!vid.classList.contains("sync")) return;
+        try { clip.currentTime = STEP_AT[i] + .05; } catch (e) { /* not seekable yet */ }
+        lightStep(i);
+        if (clip.paused) clipPlayNow();
+      });
+    });
+    if (clipPlay) clipPlay.addEventListener("click", function () { clipSources(); clipPlay.hidden = true; clipPlayNow(); });
   }
   function openModal() {
     if (!modal) return;
@@ -342,7 +382,7 @@
     opened = false;
     if (openGpt) { openGpt.textContent = "Open ChatGPT"; openGpt.target = "_blank"; openGpt.removeAttribute("role"); }
     modal.hidden = false;
-    loadVideo();
+    clipOpen();
     void modal.offsetWidth;
     modal.classList.add("open");
     setTimeout(function () { try { (openGpt || card).focus(); } catch (e) { /* no focus */ } }, 30);
@@ -350,6 +390,8 @@
   function closeModal() {
     if (!modal || modal.hidden) return;
     modal.classList.remove("open");
+    clipClose();
+    if (location.hash === "#install" && history.replaceState) history.replaceState(null, "", location.pathname + location.search);
     setTimeout(function () { modal.hidden = true; }, RM ? 0 : 320);
     if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* gone */ }
     if (done < 2) { setDone(2); reveal(3); }
@@ -453,7 +495,9 @@
       }, freezeAt !== null ? 1700 : 1500);
     });
   }
-  if (params.get("modal") === "1") window.addEventListener("load", function () { setTimeout(openModal, 300); });
+  // #install is a deep link to the modal (?modal=1 still works)
+  if (params.get("modal") === "1" || location.hash === "#install") window.addEventListener("load", function () { setTimeout(openModal, 300); });
+  window.addEventListener("hashchange", function () { if (location.hash === "#install" && modal && modal.hidden) openModal(); });
 })();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
