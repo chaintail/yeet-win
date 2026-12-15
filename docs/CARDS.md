@@ -19,6 +19,14 @@ is what a card shows for one kind of result, a **state** is one condition of a v
 
 Every card can also show the small line **"YEET was updated. Refresh YEET in ChatGPT"** (see "A stale card").
 
+## CoinGecko's check
+
+A quote can carry `_meta["yeet/check"]` (the server's `docs/COINGECKO-CHECKS.md`). Preview then shows **Coin check** above the trade
+button: one line per coin with its level, the numbers and flags when unfolded, "Data powered by CoinGecko" and the time. Nothing
+there changes the trade button. Without the block the card is as before; with an empty one it says CoinGecko did not answer in time.
+`check-v1.html` is the card of the server's own `yeet_check` tool: one token, the tokens that share a name, or the trending pools.
+It is not in the contract's card list, so the tools version stays. Source: `src/check-panel.*`, `src/check-card.*`.
+
 ## Rules every card follows
 
 - **Press and hold.** A button that leads to a trade (YEET, SKEET, the lucky YEET) fills for 0.8 s while held and
@@ -222,4 +230,4 @@ ChatGPT with the trusted-device step above, and the card tells the model once.
 
 `index.mjs` `PARTS` names which views carry the wheel card and the trade run; `//#if a,b` ... `//#end` blocks in the
 runtime and `/*#if a,b*/` ... `/*#end*/` in the stylesheet stay only in those views. The share picture carries only the
-outlines of the lines it sets (`SHARE_WORDS`). Every template is under 300 KB (`build.mjs`).
+outlines of the lines it sets (`SHARE_WORDS`). Every template is under 320 KB (`build.mjs`).

@@ -12,6 +12,7 @@ const TYPE=__TYPE__;       // display outlines: Archivo Italic, wide and narrow 
 const BRAND=__BRAND__;     // {logo,mark}: the wordmark and the mark as {box,d}
 const WheelCard=__WHEELCARD__(window); // src/wheel-card.js: the daily wheel (views home and wheel) and the lucky wheel (view lucky)
 const Fair=__FAIR__; // packages/fair/fair.mjs: the fair wheel's check, run in the card (views with the daily wheel; null elsewhere)
+const Check=__CHECK__(window); // src/check-panel.js: CoinGecko's check beside a quote (views with a basket; null elsewhere)
 const SIGNING=__SIGNING__(__WALLET_REQUEST__);   // src/trade-signing.js over src/vendor/wallet-request.mjs
 const signerCfg=__SIGNER__;  // {app_id,script,page}: build-time; a result's _meta['yeet/signer'] overrides
 const BUILD=__BUILD__;     // the yeet-win commit this template was built from; null for a local build
@@ -246,6 +247,27 @@ function kindOf(d){
  if(Number.isInteger(d.xp_won))return 'spin';
  return null;
 }
+// CoinGecko's check on this very quote (card-only _meta['yeet/check']): what the person reads before the trade button.
+// It belongs to one revision; without one for the current quote nothing is drawn. No button ever looks at it.
+let checkOf=null;const checkOpen=new Set();
+function takeCheck(p,meta){const v=meta?.['yeet/check'];checkOf=v&&typeof v==='object'?{key:`${p.proposal_id}:${p.revision}`,v}:checkOf?.key===`${p.proposal_id}:${p.revision}`?checkOf:null}
+// The quote was ready before CoinGecko's answer: ask once for this revision, beside everything else. Whatever comes of
+// it, the trade goes on; a host that does not know the tool yet is no reason to call the card stale (callHost, not callTool).
+const lateAsked=new Set();
+async function lateCheck(p){
+ const key=`${p.proposal_id}:${p.revision}`;
+ if(checkOf?.key!==key||checkOf.v.status!=='pending'||lateAsked.has(key)||!canCall())return;
+ lateAsked.add(key);
+ try{
+  const r=await callHost('yeet_check',{proposal_id:p.proposal_id,...(BUILD?{card_build:BUILD}:{})},8000),v=r?._meta?.['yeet/check'];
+  if(v&&v.revision===p.revision&&checkOf?.key===key){checkOf={key,v};if(current?.kind==='basket'&&peek===p.proposal_id&&!hold&&TRADE.phase==='idle'&&!busy)render()}
+ }catch{/* no check for this quote */}
+}
+function checkPanel(key){
+ if(!Check||checkOf?.key!==key)return null;
+ try{const open=async(e,url)=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(url)}catch{/* the link stays a link */}};
+  return mark(Check.quote(checkOf.v,{opened:checkOpen,open,onToggle:reportHeight}),'check')}catch{return null}
+}
 function takeConfirm(p,meta){
  const c=meta?.[CONFIRM_KEY];const key=`${p.proposal_id}:${p.revision}`;
  const expires=typeof c?.expires_at==='string'?Date.parse(c.expires_at):NaN;
@@ -282,7 +304,7 @@ function show(data,meta){
   if(state.trade_id&&state.proposal_id===data.proposal_id){current={kind:'receipt',data:{trade_id:state.trade_id,direction:data.direction,status:'submitted',legs:[]}};render();poll(0);return}
   // A new basket opens on its coins; a new revision of the one in Preview (a requote, the price moved) stays there.
   if(previewing===data.proposal_id){peek=data.proposal_id;previewing=null}else if(peek!==data.proposal_id)peek=null;
-  takeConfirm(data,meta);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
+  takeConfirm(data,meta);takeCheck(data,meta);lateCheck(data);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
   // A new quote, or a new revision of it, starts with an idle trade button.
   if(TRADE.key!==`${data.proposal_id}:${data.revision}`&&!busy){TRADE.phase='idle';TRADE.key=null}
  }
@@ -1099,6 +1121,7 @@ function renderBasket(p){
    if(skeet){const legs=p.legs.slice(0,5);if(legs.length&&legs.every(l=>typeof l?.min_out==='string'&&DECIMAL.test(l.min_out)&&Number(l.min_out)>0))bits.push(`At least ${usdFmt.format(legs.reduce((a,l)=>a+Number(l.min_out),0))}`)}
    bits.push(`Cost ${pct(t.cost_pct)??'—'}`,`Lands in ${landsIn(t.time_estimate_s).replace(/^Usually/,'usually').replace(/^About/,'about')}`);
    const q=mark(el('p','fine qline',bits.join(' · ')),'quote',true);q.dataset.role='quote';if((p.warnings||[]).includes('COST_HIGH'))q.classList.add('high');c.append(q)}
+  const check=TRADE.phase==='idle'&&!signin?checkPanel(key):null;if(check)c.append(check);
   const live=canTap(p)&&!short;
   if(signin&&TRADE.key===key)c.append(signinBox());
   // The signer loads while the quote is up, so a tap goes straight to signing.

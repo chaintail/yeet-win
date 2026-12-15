@@ -6,3 +6,4 @@ dist/
 /packages/*/receipts/
 *.log
 /packages/widget/gallery-terms.html
+!.env.example

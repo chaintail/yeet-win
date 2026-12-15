@@ -16,10 +16,10 @@ test('templates.json lists one versioned ui://yeet URI per view', () => {
 });
 
 for (const [uri, file] of Object.entries(templates)) {
-  test(`${file}: under 300 KB, self-contained, no banned words`, () => {
+  test(`${file}: under 320 KB, self-contained, no banned words`, () => {
     const html = readFileSync(new URL(file, dist), 'utf8');
     assert.equal(html, cardHtml(file.replace('-v1.html', '')), 'dist is up to date');
-    assert.ok(Buffer.byteLength(html) < 300 * 1024, `${Buffer.byteLength(html)} bytes`);
+    assert.ok(Buffer.byteLength(html) < 320 * 1024, `${Buffer.byteLength(html)} bytes`);
     assert.deepEqual(html.match(BANNED) ?? [], [], `${uri}: banned words`);
     assert.ok(!/__[A-Z_]+__/.test(html), 'every stamp filled');
     assert.equal((html.match(/<\/script>/g) || []).length, 1, 'one script element, never closed early');

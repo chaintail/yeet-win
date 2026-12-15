@@ -133,6 +133,22 @@ export function cardBuild(env = process.env) {
  *  with the server and the entry tool's schema, a card has no use for it). */
 export const APP = Object.freeze((({manage_url, refresh_label, refresh_steps}) => ({manage_url, refresh_label, refresh_steps}))(contract['x-yeet-app']));
 
+/** CoinGecko's check (src/check-panel.js): one function expression, called with a window. On the cards that hold a basket
+ *  and on the check card. */
+export const checkSource = () => noLineComments(read('./src/check-panel.js')).trim();
+const checkStyle = () => read('./src/check-panel.css');
+/** The card of the connector's own yeet_check tool. Not in the contract's card list: a card there changes the tools
+ *  version, and with it every connected person has to refresh (docs/CARDS.md "Tools version"). */
+export const CHECK_CARD = Object.freeze({file: 'check-v1.html', uri: 'ui://yeet/check-v1.html', title: 'YEET coin check'});
+export function checkCardHtml({build = cardBuild()} = {}) {
+  const script = noLineComments(read('./src/check-card.js')).replace('__CHECK__', () => checkSource()).replace('__BUILD__', () => scriptJson(build));
+  return read('./src/yeet-card.html')
+    .replace('__TITLE__', () => CHECK_CARD.title)
+    .replace('__VIEW_NAME__', () => 'check')
+    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), 'check')) + checkStyle() + read('./src/check-card.css'))
+    .replace('__SCRIPT__', () => script.replaceAll('</script', '<\\/script'));
+}
+
 /** The complete HTML for one view. */
 export function cardHtml(view, {signer = signerConfig(), build = cardBuild()} = {}) {
   if (!VIEWS.includes(view)) throw new Error(`Unknown card view: ${view}`);
@@ -152,12 +168,13 @@ export function cardHtml(view, {signer = signerConfig(), build = cardBuild()} = 
     .replace('__TYPE__', () => (trade ? scriptJson(shareType()) : 'null'))
     .replace('__BRAND__', () => scriptJson(brandMarks()))
     .replace('__WHEELCARD__', () => (wheel ? noLineComments(forView(wheelCardSource(), view)) : NO_WHEEL))
+    .replace('__CHECK__', () => (trade ? checkSource() : '(()=>null)'))
     .replace('__FAIR__', () => (hasPart(view, 'daily') ? fairSource() : 'null'));
   // Function replacers: inserted text may contain `$` sequences that string replacement would expand.
   return read('./src/yeet-card.html')
     .replace('__TITLE__', () => CARDS[view].title)
     .replace('__VIEW_NAME__', () => view)
-    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), view) + (wheel ? forView(read('./src/wheel-card.css'), view) : '')))
+    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), view) + (wheel ? forView(read('./src/wheel-card.css'), view) : '')) + (trade ? checkStyle() : ''))
     .replace('__SCRIPT__', () => script.replaceAll('</script', '<\\/script'));
 }
 
