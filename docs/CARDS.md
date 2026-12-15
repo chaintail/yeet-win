@@ -19,12 +19,15 @@ is what a card shows for one kind of result, a **state** is one condition of a v
 
 Every card can also show the small line **"YEET was updated. Refresh YEET in ChatGPT"** (see "A stale card").
 
-## CoinGecko's check
+## Yeet Check and the check on a quote
 
 A quote can carry `_meta["yeet/check"]` (the server's `docs/COINGECKO-CHECKS.md`). Preview then shows **Coin check** above the trade
 button: one line per coin with its level, the numbers and flags when unfolded, "Data powered by CoinGecko" and the time. Nothing
 there changes the trade button. Without the block the card is as before; with an empty one it says CoinGecko did not answer in time.
-`check-v1.html` is the card of the server's own `yeet_check` tool: one token, the tokens that share a name, or the trending pools.
+`check-v1.html` is the Yeet Check card, of the server's own `yeet_check` tool: the verdict on one token, the tokens that share a name, or the
+trending pools. For one token: the status, a headline, what $100 gets back if sold again at once, the address, and a row per question that opens. The
+YEET button asks the chat for a basket ("YEET WIF"), as the coin card's does; it stays with a bad verdict and is gone on a copy, unless YEET
+sells the real coin. Full addresses come in `_meta["yeet/check"]` and are never in what the model reads. Every sentence is the server's.
 It is not in the contract's card list, so the tools version stays. Source: `src/check-panel.*`, `src/check-card.*`.
 
 ## Rules every card follows
