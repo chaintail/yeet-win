@@ -2,7 +2,9 @@
 // with a broken check.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {fixture, flush, mount, withExpiry} from './fake-host.mjs';
+import {fixture, flush, mount as mountCard, withExpiry} from './fake-host.mjs';
+import {checkCardHtml} from '../index.mjs';
+const mount = (view, o) => mountCard(view, view === 'check' ? {...o, html: checkCardHtml()} : o);
 const coin = (over = {}) => ({symbol: 'WIF', level: 'caution', flags: [{level: 'caution', code: 'NEW_POOL', text: 'New: its oldest pool we found is 3 days old.'}], missing: ['top holders'], as_of: '2026-12-15T09:55:00Z',
   page: 'https://www.coingecko.com/en/coins/dogwifcoin', quote_gap_pct: 2.9, price_usd: '0.104113', liquidity_usd: 3050974, volume_24h_usd: 536586, pool_age_days: 3, trades_1h: {buys: 63, sells: 18, traders: 5}, trades_24h: {buys: 1060, sells: 1287, traders: 151}, top10_pct: null, holders: null, ...over});
 const check = (over) => ({status: 'ready', source: 'CoinGecko', as_of: '2026-12-15T09:55:00Z', level: 'caution', coins: [coin(over)]});
@@ -52,7 +54,7 @@ const open = (over, meta) => mount('check', {bridge: 'openai', initial: {structu
 test('Yeet Check, a copy: one verdict, what $100 gets back, both addresses, and no buy button', async () => {
   const c = await open({}, {address: FAKE, real: LISTED, copies: []});
   assert.match(c.$('[data-role=status]').textContent, /Copycat/); assert.match(c.$('h1').textContent, /That’s not Circle xStock/);
-  assert.match(c.$('[data-role=exit]').textContent, /You put in\$100You get back\$1\.44/); assert.ok(c.$('[data-role=exit]').classList.contains('high'));
+  assert.match(c.$('[data-role=exit]').textContent, /\$100 in \$1\.44 back/); assert.ok(c.$('[data-role=exit]').classList.contains('high'));
   assert.equal(c.$('.yk-t code').textContent, FAKE); assert.match(c.$('[data-row=real]').textContent, new RegExp(LISTED));
   assert.match(c.$('[data-row=holders]').textContent, /GpMZ…xFbL.*96%/); assert.equal(c.$('[data-role=check-yeet]'), null); assert.match(c.text(), /YEET doesn’t sell this one/);
   assert.match(c.$('[data-role=ck-source]').textContent, /Data powered by CoinGecko/);
@@ -85,4 +87,20 @@ test('the check card: a list, a pick by the card-only address, and back', async 
   c.$('ol button').click(); await flush();
   assert.deepEqual(c.calls, [{name: 'yeet_check', args: {query: mint}}]); assert.match(c.text(), /Not on YEET’s menu/);
   c.$('[data-role=back]').click(); assert.match(c.text(), /Which one/);
+});
+test('Yeet Check, one tap: the rest is folded, and opening it once shows every check, the full address and the sources', async () => {
+  const c = await open({summary: 'It calls itself Circle xStock. 5 more things to look at below.'}, {address: FAKE, real: LISTED}), d = c.$('[data-role=checks]');
+  assert.equal(c.$$('details').length, 1); assert.equal(d.open, false); assert.match(d.querySelector('summary').textContent, /See all checks 5 more things to look at/);
+  assert.equal(c.$('.yk-p').textContent, 'It calls itself Circle xStock.');
+  for (const id of ['real', 'exit', 'holders', 'sources']) assert.ok(d.querySelector(`[data-row=${id}]`));
+  assert.equal(d.querySelector('.yk-t code').textContent, FAKE);
+  for (const s of ['[data-role=status]', 'h1', '[data-role=exit]', '[data-role=ck-source]']) assert.equal(c.$(s).closest('details'), null);
+});
+test('Yeet Check, no double number: a headline that is the exit itself is kept for screen readers only', async () => {
+  const c = await open({headline: 'Put in $100, get back $1.44.'}, {address: FAKE});
+  assert.equal(c.$('h1').className, 'sr'); assert.match(c.$('[data-role=exit]').textContent, /\$1\.44 back/);
+});
+test('Yeet Check, gaps: no test sale shows no number, and a notice is named before it is opened', async () => {
+  const c = await open({exit: null, level: 'unknown', rows: [row('notice', 'caution', 'CoinGecko’s notice', 'Read this one first', ['Drained.'])]}, {address: FAKE});
+  assert.equal(c.$('[data-role=exit]'), null); assert.match(c.$('summary').textContent, /CoinGecko’s note and all checks/); assert.match(c.$('[data-row=notice]').textContent, /Drained\./);
 });

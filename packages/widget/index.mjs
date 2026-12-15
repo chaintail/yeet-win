@@ -138,14 +138,15 @@ export const APP = Object.freeze((({manage_url, refresh_label, refresh_steps}) =
 export const checkSource = () => noLineComments(read('./src/check-panel.js')).trim();
 const checkStyle = () => read('./src/check-panel.css');
 /** The card of the connector's own yeet_check tool. Not in the contract's card list: a card there changes the tools
- *  version, and with it every connected person has to refresh (docs/CARDS.md "Tools version"). */
-export const CHECK_CARD = Object.freeze({file: 'check-v1.html', uri: 'ui://yeet/check-v1.html', title: 'Yeet Check'});
+ *  version, and with it every connected person has to refresh (docs/CARDS.md "Tools version"). v2: the one-panel look, at
+ *  its own address because ChatGPT may keep the card it read at the first one. */
+export const CHECK_CARD = Object.freeze({file: 'check-v2.html', uri: 'ui://yeet/check-v2.html', title: 'Yeet Check'});
 export function checkCardHtml({build = cardBuild()} = {}) {
   const script = noLineComments(read('./src/check-card.js')).replace('__CHECK__', () => checkSource()).replace('__BUILD__', () => scriptJson(build));
   return read('./src/yeet-card.html')
     .replace('__TITLE__', () => CHECK_CARD.title)
     .replace('__VIEW_NAME__', () => 'check')
-    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), 'check')) + checkStyle() + read('./src/check-card.css'))
+    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), 'check')) + checkStyle() + noCssComments(read('./src/check-card.css')))
     .replace('__SCRIPT__', () => script.replaceAll('</script', '<\\/script'));
 }
 

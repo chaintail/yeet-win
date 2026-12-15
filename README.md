@@ -23,7 +23,7 @@
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
   <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/node_24-339933?style=flat&logo=nodedotjs&logoColor=white"></a>
-  <a href="#quick-start"><img alt="708 tests passing" src="https://img.shields.io/badge/708_tests_passing-22A35A?style=flat"></a>
+  <a href="#quick-start"><img alt="711 tests passing" src="https://img.shields.io/badge/711_tests_passing-22A35A?style=flat"></a>
   <a href="LICENSE"><img alt="All rights reserved" src="https://img.shields.io/badge/All_rights_reserved-2430FF?style=flat"></a>
   <a href="https://yeet.win"><img alt="yeet.win" src="https://img.shields.io/badge/yeet.win-E4FF3A?style=flat"></a>
 </p>
@@ -364,7 +364,7 @@ npm install
 | `npm install` | `audited 77 packages`, `found 0 vulnerabilities` |
 | `npm run verify` | One `PASS`, `WARN`, `FAIL` or `SKIP` line per check, then `verify: PASS  56 passed, 0 warned, 0 failed, 0 skipped`. When the server's `yeet_win_commit` is not in your clone, the server pin check is a `WARN` and the line reads `54 passed, 1 warned`; the run still passes |
 | `npm run verify -- --offline` | The 34 checks that need no network, the other 22 skipped: `verify: PASS  34 passed, 0 warned, 0 failed, 22 skipped` |
-| `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (121 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (312 tests) and the agent access suite (20 tests): 708 passed |
+| `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (121 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (315 tests) and the agent access suite (20 tests): 711 passed |
 | `npm run quote` | `YEET plan yeet_6d597398985d0c7e72d0a06c  DRY (no deposit addresses)`, then one row per coin. Nothing moves |
 | `npm run replay:example` | `plan yeet_ef4769e7357bd32449f82d88: receipt matches the statuses in examples/receipt/statuses.json` |
 | `npm run cards` | `76 previews in .../packages/widget/dist/preview/`. Open `packages/widget/dist/preview/index.html` |
@@ -382,7 +382,7 @@ npm install
 | agent example tests (9) | `examples/agent-mcp` against a local endpoint: loopback sign-in with PKCE, the budget link, dry mode, a live trade signed with its own key, and with `--account owner` a live trade signed through `examples/agent-access`; a message for another account is never signed |
 | fair wheel tests (6) | `packages/fair`: the commitment and draw against fixed vectors and an independent HMAC, no modulo bias, the weights equal the contract's, a tampered reveal is refused |
 | router tests (95) | Plans, the 1Click client (zod validation, one retry on 5xx and timeouts), receipts, the CLI, all against stored 1Click answers in `packages/router/test/fixtures` |
-| widget tests (312) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
+| widget tests (315) | Every card state renders from its fixture, press and hold, the signing state machine, the hand-off to the YEET page, the wheel lands on the slice the server names |
 | SDK tests (121) | The generated schemas match `contracts/yeet-tools.json` and `contracts/yeet-agent-tools.json`, every card fixture validates against them, the error model, both clients against local stand-in servers, the ported agent example |
 | ledger tests (95) | `yeet-ledger`: the `token_diff` and withdraw payloads byte for byte against recorded mainnet transactions, quotes, status, the CLI in dry mode. See `packages/ledger/README.md` |
 | agent access tests (20) | `examples/agent-access` against a local Privy stand-in: login polling (pending, slow down, approve, deny, expiry), refresh rotation, the encrypted signing key, the request signature, Solana signMessage checked with Ed25519, revoked access, logout |
@@ -436,7 +436,7 @@ The two quote checks ask 1Click for live liquidity. When 1Click answers "Quoting
 
 | Do | See |
 |---|---|
-| `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (121 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (312 tests) and the agent access suite (20 tests): 708 passed |
+| `npm test` | The contract suite (18 tests), the agent example suite (9 tests), the fair wheel suite (6 tests), the ledger suite (95 tests), the router suite (95 passed, 3 live tests skipped), the server SDK suite (121 passed, 2 live tests skipped), the tx-guard suite (32 tests), the cards suite (315 tests) and the agent access suite (20 tests): 711 passed |
 | `npm run quote` | A dry 1Click quote: 20 USDC on Base into WIF (6 parts) and BOME (4 parts) on Solana. No deposit address, nothing moves. The two addresses are fixed in `package.json` and well formed; a dry quote sends nothing to them. Prices move between runs; the plan id is a hash of the request, so it stays `yeet_6d597398985d0c7e72d0a06c` |
 | `npm run replay:example` | A two-coin receipt (WIF received, BOME refunded) replayed against its stored 1Click `/status` answers ([what it is](examples/receipt/README.md)) |
 | `npm run cards` | 73 card previews, one per state. Open `packages/widget/dist/preview/index.html` |
