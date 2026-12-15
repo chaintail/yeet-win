@@ -1,5 +1,3 @@
-<p align="center"><a href="https://x.com/ClaudeDotDo/status/2121747598432206915">YEET on X</a> · <a href="https://tryfolio.io/blog/magic-of-near-intents/">Blog: Many Doors, One Ledger</a></p>
-
 <p align="center">
   <a href="https://yeet.win"><img src="brand/mark.svg" alt="YEET" width="88"></a>
 </p>
@@ -14,11 +12,13 @@
   </a>
 </p>
 
-<h3 align="center">Self-custody memecoin trading inside ChatGPT, executed through NEAR Intents.</h3>
+<h3 align="center">Super intelligence helps you pick your Solana meme coins, with the reliable data of CoinGecko.</h3>
+
+<p align="center"><b>You tap, YEET, and win.*</b><br>*Winning is not guaranteed.</p>
 
 <p align="center">
-  <a href="docs/near-intents.md"><img alt="NEAR Intents" src="https://img.shields.io/badge/NEAR_Intents-000000?style=flat&logo=near&logoColor=white"></a>
   <a href="docs/receipts/README.md"><img alt="Solana" src="https://img.shields.io/badge/Solana-9945FF?style=flat&logo=solana&logoColor=white"></a>
+  <a href="#look-before-you-yeet-the-coingecko-check"><img alt="CoinGecko data" src="https://img.shields.io/badge/Data-CoinGecko-4BCC00?style=flat"></a>
   <a href="docs/receipts/README.md"><img alt="Base" src="https://img.shields.io/badge/Base-0052FF?style=flat"></a>
   <a href="docs/CARD-SIGNING.md"><img alt="Privy embedded wallets" src="https://img.shields.io/badge/Privy-6A6FF5?style=flat"></a>
   <a href="contracts/yeet-tools.json"><img alt="ChatGPT app, MCP" src="https://img.shields.io/badge/ChatGPT_app_%C2%B7_MCP-10A37F?style=flat"></a>
@@ -29,13 +29,15 @@
 </p>
 
 <p align="center">
-  <b>YEET</b> buys. <b>SKEET</b> sells. Your own wallet signs every trade, by you or by an agent you authorize, and NEAR Intents does the swap.<br>
-  Built by the Folio team. Powered by Folio's execution layer. In beta at <a href="https://yeet.win">yeet.win</a>.
+  <b>YEET</b> buys. <b>SKEET</b> sells. The coins are Solana tokens, and they land in your own Solana wallet.<br>
+  Cross-chain trading is enabled by NEAR Intents, with delivery on Solana.<br>
+  Built by the Folio team. In beta at <a href="https://yeet.win">yeet.win</a>.
 </p>
 
 <p align="center">
   <a href="https://yeet.win">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#look-before-you-yeet-the-coingecko-check">CoinGecko check</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#authentication-security-and-privacy">Security</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -45,26 +47,77 @@
 
 ---
 
-**NEAR Hackathon submission.** The state submitted at the close (2026-11-14 23:59 UTC) is the tag `hackathon-deadline`: `git checkout hackathon-deadline`. `main` carries later work, which is not part of the submission, listed in [docs/TIMELINE.md](docs/TIMELINE.md#6-after-the-submission-close).
+Meme coin traders are too lazy to even choose their coins. So let AI choose: ask for a win, and it proposes a basket of Solana
+meme coins from YEET's list. CoinGecko's onchain data sits next to the quote, so you can look before you yeet.
 
+## Two ways to use it
 
-## CoinGecko check before every trade
+| | [chatgpt.yeet.win](https://chatgpt.yeet.win) | [mcp.yeet.win](https://mcp.yeet.win) |
+|---|---|---|
+| For | You, in ChatGPT | Your own agent, such as OpenClaw, Hermes or Claude Code: an MCP client that signs in through a local callback |
+| Who picks | ChatGPT proposes, you change what you like | The agent |
+| Who confirms | **You, every trade.** ChatGPT cannot trade: the trade tools are hidden from it, and only your press and hold on the card starts one | **The agent, on its own**, once you have authorized it |
+| What you decide | Each trade | Which way it signs: from a **budget** you approve and it cannot exceed, or with **your own wallet** through Privy until you revoke it |
+| Limits | Your tier: new accounts 25 USDC a trade, 100 USDC a day | YEET's fixed caps: 10 USDC a buy, 50 USDC a UTC day, 100 USDC of budget at most. With your own wallet, your tier's limits apply as well. Sells are not capped |
+| Where the coins go | Your own Solana wallet | A balance on the NEAR Intents ledger, under the agent's key or yours |
+| CoinGecko check | On the card, before the button | In every quote (`coingecko_check`) and as the tool `agent_check` |
 
-Added in December 2026. Above the trade button, the basket card shows CoinGecko's onchain data on each coin on Solana: pool
-liquidity and age, volume, trades, top holders, and the real quote for that size against CoinGecko's price,
-with the flags it raises. It informs and never blocks a trade. Card source: `packages/widget/src/check-panel.js` and
-`check-card.js`; endpoints, formulas and limits:
-[yeet-server/docs/COINGECKO-CHECKS.md](https://github.com/chaintail/yeet-server/blob/main/docs/COINGECKO-CHECKS.md).
+**Giving an agent your own wallet is full control.** The Privy approval lets it sign anything with that wallet, not only YEET
+trades, and YEET's caps hold only for trades sent through YEET. To bound what it can lose, give it a budget instead. No agent
+trade has settled live yet ([For AI agents](#for-ai-agents)).
+
+## Look before you yeet: the CoinGecko check
+
+Above the YEET button, the card shows what CoinGecko sees for each coin on Solana: pool liquidity and age, volume, trades and traders, the
+share of the ten largest wallets, and your real quote against CoinGecko's price. What looks wrong is named in plain words. It
+informs and never blocks or delays a trade; without an answer the card says so and the trade goes on.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/check-trump.png" alt="Coin check for TRUMP: high risk, the 10 largest wallets hold 88 percent" width="100%"><br><sub><b>One coin</b>: the flag first, then the numbers</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/check-turbo.png" alt="Coin check for TURBO: high risk, little trading and a thin market" width="100%"><br><sub><b>A thin market</b>: four reasons to look twice</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/check-copies.png" alt="Two tokens called Bonk, one with 2K traders and one with a single trader" width="100%"><br><sub><b>Copies</b>: same name, one trader</sub></td>
+    <td align="center" valign="top" width="25%"><img src="docs/readme/check-trending.png" alt="Trending Solana pools with price, change, pool size, age and traders" width="100%"><br><sub><b>Trending on Solana</b></sub></td>
+  </tr>
+</table>
+
+<p align="center"><sub>The card of the <code>yeet_check</code> tool with live data, 15 December 2026. Data powered by <a href="https://www.coingecko.com">CoinGecko</a>.</sub></p>
+
+### What is new since 1 December 2026
+
+YEET itself was built in November 2026. New, on 15 December: the check on every quote, the look-up tools `yeet_check` (ChatGPT) and
+`agent_check` (agents), their cards, calculations and tests. Cards: `packages/widget/src/check-panel.*` and `check-card.*` here.
+Server: `connector/core/checks/` in [yeet-server](https://github.com/chaintail/yeet-server). It is behind a switch that is off by default.
+
+### How CoinGecko is used
+
+The server reads CoinGecko's Pro API (`/onchain`, network `solana`): a token with its top pools and what is in them, holders and token
+controls, recent trades, trending pools and search. Every view carries "Data powered by CoinGecko" and the time it was read. Endpoints,
+formulas, the limit behind each flag and what was measured:
+[COINGECKO-CHECKS.md](https://github.com/chaintail/yeet-server/blob/main/docs/COINGECKO-CHECKS.md).
+
+### How Solana is used
+
+- The meme coins are Solana tokens, and the check looks them up by the same mint addresses that are traded.
+- Trades start from USDC on Solana or on Base, and the coins are delivered to the person's own Solana wallet.
+- When the USDC is on Solana, the person's wallet signs the transfer and YEET's own fee payer co-signs and pays the network fee: the
+  wallet needs no SOL, and up to 5 coins go in one transaction.
+- The swap and the delivery on Solana are done by NEAR Intents through its 1Click API.
+
+### Setup
+
+Node 24. Nothing here needs a key: `npm install`, then `npm test` ([Quick start](#quick-start)). To see the check with live data, use
+[yeet-server](https://github.com/chaintail/yeet-server): copy `.env.example` to `.env`, put in your CoinGecko key, and run
+`npm ci --prefix connector` and `node --env-file=.env scripts/check-preview.mjs`.
 
 ## What it is
 
-YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is a plugin for ChatGPT, with the cards it shows in the chat, and every trade is executed through NEAR Intents.
+YEET is a self-custody wallet interface inside ChatGPT, on Privy embedded wallets. It is in beta. It is a plugin for ChatGPT, with the cards it shows in the chat.
 
-You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live NEAR Intents 1Click quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. The cards are the overview, home, basket, receipt, bag, leaderboard, daily wheel, lucky wheel, Add funds, referral, coin and terms cards. You can't win if you don't YEET.
+You connect once (sign in with Google, then a code sent to your email) and everything else happens in the conversation: say "@yeet me a win", ask for a basket ("20 USDC into WIF and BOME, 6 to 4"), and a card appears with one row per coin, an amount, and a live quote. Press and hold **YEET** to buy; **SKEET** sells a coin back to USDC. The cards are the overview, home, basket, receipt, bag, leaderboard, daily wheel, lucky wheel, Add funds, referral, coin and terms cards.
 
 - **Your own wallet signs every trade.** You press and hold the button on the card, and your own Privy embedded wallet signs, unless you have authorized an agent to sign for you. YEET's server holds no key to your wallet.
 - **YEET pays the gas.** On Solana YEET's fee payer co-signs and pays the network fee; on Base a gas wallet tops up just in time. YEET adds no fee of its own.
-- **NEAR Intents does the swap**, chain to chain, through the 1Click API.
 - **The model cannot trade.** The trade tools are hidden from it, and only the card holds the one-time code that starts a trade ([docs/safety.md](docs/safety.md)).
 - **A game around the trades.** XP, streaks, a daily wheel with a draw anyone can check, a lucky wheel, stamps and leaderboards ([below](#xp-streaks-wheels-leaderboards)).
 - **Agents too.** Coding agents connect over MCP at `https://mcp.yeet.win`, on the same account ([For AI agents](#for-ai-agents)).
@@ -114,11 +167,14 @@ chatgpt-1.png to chatgpt-3.png, write each alt text and caption, then uncomment 
 
 ## Status
 
+**NEAR Hackathon submission.** The state submitted at the close (2026-11-14 23:59 UTC) is the tag `hackathon-deadline`: `git checkout hackathon-deadline`. `main` carries later work, which is not part of the submission, listed in [docs/TIMELINE.md](docs/TIMELINE.md#6-after-the-submission-close).
+
 | Piece | State |
 |---|---|
 | Landing page, [yeet.win](https://yeet.win) | Live. Source: `apps/landing` |
 | MCP server for ChatGPT, `https://chatgpt.yeet.win` | Live. [`/version`](https://chatgpt.yeet.win/version) reports the server's commit (`server_commit`), a commit id for the build of this repo's cards, router and tool contract (`yeet_win_commit`), whether trading is live, and the limits. The server reports the commit id of its build of this code; the public history is a filtered copy with different commit ids, so that id is not in a clone of this repository. `npm run verify` says whether it is in your clone and how far it trails |
 | MCP server for agents, `https://mcp.yeet.win` | Live. It answers 401 without sign-in. Agents sign in to the person's account and are refused with `TERMS_REQUIRED` until the person accepts the terms. Agents can quote. The page [mcp.yeet.win/approve](https://mcp.yeet.win/approve) lets a person approve an agent; an approved agent has listed the person's wallets and made an ed25519 signature with the person's Solana wallet that verifies |
+| CoinGecko check, `yeet_check` and `agent_check` | Built and tested with live CoinGecko data. Not on the live server yet |
 | Agent trades | Built and tested against local stand-ins (`examples/agent-mcp`, `examples/agent-access`). No agent trade has settled live yet |
 | Trading in ChatGPT | Live, in a limited beta of 140 accounts with a waitlist, within the [limits](#limits) of each account's tier. Terms version 2026-11-15. Not audited |
 | Buys and sells through 1Click, chain to chain | Settled with real funds on Solana and on Base ([Measured results](#measured-results)) |
