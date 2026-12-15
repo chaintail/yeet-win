@@ -42,13 +42,47 @@ test('names and links: text only, and only CoinGecko is linked', async () => {
   assert.equal(c.$('[data-role=check] img'), null);
   for (const a of c.$$('[data-role=check] a')) assert.match(a.href, /^https:\/\/www\.coingecko\.com\//);
 });
+const FAKE = '44NtssE4miUssr6vdEi4Te75X19SUrS5amAd8pPLfWoT', LISTED = 'XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1', BOME = 'ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82';
+const row = (id, level, question, answer, details = []) => ({id, level, question, answer, details});
+const verdict = (over = {}) => ({mode: 'token', source: 'CoinGecko', as_of: '2026-12-15T12:10:00Z', checked_at: '2026-12-15T12:10:01Z', symbol: 'CRCLX', name: 'Circle xStock', address_hint: '44Nt…fWoT', on_yeet: false, page: null, level: 'high',
+  status: 'Copycat', headline: 'That’s not Circle xStock. Nice costume, though.', summary: 'It calls itself Circle xStock.', flags: [], missing: [], price_usd: null, change_24h_pct: 0,
+  identity: {state: 'copy', real: {symbol: 'CRCLX', name: 'Circle xStock', address_hint: 'Xsue…3bd1', on_yeet: false, yeet_symbol: null}, stock: true}, exit: {kind: 'both', spent_usd: 100, back_usd: 1.44, as_of: '2026-12-15T12:10:01Z'},
+  top_holders: [{pct: 96.1, label: null, address_hint: 'GpMZ…xFbL'}], copies: [], rows: [row('real', 'high', 'Is it the real one?', 'No. The real Circle xStock lives elsewhere'), row('exit', 'high', 'Can you sell it again?', 'Put in $100, get back $1.44'), row('holders', 'high', 'Who holds it?', 'One wallet holds 96%', ['6 wallets in all.'])], ...over});
+const open = (over, meta) => mount('check', {bridge: 'openai', initial: {structuredContent: verdict(over), _meta: {'yeet/check': meta}}});
+test('Yeet Check, a copy: one verdict, what $100 gets back, both addresses, and no buy button', async () => {
+  const c = await open({}, {address: FAKE, real: LISTED, copies: []});
+  assert.match(c.$('[data-role=status]').textContent, /Copycat/); assert.match(c.$('h1').textContent, /That’s not Circle xStock/);
+  assert.match(c.$('[data-role=exit]').textContent, /You put in\$100You get back\$1\.44/); assert.ok(c.$('[data-role=exit]').classList.contains('high'));
+  assert.equal(c.$('.yk-t code').textContent, FAKE); assert.match(c.$('[data-row=real]').textContent, new RegExp(LISTED));
+  assert.match(c.$('[data-row=holders]').textContent, /GpMZ…xFbL.*96%/); assert.equal(c.$('[data-role=check-yeet]'), null); assert.match(c.text(), /YEET doesn’t sell this one/);
+  assert.match(c.$('[data-role=ck-source]').textContent, /Data powered by CoinGecko/);
+});
+test('Yeet Check, on to the trade: the button asks the chat for a basket once; a bad verdict never takes it away', async () => {
+  const real = {identity: {state: 'listed', real: null, stock: false}, symbol: 'WIF', on_yeet: true};
+  for (const [over, label, say] of [[{...real, level: 'clear'}, 'YEET WIF', 'YEET WIF'], [{...real, level: 'high'}, 'YEET WIF anyway', 'YEET WIF'],
+    [{identity: {state: 'copy', real: {symbol: 'BOME', name: 'BOOK OF MEME', on_yeet: true, yeet_symbol: 'BOME'}}}, 'YEET the real BOME', 'YEET BOME']]) {
+    const c = await open(over, {address: FAKE, real: BOME}), b = c.$('[data-role=check-yeet]');
+    assert.equal(b.textContent, label); assert.equal(b.disabled, false); b.click(); await flush();
+    assert.deepEqual(c.outbound.filter((o) => o.via === 'sendFollowUpMessage').map((o) => o.msg), [{prompt: say}]);
+    assert.equal(c.$('[data-role=check-yeet]'), null); assert.match(c.text(), /Your basket is coming up/); assert.equal(c.calls.length, 0);
+  }
+});
+test('Yeet Check, text only: a token’s name is never markup, and a broken address is not shown', async () => {
+  const c = await open({name: '<img src=x>', symbol: '<b>x</b>', on_yeet: true, identity: {state: 'listed'}, rows: [row('real', 'nope', '<i>q</i>', '<i>a</i>', ['<script>1</script>'])]}, {address: 'not an address'});
+  assert.equal(c.$('.yk img, .yk i, .yk script'), c.$('.yk-x i')); assert.equal(c.$('.yk-t code'), null); assert.equal(c.$('[data-role=check-yeet]'), null);
+});
+test('Yeet Check, other answers: no coin yet, a wallet, another network, CoinGecko silent', async () => {
+  for (const [v, want] of [[{mode: 'which'}, /Which coin/], [{mode: 'not_found', reason: 'wallet'}, /a wallet, not a coin/], [{mode: 'not_found', reason: 'other_chain'}, /Solana/], [{mode: 'not_found'}, /Never heard of it/], [{mode: 'unavailable'}, /Trading on YEET is not affected/]]) {
+    const c = await mount('check', {bridge: 'openai', initial: {structuredContent: {source: 'CoinGecko', as_of: null, ...v}}}); assert.match(c.text(), want);
+  }
+});
 test('the check card: a list, a pick by the card-only address, and back', async () => {
   const mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
   const row = {symbol: 'Bonk', name: 'Bonk', address_hint: 'DezX…B263', price_usd: '0.0000018', change_24h_pct: -4.7, liquidity_usd: 173628, volume_24h_usd: 1e5, pool_age_days: 228, trades_24h: {buys: 1, sells: 1, traders: 1}, on_yeet: false};
-  const token = {mode: 'token', source: 'CoinGecko', as_of: '2026-12-15T09:55:00Z', ...coin(), symbol: 'Bonk', name: 'Bonk', address_hint: 'DezX…B263', on_yeet: false};
+  const token = verdict({symbol: 'Bonk', name: 'Bonk', identity: {state: 'unlisted', real: null}});
   const c = await mount('check', {bridge: 'openai', initial: {structuredContent: {mode: 'matches', source: 'CoinGecko', as_of: '2026-12-15T09:55:00Z', query: 'bonk', exact: true, rows: [row]}, _meta: {'yeet/check': {mints: [mint]}}}, tools: {yeet_check: () => ({structuredContent: token})}});
   assert.match(c.text(), /Copies are common/); assert.match(c.text(), /1 trader in 24 h/); assert.ok(!c.text().includes(mint));
   c.$('ol button').click(); await flush();
-  assert.deepEqual(c.calls, [{name: 'yeet_check', args: {query: mint}}]); assert.match(c.text(), /Not on YEET/);
-  c.$('.ckc-b').click(); assert.match(c.text(), /Which one/);
+  assert.deepEqual(c.calls, [{name: 'yeet_check', args: {query: mint}}]); assert.match(c.text(), /Not on YEET’s menu/);
+  c.$('[data-role=back]').click(); assert.match(c.text(), /Which one/);
 });
