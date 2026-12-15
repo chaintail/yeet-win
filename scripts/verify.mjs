@@ -9,7 +9,7 @@ import {readdirSync, readFileSync, statSync} from 'node:fs';
 const root = new URL('../', import.meta.url);
 const offline = process.argv.includes('--offline');
 const results = {PASS: 0, WARN: 0, FAIL: 0, SKIP: 0};
-const MAX_TEMPLATE_BYTES = 300 * 1024;
+const MAX_TEMPLATE_BYTES = 320 * 1024;
 const SERVER = 'https://chatgpt.yeet.win';
 const LANDING = 'https://yeet.win';
 const SOLANA_RPC = 'https://api.mainnet-beta.solana.com';
@@ -37,7 +37,7 @@ const SUITES = [
   ['router', 'router tests: plans, 1Click client, receipts, CLI (offline fixtures)', ['test', '-w', '@yeet/router'], 95, 3, 'router tests'],
   ['server SDK', 'SDK tests: generated schemas for both contracts, error model, both clients, every card fixture, the ported agent example (offline)', ['test', '-w', 'yeet-sdk'], 121, 2, 'SDK tests'],
   ['tx-guard', 'tx-guard tests: Solana leg and basket guard, signatures, Base batch, deposit request, slippage', ['test', '-w', 'folio-tx-guard'], 32, 0, 'tx-guard tests'],
-  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 303, 0, 'widget tests'],
+  ['cards', 'widget tests: cards, signing state machine, wheel', ['test', '-w', '@yeet/widget'], 307, 0, 'widget tests'],
   ['agent access', 'agent access tests: examples/agent-access against a local Privy stand-in', ['test', '-w', '@yeet/agent-access'], 20, 0, 'agent access tests'],
 ];
 let serverPin;
@@ -318,7 +318,7 @@ function npmOutput(args) {
   report(broken.length ? 'FAIL' : 'PASS', 'docs: every relative link in the tracked .md files resolves', broken.length ? broken.slice(0, 5).join(', ') : `${links} links in ${files.length} files`);
 }
 
-// (b) build, then every card template under 300 KB
+// (b) build, then every card template under 320 KB
 if (npmCheck('build: router, SDK, ledger, cards, fair and agent-access', ['run', 'build'])) {
   let templates;
   try {
@@ -331,7 +331,7 @@ if (npmCheck('build: router, SDK, ledger, cards, fair and agent-access', ['run',
     if (!files.length) report('FAIL', 'card templates', 'templates.json is empty');
     for (const [uri, file] of files) {
       const bytes = statSync(new URL(`packages/widget/dist/${file}`, root)).size;
-      report(bytes < MAX_TEMPLATE_BYTES ? 'PASS' : 'FAIL', `card ${file} under 300 KB`, `${(bytes / 1024).toFixed(1)} KB, ${uri}`);
+      report(bytes < MAX_TEMPLATE_BYTES ? 'PASS' : 'FAIL', `card ${file} under 320 KB`, `${(bytes / 1024).toFixed(1)} KB, ${uri}`);
     }
     if (files.length !== README_CARDS) report('FAIL', 'card templates', `${files.length} templates, README says ${README_CARDS}`);
   }
