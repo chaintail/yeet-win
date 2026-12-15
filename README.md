@@ -73,20 +73,18 @@ one card tells you what it is:
 
 > My friend says buy this Circle stock. Is it real? 44NtssE4miUssr6vdEi4Te75X19SUrS5amAd8pPLfWoT
 
-It isn't. **Put in $100, get back $1.45.**
+It isn't. **Put in $100, get back $1.43.**
 
 <table>
   <tr>
-    <td align="center" valign="top" width="25%"><img src="docs/readme/check-circle.png" alt="Yeet Check on a token that calls itself Circle xStock: Copycat. Put in 100 dollars, get back 1.45 dollars" width="100%"><br><sub><b>The costume party</b>: it calls itself Circle xStock</sub></td>
-    <td align="center" valign="top" width="25%"><img src="docs/readme/check-copies.png" alt="Yeet Check on a copy of BOOK OF MEME: 100 dollars in, no offer to sell, and a button to the real BOME" width="100%"><br><sub><b>A fake BOME</b>: a way in, no way out, and a button to the real one</sub></td>
-    <td align="center" valign="top" width="25%"><img src="docs/readme/check-wif.png" alt="Yeet Check on the real WIF: no red flag, 100 dollars in and 99.76 back" width="100%"><br><sub><b>The real WIF</b>: no red flag, and straight on to the trade</sub></td>
-    <td align="center" valign="top" width="25%"><img src="docs/readme/check-trending.png" alt="Trending Solana pools with price, change, pool size, age and traders" width="100%"><br><sub><b>Trending on Solana</b>: tap one to check it</sub></td>
+    <td align="center" valign="top" width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/check-circle-light.png"><img src="docs/readme/check-circle.png" alt="Yeet Check on a token that calls itself Circle xStock: Copycat. 100 dollars in, 1.43 dollars back" width="340"></picture><br><sub><b>The costume party</b>: it calls itself Circle xStock</sub></td>
+    <td align="center" valign="top" width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/check-wif-light.png"><img src="docs/readme/check-wif.png" alt="Yeet Check on the real WIF: No red flag. 100 dollars in, 99.69 back, and a YEET WIF button" width="340"></picture><br><sub><b>The real WIF</b>: no red flag, and straight on to the trade</sub></td>
   </tr>
 </table>
 
 <p align="center"><sub>Live data, 15 December 2026. The amounts are worked out fresh on every check. Data powered by <a href="https://www.coingecko.com">CoinGecko</a>.</sub></p>
 
-One verdict on top, then six questions that open:
+One verdict, and what $100 gets you back. Tap **See all checks** for the rest:
 
 | Question | Answered with |
 |---|---|
