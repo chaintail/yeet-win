@@ -251,6 +251,18 @@ function kindOf(d){
 // It belongs to one revision; without one for the current quote nothing is drawn. No button ever looks at it.
 let checkOf=null;const checkOpen=new Set();
 function takeCheck(p,meta){const v=meta?.['yeet/check'];checkOf=v&&typeof v==='object'?{key:`${p.proposal_id}:${p.revision}`,v}:checkOf?.key===`${p.proposal_id}:${p.revision}`?checkOf:null}
+// The quote was ready before CoinGecko's answer: ask once for this revision, beside everything else. Whatever comes of
+// it, the trade goes on; a host that does not know the tool yet is no reason to call the card stale (callHost, not callTool).
+const lateAsked=new Set();
+async function lateCheck(p){
+ const key=`${p.proposal_id}:${p.revision}`;
+ if(checkOf?.key!==key||checkOf.v.status!=='pending'||lateAsked.has(key)||!canCall())return;
+ lateAsked.add(key);
+ try{
+  const r=await callHost('yeet_check',{proposal_id:p.proposal_id,...(BUILD?{card_build:BUILD}:{})},8000),v=r?._meta?.['yeet/check'];
+  if(v&&v.revision===p.revision&&checkOf?.key===key){checkOf={key,v};if(current?.kind==='basket'&&peek===p.proposal_id&&!hold&&TRADE.phase==='idle'&&!busy)render()}
+ }catch{/* no check for this quote */}
+}
 function checkPanel(key){
  if(!Check||checkOf?.key!==key)return null;
  try{const open=async(e,url)=>{if(!host.canOpen&&typeof window.openai?.openExternal!=='function')return;e.preventDefault();try{await openLink(url)}catch{/* the link stays a link */}};
@@ -292,7 +304,7 @@ function show(data,meta){
   if(state.trade_id&&state.proposal_id===data.proposal_id){current={kind:'receipt',data:{trade_id:state.trade_id,direction:data.direction,status:'submitted',legs:[]}};render();poll(0);return}
   // A new basket opens on its coins; a new revision of the one in Preview (a requote, the price moved) stays there.
   if(previewing===data.proposal_id){peek=data.proposal_id;previewing=null}else if(peek!==data.proposal_id)peek=null;
-  takeConfirm(data,meta);takeCheck(data,meta);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
+  takeConfirm(data,meta);takeCheck(data,meta);lateCheck(data);keepRoster(data);if(!hold){draft=null;amountDraft=null}inlineError=null;
   // A new quote, or a new revision of it, starts with an idle trade button.
   if(TRADE.key!==`${data.proposal_id}:${data.revision}`&&!busy){TRADE.phase='idle';TRADE.key=null}
  }

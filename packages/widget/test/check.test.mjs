@@ -26,6 +26,17 @@ test('a late, empty or broken check leaves the trade as it was', async () => {
   for (const v of [{status: 'pending', as_of: null, coins: []}, {}, {as_of: 'x', coins: [null, 5, {symbol: 'WIF'}]}, 'no']) assert.deepEqual(trade(await preview(v)), plain);
   assert.match((await preview({status: 'pending', as_of: null, coins: []})).$('[data-role=check]').textContent, /You can still trade/);
 });
+test('a check that comes after the quote is asked for once and drawn; a failed ask changes nothing', async () => {
+  const late = {status: 'pending', as_of: null, coins: []};
+  for (const [tool, want] of [[(a) => ({structuredContent: {mode: 'quote'}, _meta: {'yeet/check': {...check(), revision: 1}}}), /Look closer/], [() => ({structuredContent: {mode: 'quote'}, _meta: {'yeet/check': {...check(), revision: 2}}}), /You can still trade/], [() => { throw Error('unknown tool'); }, /You can still trade/]]) {
+    const r = withExpiry(fixture('basket').result, 90_000); r._meta['yeet/check'] = late;
+    const c = await mount('basket', {initial: r, bridge: 'openai', tools: {yeet_check: tool}});
+    await flush(); c.$('[data-role=preview]').click(); await flush();
+    assert.deepEqual(c.calls, [{name: 'yeet_check', args: {proposal_id: r.structuredContent.proposal_id}}]);
+    assert.match(c.$('[data-role=check]').textContent, want); assert.ok(!c.text().includes('YEET was updated'));
+    assert.deepEqual(trade(c), trade(await preview()));
+  }
+});
 test('names and links: text only, and only CoinGecko is linked', async () => {
   const c = await preview(check({page: 'https://evil.example/x', flags: [{level: 'high', text: '<img src=x>'}]}));
   assert.equal(c.$('[data-role=check] img'), null);
