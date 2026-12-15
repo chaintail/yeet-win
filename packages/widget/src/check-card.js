@@ -39,13 +39,10 @@ function token(v){
  t.append(n,p);c.append(t);
  const s=el('div','ck');s.append(C.pill(v.level));const f=C.flags(v);
  s.append(f??el('p','ck-none','None of these checks raised a flag. That doesn’t make it safe.'));c.append(s);
- const steps=(Array.isArray(v.impacts)?v.impacts:[]).filter(x=>fin(x?.usd));
- const sizes=fin(v.amount_usd)&&!steps.some(x=>x.usd===v.amount_usd)?[{usd:v.amount_usd,pct:v.impact_pct},...steps]:steps;
- if(sizes.length){const g=el('div','ckc-i');g.append(el('h3',null,'Estimated price impact'));const r=el('div','ckc-g');for(const x of sizes.sort((a,b)=>a.usd-b.usd).slice(0,4)){const b=el('div',x.usd===v.amount_usd?'on':null);b.append(el('span',null,`$${x.usd.toLocaleString('en-US')}`),el('b',null,C.pct(x.pct)??'—'));r.append(b)}g.append(r);c.append(g)}
  const facts=C.facts(v,{quote:false,holders:v.symbol!=='SOL'});
  if(v.recent&&fin(v.recent.largest_usd)){const d=el('div');d.append(el('dt',null,`Largest of last ${v.recent.count} trades`),el('dd',null,`${C.usd(v.recent.largest_usd)}${v.recent.largest_kind?` ${v.recent.largest_kind}`:''}`));facts.append(d)}
  c.append(facts);
- const how=el('details','ck-how');how.append(el('summary',null,'How this is worked out'),el('p',null,C.METHOD));how.open=opened.has('how');how.ontoggle=()=>{how.open?opened.add('how'):opened.delete('how');height()};
+ const how=el('details','ck-how');how.append(el('summary',null,'How this is worked out'),el('p',null,C.TOKEN_METHOD));how.open=opened.has('how');how.ontoggle=()=>{how.open?opened.add('how'):opened.delete('how');height()};
  c.append(how,C.source(v.as_of,{url:v.page,open}));return c;
 }
 function list(v){
@@ -67,7 +64,7 @@ function render(){
  if(!view)c=problem?say('Coin check',problem):el('div','yc waiting','Checking with CoinGecko…');
  else if(view.mode==='token')c=token(view);
  else if(Array.isArray(view.rows)&&view.rows.length)c=list(view);
- else if(view.mode==='not_found')c=say('No such token',`CoinGecko knows no Solana token called ${view.query??'that'}. Try its address.`);
+ else if(view.mode==='not_found')c=say('Not listed',`CoinGecko lists no Solana token for ${view.query??'that'}. It may still exist: try its address.`);
  else c=say('No check right now','CoinGecko didn’t answer. Trading on YEET is not affected.');
  if(view&&problem){const p=el('p','ckc-say',problem);p.setAttribute('role','alert');c.append(p)}
  if(back&&busy===null){const b=el('button','ckc-b','Back to the list');b.type='button';b.onclick=()=>{({view,mints}=back);back=null;problem=null;render()};c.append(b)}

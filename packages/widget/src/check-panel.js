@@ -36,8 +36,7 @@ function facts(c,{quote=true,holders=true}={}){
  const d=el('dl','ck-facts'),add=(k,v)=>{const r=el('div');r.append(el('dt',null,k),el('dd',null,v??'—'));d.append(r)};
  const tr=t=>t&&fin(t.buys)&&fin(t.sells)?`${short(t.buys)} buys, ${short(t.sells)} sells`:null;
  if(quote)add('CoinGecko price',price(c.price_usd));
- if(quote)add('Your quote',!fin(c.quote_gap_pct)?null:Math.abs(c.quote_gap_pct)<0.05?'the same':`${pct(Math.abs(c.quote_gap_pct))} ${c.quote_gap_pct>0?'worse':'better'}, costs included`);
- if(quote)add('Price impact, est.',pct(c.impact_pct));
+ if(quote)add('Your quote',!fin(c.quote_gap_pct)?null:Math.abs(c.quote_gap_pct)<0.3?'about the same':`${pct(Math.abs(c.quote_gap_pct))} ${c.quote_gap_pct>0?'worse':'better'}, costs included`);
  add('Deepest pool',usd(c.liquidity_usd));
  add('Oldest pool',age(c.pool_age_days));
  add('24 h volume',usd(c.volume_24h_usd));
@@ -47,7 +46,7 @@ function facts(c,{quote=true,holders=true}={}){
  if(holders){add('Top 10 wallets hold',pct(c.top10_pct));add('Holders',fin(c.holders)?short(c.holders):null)}
  return d;
 }
-const METHOD='Price impact is an estimate: your size against the smaller side of the deepest pool, as if the whole trade went there, pool fees left out. Trades are from that pool.';
+const METHOD='Your quote is the real one for this size, set against CoinGecko’s price: fees and price impact are already in it. Pool and trade numbers are for its deepest pool against USDC, USDT or SOL.',TOKEN_METHOD='Pool and trade numbers are for its deepest pool against USDC, USDT or SOL. What a trade costs shows on a quote, where it is compared with CoinGecko’s price.';
 /** The basket card's section. `opened`: the Set of coins the person unfolded, kept across renders. */
 function quote(v,{opened=new Set(),open=null,onToggle=null}={}){
  const s=el('section','ck');s.dataset.role='check';s.setAttribute('aria-label','Coin check');
@@ -62,7 +61,7 @@ function quote(v,{opened=new Set(),open=null,onToggle=null}={}){
   d.ontoggle=()=>{if(d.open)opened.add(c.symbol);else opened.delete(c.symbol);onToggle?.()};
   const sum=el('summary'),top=el('div','ck-top');top.append(el('b',null,c.symbol),pill(c.level));
   const first=(Array.isArray(c.flags)?c.flags:[]).find(f=>typeof f?.text==='string'),bits=[];
-  if(!first){if(fin(c.liquidity_usd))bits.push(`${usd(c.liquidity_usd)} pool`);if(fin(c.impact_pct))bits.push(`impact ${pct(c.impact_pct)}`);if(fin(c.trades_24h?.traders))bits.push(traders(c.trades_24h.traders))}
+  if(!first){if(fin(c.liquidity_usd))bits.push(`${usd(c.liquidity_usd)} pool`);if(fin(c.quote_gap_pct))bits.push(Math.abs(c.quote_gap_pct)<0.3?'quote at market':`quote ${pct(Math.abs(c.quote_gap_pct))} ${c.quote_gap_pct>0?'worse':'better'}`);if(fin(c.trades_24h?.traders))bits.push(traders(c.trades_24h.traders))}
   sum.append(top,el('span','ck-line',first?`${first.text}${c.flags.length>1?` +${c.flags.length-1} more`:''}`:bits.length?bits.join(' · '):'CoinGecko has no numbers for this coin right now.'));
   d.append(sum);const f=flags(c);if(f)d.append(f);d.append(facts(c,{holders:c.symbol!=='SOL'}));
   if(c.page)d.append(link(`${c.symbol} on CoinGecko`,page(c.page),open));
@@ -72,5 +71,5 @@ function quote(v,{opened=new Set(),open=null,onToggle=null}={}){
  s.append(how,source(v.as_of,{open}));
  return s;
 }
-return {quote,facts,flags,pill,source,link,usd,pct,age,price,short,traders,METHOD,el,fin,levelOf};
+return {quote,facts,flags,pill,source,link,usd,pct,age,price,short,traders,TOKEN_METHOD,el,fin,levelOf};
 })

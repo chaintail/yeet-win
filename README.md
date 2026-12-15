@@ -51,8 +51,8 @@
 ## CoinGecko check before every trade
 
 Added in December 2026. Above the trade button, the basket card shows CoinGecko's onchain data on each coin on Solana: pool
-liquidity and age, volume, trades, top holders, the quote against CoinGecko's price and the estimated price impact at that
-size, with the flags it raises. It informs and never blocks a trade. Card source: `packages/widget/src/check-panel.js` and
+liquidity and age, volume, trades, top holders, and the real quote for that size against CoinGecko's price,
+with the flags it raises. It informs and never blocks a trade. Card source: `packages/widget/src/check-panel.js` and
 `check-card.js`; endpoints, formulas and limits:
 [yeet-server/docs/COINGECKO-CHECKS.md](https://github.com/chaintail/yeet-server/blob/main/docs/COINGECKO-CHECKS.md).
 
