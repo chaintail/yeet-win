@@ -1,4 +1,4 @@
-/* Yeet Check, shared by both looks. One typeface at its normal width, three sizes, neutral ground; only the verdict has colour. */
+/* Yeet Check. One typeface at its normal width, three sizes, neutral ground; only the verdict has colour. */
 .yk{--yc-bg:#17161C;--yc-fg:#F5F4F8;--yc-mute:#A9A6B4;--yc-line:rgba(255,255,255,.1);--yc-raise:#211F28;--yc-btn:#2C2A34;--good:#4FD6A0;--warn:#F5A05C;--bad:#FF7D9C;
  container-type:inline-size;padding:18px;border-radius:26px;box-shadow:0 0 0 1px var(--yc-line);overflow-wrap:anywhere;font-size:15px;line-height:1.45}
 .gpt[data-theme=light] .yk{--yc-bg:#FFF;--yc-fg:#15131C;--yc-mute:#66626F;--yc-line:#E8E6EC;--yc-raise:#F5F4F7;--yc-btn:#E8E6EC;--good:#067A50;--warn:#9A4A0A;--bad:#BE1F4B}
@@ -41,3 +41,14 @@
 .yk-w{display:flex;align-items:center;gap:12px;min-height:56px;margin:0 2px;color:var(--yc-mute)}.yk-w i{width:17px;height:17px;border-radius:50%;border:2.5px solid var(--yc-btn);border-top-color:var(--yc-accent);animation:yk-turn .8s linear infinite}@keyframes yk-turn{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.yk *{animation:none!important;transition:none!important}}
 @container(max-width:335px){.yk code{font-size:11px}}
+/* The verdict: one panel in its colour; the rest is quiet. */
+.yk .yk-v.high,.yk .yk-v.caution,.yk .yk-v.clear,.yk .yk-v.unknown{margin:0;padding:20px;border-radius:22px;color:#fff;background:linear-gradient(155deg,var(--p1),var(--p2))}
+.yk .high{--p1:#C22A50;--p2:#75102F}.yk .caution{--p1:#A9560F;--p2:#683105}.yk .clear{--p1:#0E7A57;--p2:#073F2E}.yk .unknown{--p1:#5F5A70;--p2:#393546}
+.yk .yk-s{gap:10px;font-size:16px}.yk .yk-s svg{width:36px;height:36px;padding:8px;border-radius:50%;background:rgba(255,255,255,.17)}
+.yk .yk-v .yk-m + h1{margin-top:22px;font-size:26px;line-height:1.16;letter-spacing:-.035em}.yk .yk-v .yk-m + h1.long{font-size:23px}
+.yk .yk-v .yk-p{margin-top:10px;font-size:16px;color:rgba(255,255,255,.92)}
+.yk .yk-v .yk-x{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.24);color:#fff;font-size:20px;line-height:1.2;letter-spacing:-.015em}
+.yk .yk-x b{font-size:29px;letter-spacing:-.03em}.yk .yk-v .yk-x.lead b{font-size:44px}
+.yk .yk-v h1.sr + .yk-p{margin-top:20px}.yk .yk-d{margin-top:8px}
+@container(min-width:460px){.yk .yk-v.high,.yk .yk-v.caution,.yk .yk-v.clear,.yk .yk-v.unknown{padding:26px}.yk .yk-v .yk-m + h1{font-size:35px}.yk .yk-v .yk-m + h1.long{font-size:29px}.yk .yk-x b{font-size:35px}}
+@container(max-width:335px){.yk .yk-v .yk-m + h1{font-size:24px}.yk .yk-v .yk-m + h1.long{font-size:21px}}

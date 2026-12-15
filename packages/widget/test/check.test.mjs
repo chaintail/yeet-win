@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {fixture, flush, mount as mountCard, withExpiry} from './fake-host.mjs';
-import {CHECK_LOOKS, checkCardHtml} from '../index.mjs';
-let look = CHECK_LOOKS[0];
-const mount = (view, o) => mountCard(view, view === 'check' ? {...o, html: checkCardHtml({look})} : o);
+import {checkCardHtml} from '../index.mjs';
+const mount = (view, o) => mountCard(view, view === 'check' ? {...o, html: checkCardHtml()} : o);
 const coin = (over = {}) => ({symbol: 'WIF', level: 'caution', flags: [{level: 'caution', code: 'NEW_POOL', text: 'New: its oldest pool we found is 3 days old.'}], missing: ['top holders'], as_of: '2026-12-15T09:55:00Z',
   page: 'https://www.coingecko.com/en/coins/dogwifcoin', quote_gap_pct: 2.9, price_usd: '0.104113', liquidity_usd: 3050974, volume_24h_usd: 536586, pool_age_days: 3, trades_1h: {buys: 63, sells: 18, traders: 5}, trades_24h: {buys: 1060, sells: 1287, traders: 151}, top10_pct: null, holders: null, ...over});
 const check = (over) => ({status: 'ready', source: 'CoinGecko', as_of: '2026-12-15T09:55:00Z', level: 'caution', coins: [coin(over)]});
@@ -45,8 +44,6 @@ test('names and links: text only, and only CoinGecko is linked', async () => {
   assert.equal(c.$('[data-role=check] img'), null);
   for (const a of c.$$('[data-role=check] a')) assert.match(a.href, /^https:\/\/www\.coingecko\.com\//);
 });
-/** A test of the check card, once for each look. */
-const both = (name, run) => { for (const l of CHECK_LOOKS) test(`${name} (${l})`, () => { look = l; return run(); }); };
 const FAKE = '44NtssE4miUssr6vdEi4Te75X19SUrS5amAd8pPLfWoT', LISTED = 'XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1', BOME = 'ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82';
 const row = (id, level, question, answer, details = []) => ({id, level, question, answer, details});
 const verdict = (over = {}) => ({mode: 'token', source: 'CoinGecko', as_of: '2026-12-15T12:10:00Z', checked_at: '2026-12-15T12:10:01Z', symbol: 'CRCLX', name: 'Circle xStock', address_hint: '44Nt…fWoT', on_yeet: false, page: null, level: 'high',
@@ -54,7 +51,7 @@ const verdict = (over = {}) => ({mode: 'token', source: 'CoinGecko', as_of: '202
   identity: {state: 'copy', real: {symbol: 'CRCLX', name: 'Circle xStock', address_hint: 'Xsue…3bd1', on_yeet: false, yeet_symbol: null}, stock: true}, exit: {kind: 'both', spent_usd: 100, back_usd: 1.44, as_of: '2026-12-15T12:10:01Z'},
   top_holders: [{pct: 96.1, label: null, address_hint: 'GpMZ…xFbL'}], copies: [], rows: [row('real', 'high', 'Is it the real one?', 'No. The real Circle xStock lives elsewhere'), row('exit', 'high', 'Can you sell it again?', 'Put in $100, get back $1.44'), row('holders', 'high', 'Who holds it?', 'One wallet holds 96%', ['6 wallets in all.'])], ...over});
 const open = (over, meta) => mount('check', {bridge: 'openai', initial: {structuredContent: verdict(over), _meta: {'yeet/check': meta}}});
-both('Yeet Check, a copy: one verdict, what $100 gets back, both addresses, and no buy button', async () => {
+test('Yeet Check, a copy: one verdict, what $100 gets back, both addresses, and no buy button', async () => {
   const c = await open({}, {address: FAKE, real: LISTED, copies: []});
   assert.match(c.$('[data-role=status]').textContent, /Copycat/); assert.match(c.$('h1').textContent, /That’s not Circle xStock/);
   assert.match(c.$('[data-role=exit]').textContent, /\$100 in \$1\.44 back/); assert.ok(c.$('[data-role=exit]').classList.contains('high'));
@@ -62,7 +59,7 @@ both('Yeet Check, a copy: one verdict, what $100 gets back, both addresses, and 
   assert.match(c.$('[data-row=holders]').textContent, /GpMZ…xFbL.*96%/); assert.equal(c.$('[data-role=check-yeet]'), null); assert.match(c.text(), /YEET doesn’t sell this one/);
   assert.match(c.$('[data-role=ck-source]').textContent, /Data powered by CoinGecko/);
 });
-both('Yeet Check, on to the trade: the button asks the chat for a basket once; a bad verdict never takes it away', async () => {
+test('Yeet Check, on to the trade: the button asks the chat for a basket once; a bad verdict never takes it away', async () => {
   const real = {identity: {state: 'listed', real: null, stock: false}, symbol: 'WIF', on_yeet: true};
   for (const [over, label, say] of [[{...real, level: 'clear'}, 'YEET WIF', 'YEET WIF'], [{...real, level: 'high'}, 'YEET WIF anyway', 'YEET WIF'],
     [{identity: {state: 'copy', real: {symbol: 'BOME', name: 'BOOK OF MEME', on_yeet: true, yeet_symbol: 'BOME'}}}, 'YEET the real BOME', 'YEET BOME']]) {
@@ -72,16 +69,16 @@ both('Yeet Check, on to the trade: the button asks the chat for a basket once; a
     assert.equal(c.$('[data-role=check-yeet]'), null); assert.match(c.text(), /Your basket is coming up/); assert.equal(c.calls.length, 0);
   }
 });
-both('Yeet Check, text only: a token’s name is never markup, and a broken address is not shown', async () => {
+test('Yeet Check, text only: a token’s name is never markup, and a broken address is not shown', async () => {
   const c = await open({name: '<img src=x>', symbol: '<b>x</b>', on_yeet: true, identity: {state: 'listed'}, rows: [row('real', 'nope', '<i>q</i>', '<i>a</i>', ['<script>1</script>'])]}, {address: 'not an address'});
   assert.equal(c.$('.yk img, .yk i, .yk script'), c.$('.yk-x i')); assert.equal(c.$('.yk-t code'), null); assert.equal(c.$('[data-role=check-yeet]'), null);
 });
-both('Yeet Check, other answers: no coin yet, a wallet, another network, CoinGecko silent', async () => {
+test('Yeet Check, other answers: no coin yet, a wallet, another network, CoinGecko silent', async () => {
   for (const [v, want] of [[{mode: 'which'}, /Which coin/], [{mode: 'not_found', reason: 'wallet'}, /a wallet, not a coin/], [{mode: 'not_found', reason: 'other_chain'}, /Solana/], [{mode: 'not_found'}, /Never heard of it/], [{mode: 'unavailable'}, /Trading on YEET is not affected/]]) {
     const c = await mount('check', {bridge: 'openai', initial: {structuredContent: {source: 'CoinGecko', as_of: null, ...v}}}); assert.match(c.text(), want);
   }
 });
-both('the check card: a list, a pick by the card-only address, and back', async () => {
+test('the check card: a list, a pick by the card-only address, and back', async () => {
   const mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
   const row = {symbol: 'Bonk', name: 'Bonk', address_hint: 'DezX…B263', price_usd: '0.0000018', change_24h_pct: -4.7, liquidity_usd: 173628, volume_24h_usd: 1e5, pool_age_days: 228, trades_24h: {buys: 1, sells: 1, traders: 1}, on_yeet: false};
   const token = verdict({symbol: 'Bonk', name: 'Bonk', identity: {state: 'unlisted', real: null}});
@@ -91,7 +88,7 @@ both('the check card: a list, a pick by the card-only address, and back', async 
   assert.deepEqual(c.calls, [{name: 'yeet_check', args: {query: mint}}]); assert.match(c.text(), /Not on YEET’s menu/);
   c.$('[data-role=back]').click(); assert.match(c.text(), /Which one/);
 });
-both('Yeet Check, one tap: the rest is folded, and opening it once shows every check, the full address and the sources', async () => {
+test('Yeet Check, one tap: the rest is folded, and opening it once shows every check, the full address and the sources', async () => {
   const c = await open({summary: 'It calls itself Circle xStock. 5 more things to look at below.'}, {address: FAKE, real: LISTED}), d = c.$('[data-role=checks]');
   assert.equal(c.$$('details').length, 1); assert.equal(d.open, false); assert.match(d.querySelector('summary').textContent, /See all checks 5 more things to look at/);
   assert.equal(c.$('.yk-p').textContent, 'It calls itself Circle xStock.');
@@ -99,11 +96,11 @@ both('Yeet Check, one tap: the rest is folded, and opening it once shows every c
   assert.equal(d.querySelector('.yk-t code').textContent, FAKE);
   for (const s of ['[data-role=status]', 'h1', '[data-role=exit]', '[data-role=ck-source]']) assert.equal(c.$(s).closest('details'), null);
 });
-both('Yeet Check, no double number: a headline that is the exit itself is kept for screen readers only', async () => {
+test('Yeet Check, no double number: a headline that is the exit itself is kept for screen readers only', async () => {
   const c = await open({headline: 'Put in $100, get back $1.44.'}, {address: FAKE});
   assert.equal(c.$('h1').className, 'sr'); assert.match(c.$('[data-role=exit]').textContent, /\$1\.44 back/);
 });
-both('Yeet Check, gaps: no test sale shows no number, and a notice is named before it is opened', async () => {
+test('Yeet Check, gaps: no test sale shows no number, and a notice is named before it is opened', async () => {
   const c = await open({exit: null, level: 'unknown', rows: [row('notice', 'caution', 'CoinGecko’s notice', 'Read this one first', ['Drained.'])]}, {address: FAKE});
   assert.equal(c.$('[data-role=exit]'), null); assert.match(c.$('summary').textContent, /CoinGecko’s note and all checks/); assert.match(c.$('[data-row=notice]').textContent, /Drained\./);
 });

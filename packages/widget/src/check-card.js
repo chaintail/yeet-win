@@ -2,10 +2,10 @@
 'use strict';
 // Yeet Check (the tool yeet_check): one verdict on a Solana token, the trending pools, or the tokens that share a name.
 // Read only: its one tool call is yeet_check itself, and its YEET button asks the chat for a basket, the same way the coin
-// card does. Two looks, one set of facts (__LOOK__): calm puts the verdict in a panel, bold floods the top of the card.
+// card does. The verdict sits in one panel, the rest one tap away.
 // Every sentence about a token comes from the server. Token names are third-party text and only ever set as text.
 const document=window.document,root=document.getElementById('root');
-const C=__CHECK__(window),BUILD=__BUILD__,LOOK=__LOOK__;
+const C=__CHECK__(window),BUILD=__BUILD__;
 const {el,fin}=C;
 const KEY='yeet/check',TOOL='yeet_check',MINT=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const pending=new Map();let seq=0,host={call:false,open:false,message:false};
@@ -39,7 +39,7 @@ const NS='http://www.w3.org/2000/svg';
 const svg=(box,kids,cls)=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',box);s.setAttribute('aria-hidden','true');if(cls)s.setAttribute('class',cls);s.append(kids);return s};
 const icon=(name,cls)=>{const p=document.createElementNS(NS,'path');for(const [k,v] of Object.entries({d:PATHS[name],fill:'none',stroke:'currentColor','stroke-width':'2.1','stroke-linecap':'round','stroke-linejoin':'round'}))p.setAttribute(k,v);return svg('0 0 24 24',p,cls)};
 const bolt=cls=>{const u=document.createElementNS(NS,'use');u.setAttribute('href','#i-bolt');return svg('0 0 20 28',u,cls)};
-const card=note=>{const c=el('section',`yc yk ${LOOK}`),h=el('div','yk-h'),b=el('b');b.append(bolt(),'Yeet Check');h.append(b,el('span',null,note??'Look before you yeet.'));c.append(h);return c};
+const card=note=>{const c=el('section','yc yk'),h=el('div','yk-h'),b=el('b');b.append(bolt(),'Yeet Check');h.append(b,el('span',null,note??'Look before you yeet.'));c.append(h);return c};
 const signed=v=>!fin(v)?null:`${v>0?'+':v<0?'−':''}${C.pct(Math.abs(v))}`;
 const dollars=v=>`$${v>=1000?C.short(v):v.toFixed(Number.isInteger(v)?0:2)}`;
 const list=(v,max)=>(Array.isArray(v)?v:[]).slice(0,max);
@@ -97,13 +97,12 @@ function checks(v,more){
 function token(v){
  const c=card(),level=C.levelOf(v.level),summary=typeof v.summary==='string'?v.summary:'',more=MORE.exec(summary)?.[1]??null;
  const top=el('div',`yk-v ${level}`),st=el('div','yk-s'),who=el('div','yk-n'),h=el('h1',null,v.headline??''),x=v.exit&&fin(v.exit.spent_usd)?exit(v.exit):null,say=summary.replace(MORE,'');
- st.append(icon(LOOK==='calm'?{high:'x',unknown:'ask'}[level]??level:level),el('span',null,v.status??''));st.dataset.role='status';who.append(el('b',null,v.symbol??'Token'),' ',el('span',null,v.address_hint??''));
+ st.append(icon({high:'x',unknown:'ask'}[level]??level),el('span',null,v.status??''));st.dataset.role='status';who.append(el('b',null,v.symbol??'Token'),' ',el('span',null,v.address_hint??''));
  if((v.headline??'').length>56)h.classList.add('long');
  // When the headline is the exit itself, the number says it: the sentence stays for a screen reader.
  if(x&&/^Put in \$[\d.,]+, get back /.test(v.headline??'')){h.className='sr';x.classList.add('lead')}
  const p=say?el('p','yk-p',say):null,mark=el('div','yk-m');mark.append(st,who);
- if(LOOK==='bold'){top.append(c.firstChild,mark,h);if(x)top.append(x);c.append(top);if(p)c.append(p)}
- else{top.append(mark,h);if(p)top.append(p);if(x)top.append(x);c.append(top)}
+ top.append(mark,h);if(p)top.append(p);if(x)top.append(x);c.append(top);
  c.append(checks(v,more));const a=actions(v);if(a)c.append(a);
  const f=el('p','yk-f');f.append('This is what we found, not a promise. Meme coins can go to zero. ',C.link('Data powered by CoinGecko',v.page??'',open),'.');f.dataset.role='ck-source';c.append(f);return c;
 }
