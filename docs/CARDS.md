@@ -25,7 +25,8 @@ A quote can carry `_meta["yeet/check"]` (the server's `docs/COINGECKO-CHECKS.md`
 button: one line per coin with its level, the numbers and flags when unfolded, "Data powered by CoinGecko" and the time. Nothing
 there changes the trade button. Without the block the card is as before; with an empty one it says CoinGecko did not answer in time.
 `check-v1.html` is the Yeet Check card, of the server's own `yeet_check` tool: the verdict on one token, the tokens that share a name, or the
-trending pools. For one token: the status, a headline, what $100 gets back if sold again at once, the address, and a row per question that opens. The
+trending pools. For one token: the status, a headline, what $100 gets back if sold again at once, the short address, and one fold with every check, the full address and the sources. It has two looks,
+`src/check-calm.css` and `src/check-bold.css`; `YEET_CHECK_LOOK=bold` at build time picks the second. The
 YEET button asks the chat for a basket ("YEET WIF"), as the coin card's does; it stays with a bad verdict and is gone on a copy, unless YEET
 sells the real coin. Full addresses come in `_meta["yeet/check"]` and are never in what the model reads. Every sentence is the server's.
 It is not in the contract's card list, so the tools version stays. Source: `src/check-panel.*`, `src/check-card.*`.

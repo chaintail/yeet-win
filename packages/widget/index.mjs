@@ -140,12 +140,16 @@ const checkStyle = () => read('./src/check-panel.css');
 /** The card of the connector's own yeet_check tool. Not in the contract's card list: a card there changes the tools
  *  version, and with it every connected person has to refresh (docs/CARDS.md "Tools version"). */
 export const CHECK_CARD = Object.freeze({file: 'check-v1.html', uri: 'ui://yeet/check-v1.html', title: 'Yeet Check'});
-export function checkCardHtml({build = cardBuild()} = {}) {
-  const script = noLineComments(read('./src/check-card.js')).replace('__CHECK__', () => checkSource()).replace('__BUILD__', () => scriptJson(build));
+/** The two looks of the check card: src/check-calm.css and src/check-bold.css, over src/check-card.css. YEET_CHECK_LOOK picks one at build time. */
+export const CHECK_LOOKS = Object.freeze(['calm', 'bold']);
+export const checkLook = (env = process.env) => (CHECK_LOOKS.includes(env.YEET_CHECK_LOOK) ? env.YEET_CHECK_LOOK : 'calm');
+export function checkCardHtml({build = cardBuild(), look = checkLook()} = {}) {
+  if (!CHECK_LOOKS.includes(look)) throw new Error(`Unknown check card look: ${look}`);
+  const script = noLineComments(read('./src/check-card.js')).replace('__CHECK__', () => checkSource()).replace('__BUILD__', () => scriptJson(build)).replace('__LOOK__', () => scriptJson(look));
   return read('./src/yeet-card.html')
     .replace('__TITLE__', () => CHECK_CARD.title)
     .replace('__VIEW_NAME__', () => 'check')
-    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), 'check')) + checkStyle() + read('./src/check-card.css'))
+    .replace('__STYLE__', () => read('./src/fonts.css') + brandTokens() + noCssComments(forView(read('./src/yeet-card.css'), 'check')) + checkStyle() + noCssComments(read('./src/check-card.css') + read(`./src/check-${look}.css`)))
     .replace('__SCRIPT__', () => script.replaceAll('</script', '<\\/script'));
 }
 

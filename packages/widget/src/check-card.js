@@ -2,9 +2,10 @@
 'use strict';
 // Yeet Check (the tool yeet_check): one verdict on a Solana token, the trending pools, or the tokens that share a name.
 // Read only: its one tool call is yeet_check itself, and its YEET button asks the chat for a basket, the same way the coin
-// card does. Every sentence about a token comes from the server. Token names are third-party text and only ever set as text.
+// card does. Two looks, one set of facts (__LOOK__): calm puts the verdict in a panel, bold floods the top of the card.
+// Every sentence about a token comes from the server. Token names are third-party text and only ever set as text.
 const document=window.document,root=document.getElementById('root');
-const C=__CHECK__(window),BUILD=__BUILD__;
+const C=__CHECK__(window),BUILD=__BUILD__,LOOK=__LOOK__;
 const {el,fin}=C;
 const KEY='yeet/check',TOOL='yeet_check',MINT=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const pending=new Map();let seq=0,host={call:false,open:false,message:false};
@@ -33,26 +34,25 @@ async function pick(id,address){
  catch{problem='That look-up didn’t go through. Try again in a moment.'}
  busy=null;render();
 }
-const PATHS={clear:'m5 12.5 4.5 4.5L19 7.5',caution:'M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.6v.1',high:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3.2 5.8 6.4 6.4m0-6.4-6.4 6.4',unknown:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2.3 6.6a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.6m0 2.9v.1',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8.1v.1',down:'m6 9 6 6 6-6'};
+const PATHS={clear:'m5 12.5 4.5 4.5L19 7.5',caution:'M12 4 2.8 20h18.4L12 4Zm0 6v4.5m0 2.6v.1',high:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3.2 5.8 6.4 6.4m0-6.4-6.4 6.4',unknown:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-2.3 6.6a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.6m0 2.9v.1',x:'m6 6 12 12M18 6 6 18',ask:'M8.4 8.2a3.6 3.6 0 1 1 5.3 3.2c-1.2.7-1.7 1.3-1.7 2.4m0 4.1v.1',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8.1v.1',down:'m6 9 6 6 6-6'};
 const NS='http://www.w3.org/2000/svg';
 const svg=(box,kids,cls)=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',box);s.setAttribute('aria-hidden','true');if(cls)s.setAttribute('class',cls);s.append(kids);return s};
 const icon=(name,cls)=>{const p=document.createElementNS(NS,'path');for(const [k,v] of Object.entries({d:PATHS[name],fill:'none',stroke:'currentColor','stroke-width':'2.1','stroke-linecap':'round','stroke-linejoin':'round'}))p.setAttribute(k,v);return svg('0 0 24 24',p,cls)};
 const bolt=cls=>{const u=document.createElementNS(NS,'use');u.setAttribute('href','#i-bolt');return svg('0 0 20 28',u,cls)};
-const card=note=>{const c=el('section','yc yk'),h=el('div','yk-h'),b=el('b');b.append(bolt(),'Yeet Check');h.append(b,el('span',null,note??'Look before you yeet.'));c.append(h);return c};
+const card=note=>{const c=el('section',`yc yk ${LOOK}`),h=el('div','yk-h'),b=el('b');b.append(bolt(),'Yeet Check');h.append(b,el('span',null,note??'Look before you yeet.'));c.append(h);return c};
 const signed=v=>!fin(v)?null:`${v>0?'+':v<0?'−':''}${C.pct(Math.abs(v))}`;
 const dollars=v=>`$${v>=1000?C.short(v):v.toFixed(Number.isInteger(v)?0:2)}`;
 const list=(v,max)=>(Array.isArray(v)?v:[]).slice(0,max);
-function fold(id,level,small,big,body){
- const d=el('details',C.levelOf(level));d.dataset.row=id;d.open=opened.has(id);d.ontoggle=()=>{if(d.open)opened.add(id);else opened.delete(id);height()};
- const s=el('summary'),t=el('span');if(small)t.append(el('small',null,small));t.append(el('strong',null,big));s.append(icon(id==='sources'?'info':C.levelOf(level)),t,icon('down','ch'));
- const b=el('div','yk-b');b.append(...body.filter(Boolean));d.append(s,b);return d;
+/** One check, opened: the question, the answer, and everything found behind it. */
+function finding(id,level,question,answer,body){
+ const k=C.levelOf(level),s=el('section',`yk-r ${k}`),t=el('div','yk-b');s.dataset.row=id;
+ if(question)t.append(el('small',null,question));t.append(el('strong',null,answer),...body.filter(Boolean));s.append(icon(id==='sources'?'info':k),t);return s;
 }
-/** $100 in, what comes back, and a bar of what is left of it. */
+/** $100 in, what comes back: the one number of the card. */
 function exit(x){
- const b=el('div','yk-x'),lost=fin(x.back_usd)?1-x.back_usd/x.spent_usd:1;b.classList.add(lost>=.3?'high':lost>=.05?'caution':'clear');b.dataset.role='exit';
- const n=el('div','n'),side=(cls,label,value)=>{const d=el('div',cls);d.append(el('small',null,label),el('b',null,value));return d};
- n.append(side(null,x.kind==='sell_only'?'Worth of it sold':'You put in',dollars(x.spent_usd)),side('back','You get back',fin(x.back_usd)?dollars(x.back_usd):'No offer'));
- const bar=el('div','bar'),i=el('i'),left=fin(x.back_usd)?Math.min(1,Math.max(0,x.back_usd/x.spent_usd)):0;i.style.width=`${(left*100).toFixed(1)}%`;i.style.setProperty('--from',String(Math.min(200,1/Math.max(left,.005))));bar.append(i);b.append(n,bar);return b;
+ const back=fin(x.back_usd)?dollars(x.back_usd):'No offer',lost=fin(x.back_usd)?1-x.back_usd/x.spent_usd:1,b=el('p','yk-x'),o=el('span','out');
+ b.classList.add(lost>=.3?'high':lost>=.05?'caution':'clear');b.dataset.role='exit';b.style.setProperty('--len',String(Math.max(5,back.length)));
+ o.append(el('b',null,back),fin(x.back_usd)?' back':'');b.append(el('span','in',`${dollars(x.spent_usd)} ${x.kind==='sell_only'?'sold':'in'}`),' ',o);return b;
 }
 function holders(v){
  const o=el('ol','yk-o');for(const h of list(v.top_holders,5)){if(!fin(h?.pct))continue;const li=el('li'),i=el('i');i.style.setProperty('--w',`${Math.min(100,h.pct)}%`);li.append(el('span',null,h.label??h.address_hint??''),i,el('em',null,C.pct(h.pct)));o.append(li)}
@@ -79,19 +79,32 @@ function actions(v){
 const clock=iso=>{const t=typeof iso==='string'?new Date(iso):null;if(!t||Number.isNaN(t.getTime()))return '';try{return new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'}).format(t)}catch{return iso.slice(11,16)}};
 function sources(v){
  const line=(name,at)=>{const p=el('div','yk-src');p.append(typeof name==='string'?el('span',null,name):name,el('time',null,clock(at)));return p};
- return fold('sources','unknown',null,'Sources and times',[line(C.link('CoinGecko',v.page??'',open),v.as_of),fin(v.exit?.spent_usd)?line('Jupiter, test quotes',v.exit.as_of):null,v.power?line('Solana, the token’s record',v.checked_at):null,
+ return finding('sources','unknown',null,'Sources and times',[line(C.link('CoinGecko',v.page??'',open),v.as_of),fin(v.exit?.spent_usd)?line('Jupiter, test quotes',v.exit.as_of):null,v.power?line('Solana, the token’s record',v.checked_at):null,
   el('p',null,'A test quote buys $100 of the coin and sells it straight back, on paper. Pools and exchanges count as wallets. The limit behind each flag is YEET’s own choice.')]);
 }
+// The server counts the other findings at the end of its summary. That count labels the button that opens them.
+const MORE=/\s*((?:One more thing|\d+ more things) to look at) below\.$/;
+function checks(v,more){
+ const rows=list(v.rows,8).filter(r=>typeof r?.question==='string'),n=l=>rows.filter(r=>l.includes(C.levelOf(r.level))).length,flagged=n(['high','caution']),empty=n(['unknown']);
+ const d=el('details','yk-d'),s=el('summary'),t=el('span');d.dataset.role='checks';d.open=opened.has('checks');d.ontoggle=()=>{if(d.open)opened.add('checks');else opened.delete('checks');height()};
+ t.append(el('strong',null,rows.some(r=>r.id==='notice')?'CoinGecko’s note and all checks':'See all checks'),' ',el('small',null,more??(flagged?`${flagged} raised a flag`:empty?`${empty} came up empty`:'None raised a flag')));s.append(t,icon('down','ch'));
+ const id=el('div','yk-t'),n1=el('div'),p=el('div','p'),price=C.price(v.price_usd);n1.append(el('strong',null,v.symbol??'Token'),v.name&&v.name!==v.symbol?` ${v.name}`:'');
+ if(price)p.append(price);if(price&&fin(v.change_24h_pct))p.append(' ',el('span',v.change_24h_pct<0?'dn':'up',signed(v.change_24h_pct)));
+ id.append(n1,p);if(mint(meta.address))id.append(el('code',null,meta.address));d.append(s,id);
+ for(const r of rows)d.append(finding(r.id,r.level,r.question,r.answer,[list(r.details,8).length?el('p',null,list(r.details,8).join(' ')):null,...(r.id==='holders'?[holders(v)]:[]),...(r.id==='real'?others(v):[])]));
+ d.append(sources(v));return d;
+}
 function token(v){
- const c=card(),level=C.levelOf(v.level),top=el('div',`yk-v ${level}`),st=el('div','yk-s');
- st.append(icon(level),el('span',null,v.status??''));st.dataset.role='status';top.append(st,el('h1',null,v.headline??''),el('p',null,v.summary??''));c.append(top);
- if(v.exit&&fin(v.exit.spent_usd))c.append(exit(v.exit));
- const t=el('div','yk-t'),n=el('div'),p=el('div','p');n.append(el('strong',null,v.symbol??'Token'),v.name&&v.name!==v.symbol?` ${v.name}`:'');
- const price=C.price(v.price_usd);if(price)p.append(price);if(price&&fin(v.change_24h_pct)){p.append(' ',el('span',v.change_24h_pct<0?'dn':'up',signed(v.change_24h_pct)))}
- t.append(n,p);if(mint(meta.address))t.append(el('code',null,meta.address));c.append(t);
- for(const r of list(v.rows,8)){if(typeof r?.question!=='string')continue;
-  c.append(fold(r.id,r.level,r.question,r.answer,[...list(r.details,8).map(x=>el('p',null,x)),...(r.id==='holders'?[holders(v)]:[]),...(r.id==='real'?others(v):[])]))}
- c.append(sources(v));const a=actions(v);if(a)c.append(a);
+ const c=card(),level=C.levelOf(v.level),summary=typeof v.summary==='string'?v.summary:'',more=MORE.exec(summary)?.[1]??null;
+ const top=el('div',`yk-v ${level}`),st=el('div','yk-s'),who=el('div','yk-n'),h=el('h1',null,v.headline??''),x=v.exit&&fin(v.exit.spent_usd)?exit(v.exit):null,say=summary.replace(MORE,'');
+ st.append(icon(LOOK==='calm'?{high:'x',unknown:'ask'}[level]??level:level),el('span',null,v.status??''));st.dataset.role='status';who.append(el('b',null,v.symbol??'Token'),' ',el('span',null,v.address_hint??''));
+ if((v.headline??'').length>56)h.classList.add('long');
+ // When the headline is the exit itself, the number says it: the sentence stays for a screen reader.
+ if(x&&/^Put in \$[\d.,]+, get back /.test(v.headline??'')){h.className='sr';x.classList.add('lead')}
+ const p=say?el('p','yk-p',say):null,mark=el('div','yk-m');mark.append(st,who);
+ if(LOOK==='bold'){top.append(c.firstChild,mark,h);if(x)top.append(x);c.append(top);if(p)c.append(p)}
+ else{top.append(mark,h);if(p)top.append(p);if(x)top.append(x);c.append(top)}
+ c.append(checks(v,more));const a=actions(v);if(a)c.append(a);
  const f=el('p','yk-f');f.append('This is what we found, not a promise. Meme coins can go to zero. ',C.link('Data powered by CoinGecko',v.page??'',open),'.');f.dataset.role='ck-source';c.append(f);return c;
 }
 function picks(v){
